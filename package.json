@@ -1,0 +1,48 @@
+{
+  "name": "descension",
+  "version": "1.0.0",
+  "description": "A standalone desktop and Android edition of Descension",
+  "author": "Aarochnid",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node scripts/make-icon.cjs && node scripts/build.cjs",
+    "test": "npm run build && node scripts/smoke-test.cjs",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win portable --x64",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug && cd .. && node scripts/copy-apk.cjs"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/core": "^6.2.1",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.aarochnid.descension",
+    "productName": "Descension",
+    "artifactName": "Descension-Windows-${version}.${ext}",
+    "directories": {
+      "output": "../../outputs"
+    },
+    "files": [
+      "index.html",
+      "main.cjs",
+      "package.json",
+      "build/icon.ico"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
+}
