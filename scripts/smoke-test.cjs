@@ -24,7 +24,7 @@ function makeCtx() {
 
 function makeEl(id) {
   const el = {
-    id, hidden: false, textContent: '', innerHTML: '', value: 'standard',
+    id, hidden: false, textContent: '', innerHTML: '', value: 'extreme',
     style: { setProperty() {}, width: '' },
     dataset: {},
     classList: { toggle() {}, add() {}, remove() {} },
@@ -80,6 +80,15 @@ for (const f of files) {
 
 // Run simulation assertions inside VM context
 vm.runInContext(`
+  if (diff !== 'extreme' || Object.keys(DIFFS).join() !== 'extreme') {
+    throw new Error('Extreme Hardcore must be the only available difficulty');
+  }
+  load(1, 1, 0);
+  const hardenedImp = sp('imp', 300, 0, 0);
+  if (hardenedImp.mh <= ET.imp.hp || hardenedImp.sp <= ET.imp.sp || hardenedImp.dm <= ET.imp.dm) {
+    throw new Error('Extreme Hardcore enemy scaling was not applied');
+  }
+
   // 1. Verify all 90 trials load & step cleanly
   for (let i = 1; i <= 90; i++) {
     load(i, 1, 0);
@@ -98,6 +107,16 @@ vm.runInContext(`
     }
     step();
     draw();
+  }
+
+  // 2a. Verify the fire boss fires a readable five-shot aimed spread
+  load(80, 1, 0);
+  const fireBoss = en.find(e => e.boss && e.ab.includes('fire3'));
+  if (!fireBoss) throw new Error('Fire boss was not spawned');
+  pj.length = 0;
+  AB.fire3(fireBoss);
+  if (pj.length !== 5 || !pj.every(o => o.pk === 'flame' && o.rw === 10 && Number.isFinite(o.vx) && Number.isFinite(o.vy))) {
+    throw new Error('Fire boss volley did not create five valid fireballs');
   }
 
   // 3. Verify boss phase transitions (Midas, Centaur->Argenti, Lucifer, Furies)
@@ -142,6 +161,10 @@ vm.runInContext(`
   p.gd = 0;
   importSave(saved);
   if (p.gd !== 333) throw new Error('Save import/export failed');
+  const legacySave = JSON.parse(saved);
+  legacySave.diff = 'standard';
+  importSave(JSON.stringify(legacySave));
+  if (diff !== 'extreme') throw new Error('Legacy saves must migrate to Extreme Hardcore');
 `, ctx);
 
 // Also verify built HTML outputs match and contain no Google Fonts URL
@@ -149,5 +172,10 @@ const rootHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const wwwHtml = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
 assert.strictEqual(rootHtml, wwwHtml, 'index.html and www/index.html must match');
 assert(!rootHtml.includes('fonts.googleapis.com'), 'External Google Fonts reference must be removed');
+const mainMenu = rootHtml.match(/<div class="actions main-actions" id="mainActions">([\s\S]*?)<\/div>/);
+assert(mainMenu, 'Main menu actions must be present');
+assert.strictEqual((mainMenu[1].match(/<button\b/g) || []).length, 3, 'Main menu must show only Play, Settings, and Exit');
+assert(!rootHtml.includes('EXTREME HARDCORE · FIXED'), 'Difficulty badge must not clutter the main menu');
+assert(!rootHtml.includes('id="diffSelect"'), 'Player-selectable difficulty must be removed');
 
 console.log('ALL SMOKE TESTS PASSED: 90 levels, 18 bosses, phases, parry, fusion, salvage, save/load, offline HTML sync verified.');

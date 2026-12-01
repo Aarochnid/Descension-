@@ -22,39 +22,38 @@
     </div>
   </div>
   <div id="ld"><h1>DESCENSION</h1><p>Abandon all hope, ye who enter here.</p><div id="lb"><i></i></div><small id="lt"></small></div>
-  <div id="pr" hidden></div>
-  <section id="title" hidden aria-label="Main menu">
+  <div id="pr" hidden role="dialog" aria-modal="true" aria-label="Prologue"></div>
+  <section id="title" hidden role="dialog" aria-modal="true" aria-label="Main menu">
     <div class="card">
       <div class="sigil" aria-hidden="true">✠</div>
       <h1>DESCENSION</h1>
-      <p class="tag">A DESCENT THROUGH THE NINE CIRCLES</p>
-      <p class="story">Beatrice’s name has been torn from the Book of Life. Dante enters Hell with only a penitent’s hood, a red sash, and the will to bring her back.</p>
-      <div class="tmeta">
+      <div class="actions main-actions" id="mainActions">
+        <button class="primary" id="playBtn">PLAY</button>
+        <button id="settingsBtn">SETTINGS</button>
+        <button id="exitBtn">EXIT</button>
+      </div>
+      <div class="play-panel" id="playPanel" hidden>
+        <p class="play-label">Choose your descent</p>
         <div id="slotRow">
           <button data-sl="0">Slot I</button>
           <button data-sl="1">Slot II</button>
           <button data-sl="2">Slot III</button>
         </div>
-        <select id="diffSelect" aria-label="Difficulty">
-          <option value="penitent">Penitent (Gentle)</option>
-          <option value="standard" selected>Standard</option>
-          <option value="damned">Damned (Hardcore)</option>
-        </select>
+        <div class="actions">
+          <button class="primary full" id="continueGame">CONTINUE · LEVEL 1</button>
+          <button class="primary full" id="newGame">BEGIN THE DESCENT</button>
+          <button id="bossRushBtn">BOSS RUSH</button>
+          <button id="forgeBtn">SOUL FORGE</button>
+          <button id="achBtn">ACHIEVEMENTS</button>
+          <button id="introGame">PROLOGUE</button>
+          <button class="full" id="menuHelp">HOW TO PLAY</button>
+        </div>
+        <button class="play-back" id="playBack">BACK</button>
       </div>
-      <div class="actions">
-        <button class="primary full" id="continueGame">CONTINUE · LEVEL 1</button>
-        <button class="primary full" id="newGame">BEGIN THE DESCENT</button>
-        <button id="bossRushBtn">BOSS RUSH</button>
-        <button id="forgeBtn">SOUL FORGE</button>
-        <button id="achBtn">ACHIEVEMENTS</button>
-        <button id="introGame">PROLOGUE</button>
-        <button class="full" id="menuHelp">HOW TO PLAY</button>
-      </div>
-      <p class="hint">90 TRIALS · 18 BOSSES · 9 FRAGMENTS · ONE WAY DOWN</p>
     </div>
   </section>
-  <button id="mb" tabindex="-1" aria-label="Menu">☰</button>
-  <div id="m" hidden>
+  <button id="mb" aria-label="Open pause menu">☰</button>
+  <div id="m" hidden role="dialog" aria-modal="true" aria-label="Pause menu">
     <div id="mp">
       <canvas id="mg" width="256" height="256"></canvas>
       <nav>
@@ -71,7 +70,7 @@
       </footer>
     </div>
   </div>
-  <div id="modal" hidden></div>
+  <div id="modal" hidden role="dialog" aria-modal="true" aria-label="Game dialog"></div>
   <script>setTimeout(function(){var l=document.getElementById('ld');if(l)l.className+=' out'},6000)</script>
   <script>{{SCRIPTS}}</script>
 </body>

@@ -1,6 +1,7 @@
 // UI, Menus, Virgil Shop, Boon Picker, Soul Forge, Touch D-pad, Key Rebinding, and 60Hz Game Loop
 const M = document.getElementById("m"), MC = document.getElementById("mc");
 const TITLE = document.getElementById("title"), PR = document.getElementById("pr"), MODAL = document.getElementById("modal");
+let titleSettingsMode = false;
 
 function closeModal() {
   modalMode = null;
@@ -132,7 +133,11 @@ function openBossRushModal() {
     SFX.unlock(); SFX.ui();
     const ri = b.dataset.ri;
     closeModal();
-    if (ri !== "close") { TITLE.hidden = true; startBossRush(+ri); }
+    if (ri !== "close") {
+      document.body.classList.remove("title-screen");
+      TITLE.hidden = true;
+      startBossRush(+ri);
+    }
   });
 }
 
@@ -223,10 +228,18 @@ function tab(i) {
 function menu(o) {
   paused = o ? 1 : 0;
   M.hidden = !o;
+  const titleSettings = !!o && titleSettingsMode && st === "title";
+  M.classList.toggle("title-settings", titleSettings);
+  M.querySelectorAll("nav button").forEach((b, i) => { b.hidden = titleSettings && i !== 3; });
+  document.getElementById("mr").textContent = titleSettings ? "Back to Title" : "Resume";
+  document.getElementById("mq").hidden = titleSettings;
+  document.getElementById("mb").setAttribute("aria-expanded", o ? "true" : "false");
   if (o) {
     if (st !== "title" && mode === "descent") { cl = lv; sav(); }
     tab(tb);
+    document.getElementById("mr").focus();
   } else {
+    titleSettingsMode = false;
     K_REBIND = null;
     for (const k in P) delete P[k];
   }
@@ -381,17 +394,44 @@ let seen = +sGet("infp", 0) || 0;
 
 function showTitle() {
   if (st !== "title") return;
+  document.body.classList.add("title-screen");
   TITLE.hidden = false;
+  document.getElementById("mb").hidden = true;
+  document.getElementById("mainActions").hidden = false;
+  document.getElementById("playPanel").hidden = true;
   const cont = document.getElementById("continueGame");
   const hasProgress = sv > 1 || cl > 1 || p.gd > 0;
   cont.hidden = !hasProgress;
   cont.textContent = `CONTINUE · LEVEL ${cl} (SLOT ${slotIdx + 1})`;
-  const dsEl = document.getElementById("diffSelect");
-  if (dsEl) dsEl.value = diff;
   document.querySelectorAll("#slotRow button").forEach(b => b.classList.toggle("on", +b.dataset.sl === slotIdx));
 }
 
+function openTitleSettings() {
+  SFX.unlock(); SFX.ui();
+  titleSettingsMode = true;
+  menu(1);
+  tab(3);
+}
+
+function showExitFallback() {
+  modalMode = "exit";
+  MODAL.hidden = false;
+  MODAL.innerHTML = `<div class="mbox">
+    <h2>Leave Descension</h2>
+    <p class="muted">This browser does not allow the game to close its own tab. Close this tab or window to exit.</p>
+    <div class="macts"><button id="exitReturn">Return to the Descent</button></div>
+  </div>`;
+  document.getElementById("exitReturn").onclick = closeModal;
+}
+
+function exitGame() {
+  SFX.unlock(); SFX.ui(); sav();
+  if (typeof window.close === "function") window.close();
+  if (!window.closed) showExitFallback();
+}
+
 function go0() {
+  document.body.classList.remove("title-screen");
   TITLE.hidden = true; mode = "descent";
   if (seen) load(cl, 1, 1);
   else { paused = 1; PR.hidden = false; }
@@ -399,6 +439,7 @@ function go0() {
 
 function pro() {
   seen = 1; sSet("infp", "1");
+  document.body.classList.remove("title-screen");
   PR.hidden = true; TITLE.hidden = true; paused = 0;
   for (const k in P) delete P[k];
   load(cl, 1, 1);
@@ -406,10 +447,23 @@ function pro() {
 
 document.getElementById("newGame").onclick = () => {
   SFX.unlock(); SFX.ui();
+  document.body.classList.remove("title-screen");
   cl = 1; boons = []; mode = "descent"; TITLE.hidden = true;
   if (seen) load(1, 1, 0);
   else { paused = 1; PR.hidden = false; }
 };
+document.getElementById("playBtn").onclick = () => {
+  SFX.unlock(); SFX.ui();
+  document.getElementById("mainActions").hidden = true;
+  document.getElementById("playPanel").hidden = false;
+};
+document.getElementById("playBack").onclick = () => {
+  SFX.unlock(); SFX.ui();
+  document.getElementById("playPanel").hidden = true;
+  document.getElementById("mainActions").hidden = false;
+};
+document.getElementById("settingsBtn").onclick = openTitleSettings;
+document.getElementById("exitBtn").onclick = exitGame;
 document.getElementById("continueGame").onclick = () => { SFX.unlock(); SFX.ui(); go0(); };
 document.getElementById("bossRushBtn").onclick = () => { SFX.unlock(); SFX.ui(); openBossRushModal(); };
 document.getElementById("forgeBtn").onclick = () => { SFX.unlock(); SFX.ui(); openForgeModal(); };
@@ -425,8 +479,6 @@ document.getElementById("menuHelp").onclick = () => {
   <p>Controllers & Touch D-Pad are supported automatically. Defeat Virgil in Circle I to unlock Double Jump & weapon fusion, and Minos in Circle II to unlock Air Dash.</p>`;
 };
 
-const diffEl = document.getElementById("diffSelect");
-if (diffEl) diffEl.onchange = () => { diff = diffEl.value; sav(); };
 document.querySelectorAll("#slotRow button").forEach(b => b.onclick = () => {
   SFX.unlock(); SFX.ui(); sav(); loadSlotData(+b.dataset.sl); showTitle();
 });

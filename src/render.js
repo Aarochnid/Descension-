@@ -1,5 +1,7 @@
 // Rendering pipeline: parallax circles, hazards, glow, sprites, passive slashes, HUD, epilogue, Bestiary preview
 const DANTE_SCALE = 0.8;
+const WEAPON_SCALE = { claw: 0.9, cleaver: 0.76, scythe: 0.8, spear: 0.86, whip: 0.9, greatsword: 0.72 };
+const weaponScale = w => WEAPON_SCALE[w?.k] || 1;
 
 function slot(x, y, w, l) {
   const swd = 164;
@@ -43,17 +45,56 @@ function ov(a, b) {
 
 function drawBackdrop(bg, ac) {
   const sky = X.createLinearGradient(0, 0, 0, G + 20);
-  sky.addColorStop(0, "#050408"); sky.addColorStop(0.52, bg); sky.addColorStop(1, ac + "38");
+  sky.addColorStop(0, "#050203");
+  sky.addColorStop(0.28, "#100306");
+  sky.addColorStop(0.58, bg);
+  sky.addColorStop(0.82, "#321013");
+  sky.addColorStop(1, ac + "55");
   X.fillStyle = sky; X.fillRect(0, 0, W, H);
 
   const haze = X.createRadialGradient(W * 0.52, G - 8, 5, W * 0.52, G - 8, 260);
-  haze.addColorStop(0, ac + "30"); haze.addColorStop(1, "#05040800");
+  haze.addColorStop(0, ac + "48"); haze.addColorStop(0.42, "#75131c35"); haze.addColorStop(1, "#05040800");
   X.fillStyle = haze; X.fillRect(0, 0, W, G + 12);
+
+  // Burning horizon and infernal cloud banks.
+  X.save();
+  X.globalAlpha = 0.2;
+  X.fillStyle = "#8e171e";
+  X.fillRect(0, G - 42, W, 42);
+  X.globalAlpha = 0.52;
+  for (let i = 0; i < 7; i++) {
+    const x = i * 96 - (cam * 0.06 % 96);
+    const pulse = 5 + Math.sin(tm / 18 + i * 1.7) * 3;
+    X.fillStyle = i % 2 ? "#5c1015" : "#27070a";
+    X.beginPath();
+    X.arc(x + 20, G - 38, 26 + pulse, Math.PI, 0);
+    X.lineTo(x + 46, G - 20);
+    X.lineTo(x - 6, G - 20);
+    X.closePath();
+    X.fill();
+  }
+  X.restore();
+
+  // A distant inverted-arch light source differs subtly from circle to circle.
+  X.save();
+  X.translate(W * 0.76 - cam * 0.08, 82);
+  X.globalAlpha = 0.12;
+  X.strokeStyle = ac;
+  X.lineWidth = 1;
+  X.beginPath();
+  X.arc(0, 0, 31 + Math.sin(tm / 70) * 1.5, 0, 7);
+  X.stroke();
+  X.globalAlpha = 0.055;
+  X.fillStyle = ac;
+  X.beginPath();
+  X.moveTo(-3, 0); X.lineTo(3, 0); X.lineTo(58, G - 82); X.lineTo(-58, G - 82); X.closePath();
+  X.fill();
+  X.restore();
 
   // Far parallax broken skyline & arches
   for (let i = -1; i < 8; i++) {
     const x = i * 94 - (cam * 0.16 % 94), top = 44 + (i % 3) * 9;
-    X.fillStyle = "#100d14";
+    X.fillStyle = "#1b1017";
     X.beginPath();
     X.moveTo(x, G - 24); X.lineTo(x, top + 38); X.lineTo(x + 10, top + 38); X.lineTo(x + 14, top + 18);
     X.lineTo(x + 20, top + 38); X.lineTo(x + 28, top + 38); X.lineTo(x + 34, top - 8); X.lineTo(x + 40, top + 38);
@@ -64,6 +105,369 @@ function drawBackdrop(bg, ac) {
     X.fillStyle = "#09080d"; X.fillRect(x + 8, 83, 4, G - 83); X.fillRect(x + 91, 83, 4, G - 83);
     X.fillStyle = "#160f16"; X.fillRect(x + 4, G - 29, 96, 5);
   }
+
+  // Idle demon sentries stand among blood-stained ruins in the distance.
+  X.save();
+  for (let i = 0; i < 3; i++) {
+    const span = 310;
+    const x = ((i * span - cam * 0.12) % (span * 3) + span * 3) % (span * 3) - 40;
+    X.save();
+    X.translate(x + 110, 154);
+    X.scale(1.38, 1.38);
+    X.translate(-(x + 110), -154);
+    X.translate(0, -16);
+
+    // Broken pillars, hanging chains, and a blood-red wall sigil.
+    X.globalAlpha = 0.62;
+    X.fillStyle = "#171016";
+    X.fillRect(x + 20, 108, 13, 87);
+    X.fillRect(x + 14, 105, 25, 5);
+    X.fillRect(x + 202, 119, 12, 77);
+    X.fillRect(x + 197, 116, 22, 5);
+    X.strokeStyle = "#5b1c28";
+    X.lineWidth = 2;
+    X.beginPath();
+    X.moveTo(x + 26, 128); X.lineTo(x + 21, 143); X.lineTo(x + 29, 151);
+    X.moveTo(x + 207, 142); X.lineTo(x + 201, 155); X.lineTo(x + 209, 164);
+    X.stroke();
+    X.globalAlpha = 0.48;
+    X.strokeStyle = "#a52b35";
+    X.lineWidth = 1;
+    X.beginPath(); X.arc(x + 110, 145, 30 + Math.sin(tm / 26 + i) * 2, 0, 7); X.stroke();
+    X.beginPath(); X.moveTo(x + 110, 112); X.lineTo(x + 110, 178); X.moveTo(x + 78, 145); X.lineTo(x + 142, 145); X.stroke();
+
+    // Iron rack, riveted braces, and a chain pulley frame the bound figure.
+    X.globalAlpha = 0.78;
+    X.fillStyle = "#1c1418";
+    X.fillRect(x + 86, 113, 4, 82);
+    X.fillRect(x + 140, 113, 4, 82);
+    X.fillRect(x + 82, 110, 66, 5);
+    X.fillRect(x + 84, 192, 62, 4);
+    X.strokeStyle = "#66444a";
+    X.lineWidth = 1;
+    X.strokeRect(x + 90, 116, 50, 73);
+    for (const [bx, by] of [[85, 112], [145, 112], [87, 194], [143, 194]]) {
+      X.fillStyle = "#b06a52";
+      X.beginPath(); X.arc(x + bx, by, 1.4, 0, 7); X.fill();
+    }
+    X.fillStyle = "#171016";
+    X.beginPath(); X.arc(x + 112, 112, 7, 0, 7); X.fill();
+    X.strokeStyle = "#a16b58";
+    X.beginPath(); X.arc(x + 112, 112, 5, 0, 7); X.stroke();
+    X.beginPath(); X.moveTo(x + 112, 107); X.lineTo(x + 112, 117); X.moveTo(x + 107, 112); X.lineTo(x + 117, 112); X.stroke();
+    X.strokeStyle = "#39262b";
+    X.lineWidth = 2;
+    X.beginPath();
+    X.moveTo(x + 93, 115); X.lineTo(x + 101, 121); X.lineTo(x + 108, 116);
+    X.moveTo(x + 116, 116); X.lineTo(x + 124, 121); X.lineTo(x + 137, 115);
+    X.stroke();
+    X.fillStyle = "#27161d";
+    X.beginPath(); X.arc(x + 150, 128, 6, 0, 7); X.fill();
+    X.strokeStyle = "#8b5147";
+    X.lineWidth = 1;
+    X.beginPath(); X.arc(x + 150, 128, 4, 0, 7); X.stroke();
+    const crankAngle = tm / 38 + i;
+    X.strokeStyle = "#6b4542";
+    X.beginPath();
+    X.moveTo(x + 150, 128);
+    X.lineTo(x + 150 + Math.cos(crankAngle) * 7, 128 + Math.sin(crankAngle) * 7);
+    X.stroke();
+    X.fillStyle = "#a36a4e";
+    X.fillRect(x + 147 + Math.cos(crankAngle) * 7, 126 + Math.sin(crankAngle) * 7, 3, 3);
+    X.strokeStyle = "#352329";
+    X.lineWidth = 1.2;
+    X.beginPath();
+    X.moveTo(x + 150, 134); X.lineTo(x + 147, 145); X.lineTo(x + 143, 151);
+    X.moveTo(x + 150, 134); X.lineTo(x + 153, 145); X.lineTo(x + 155, 151);
+    X.stroke();
+    X.fillStyle = "#090609";
+    X.fillRect(x + 97, 199, 31, 4);
+    X.fillRect(x + 100, 203, 2, 2);
+    X.fillRect(x + 123, 203, 2, 2);
+    X.fillStyle = "#721b29";
+    X.beginPath(); X.ellipse(x + 112, 199, 11, 1.5, 0, 0, 7); X.fill();
+    X.fillStyle = "#a72c38";
+    X.fillRect(x + 108, 198, 1, 3);
+    X.fillRect(x + 115, 199, 1, 2);
+
+    for (let c = 0; c < 3; c++) {
+      const cx = x + 52 + c * 76;
+      X.strokeStyle = "#21151a";
+      X.lineWidth = 1.5;
+      X.beginPath(); X.moveTo(cx, 82 + c % 2 * 12); X.lineTo(cx, 121); X.stroke();
+      for (let q = 0; q < 3; q++) X.strokeRect(cx - 2, 86 + q * 8 + c % 2 * 12, 4, 4);
+    }
+    X.strokeStyle = "#4a3339";
+    X.lineWidth = 1;
+    X.beginPath();
+    X.moveTo(x + 91, 121); X.lineTo(x + 91, 143); X.quadraticCurveTo(x + 91, 151, x + 98, 157);
+    X.moveTo(x + 132, 121); X.lineTo(x + 132, 144); X.quadraticCurveTo(x + 132, 151, x + 125, 157);
+    X.stroke();
+
+    const beat = (tm + i * 24) % 72;
+    const thrust = beat < 20
+      ? 0.5 - Math.cos((beat / 20) * Math.PI) * 0.5
+      : beat < 25 ? 1 : beat < 39 ? 1 - (beat - 25) / 14 : 0;
+    const impact = beat >= 21 && beat < 30;
+    const recoil = impact ? Math.sin(((beat - 21) / 9) * Math.PI) * 3.5 : 0;
+    const victimBob = impact ? Math.sin(((beat - 21) / 9) * Math.PI) * 2.4 : Math.sin(tm / 13 + i) * 1.2;
+    const victimX = x + 112 + recoil;
+    const victimY = 150 + victimBob;
+
+    // Bound shade and its post remain graphic silhouettes, not close-up gore.
+    X.globalAlpha = 0.72;
+    X.fillStyle = "#24161a";
+    X.fillRect(x + 109, 112, 5, 88);
+    X.fillRect(x + 99, 123, 25, 4);
+    X.globalAlpha = 0.78;
+    X.fillStyle = "#8d1022";
+    X.beginPath();
+    X.moveTo(x + 109, 158); X.lineTo(x + 103, 153); X.lineTo(x + 108, 155);
+    X.lineTo(x + 106, 148); X.lineTo(x + 112, 154); X.lineTo(x + 118, 150);
+    X.lineTo(x + 116, 157); X.lineTo(x + 123, 160); X.lineTo(x + 116, 163);
+    X.lineTo(x + 119, 170); X.lineTo(x + 112, 166); X.lineTo(x + 106, 171);
+    X.lineTo(x + 107, 164); X.lineTo(x + 100, 162); X.closePath(); X.fill();
+    X.fillStyle = "#57202b";
+    X.beginPath(); X.ellipse(victimX, victimY + 18, 8, 12, recoil * 0.025, 0, 7); X.fill();
+    X.fillStyle = "#7b303a";
+    X.beginPath(); X.ellipse(victimX, victimY + 18, 6, 9, recoil * 0.025, 0, 7); X.fill();
+    X.fillStyle = "#71303b";
+    X.beginPath(); X.ellipse(victimX, victimY, 6, 7, 0, 0, 7); X.fill();
+    X.fillStyle = "#9b5356";
+    X.beginPath(); X.ellipse(victimX - 1, victimY - 1, 3.5, 4.5, -0.15, 0, Math.PI); X.fill();
+    X.fillStyle = "#39131c";
+    X.beginPath();
+    X.moveTo(victimX - 6, victimY + 10);
+    X.quadraticCurveTo(victimX, victimY + 7, victimX + 6, victimY + 10);
+    X.lineTo(victimX + 7, victimY + 25);
+    X.lineTo(victimX + 3, victimY + 23);
+    X.lineTo(victimX, victimY + 27);
+    X.lineTo(victimX - 3, victimY + 23);
+    X.lineTo(victimX - 7, victimY + 25);
+    X.closePath(); X.fill();
+    X.strokeStyle = "#743039";
+    X.lineWidth = 1;
+    X.beginPath();
+    X.moveTo(victimX - 4, victimY + 12); X.lineTo(victimX + 3, victimY + 23);
+    X.moveTo(victimX + 4, victimY + 12); X.lineTo(victimX - 3, victimY + 23);
+    X.moveTo(victimX - 3, victimY + 12); X.lineTo(victimX + 1, victimY + 15);
+    X.moveTo(victimX + 3, victimY + 12); X.lineTo(victimX - 1, victimY + 15);
+    X.stroke();
+    X.strokeStyle = "#79343b";
+    X.lineWidth = 2.5;
+    X.beginPath();
+    X.moveTo(victimX - 5, victimY + 12); X.quadraticCurveTo(victimX - 11, victimY + 8, x + 98, 158 + victimBob - recoil);
+    X.lineTo(x + 91, 157 + victimBob - recoil);
+    X.moveTo(victimX + 5, victimY + 12); X.quadraticCurveTo(victimX + 11, victimY + 8, x + 126, 158 + victimBob + recoil);
+    X.lineTo(x + 132, 157 + victimBob + recoil);
+    X.moveTo(victimX - 5, victimY + 28); X.quadraticCurveTo(victimX - 8, victimY + 34, x + 103 - recoil, 194);
+    X.moveTo(victimX + 5, victimY + 28); X.quadraticCurveTo(victimX + 8, victimY + 34, x + 121 + recoil, 194);
+    X.stroke();
+    X.strokeStyle = "#7f3934";
+    X.lineWidth = 1;
+    X.beginPath();
+    X.moveTo(x + 91, 157 + victimBob); X.lineTo(x + 132, 157 + victimBob);
+    X.moveTo(victimX - 7, victimY + 17); X.lineTo(victimX + 7, victimY + 17);
+    X.stroke();
+    X.fillStyle = "#281016";
+    X.fillRect(victimX - 2, victimY - 1, 1, 1);
+    X.fillRect(victimX + 2, victimY - 1, 1, 1);
+    X.fillStyle = "#30252b";
+    X.fillRect(x + 88, 155 + victimBob, 5, 4);
+    X.fillRect(x + 131, 155 + victimBob, 5, 4);
+    X.fillRect(victimX - 5, 191, 5, 4);
+    X.fillRect(victimX + 2, 191, 5, 4);
+    X.fillStyle = "#8e5947";
+    X.fillRect(x + 89, 156 + victimBob, 1, 2);
+    X.fillRect(x + 133, 156 + victimBob, 1, 2);
+    X.fillRect(victimX - 4, 192, 1, 2);
+    X.fillRect(victimX + 3, 192, 1, 2);
+    X.strokeStyle = "#7b5144";
+    X.lineWidth = 1;
+    X.beginPath();
+    X.moveTo(x + 91, 157 + victimBob); X.lineTo(x + 98, 157 + victimBob - recoil * 0.5);
+    X.moveTo(x + 132, 157 + victimBob); X.lineTo(x + 125, 157 + victimBob + recoil * 0.5);
+    X.moveTo(victimX - 3, 194); X.lineTo(x + 108, 198);
+    X.moveTo(victimX + 4, 194); X.lineTo(x + 116, 198);
+    X.stroke();
+    X.fillStyle = "#35151b";
+    X.fillRect(victimX - 5, victimY + 18, 10, 2);
+    X.fillStyle = "#9d5a4a";
+    X.fillRect(victimX - 1, victimY - 5, 2, 1);
+    X.strokeStyle = "#30151a";
+    X.lineWidth = 1;
+    X.beginPath();
+    X.moveTo(victimX - 3, victimY - 2); X.lineTo(victimX - 1, victimY - 2);
+    X.moveTo(victimX + 1, victimY - 2); X.lineTo(victimX + 3, victimY - 2);
+    X.moveTo(victimX - 1, victimY + 3); X.quadraticCurveTo(victimX, victimY + 4, victimX + 1, victimY + 3);
+    X.stroke();
+
+    // One horned demon repeatedly drives a spear toward the silhouette;
+    // a second watches. Impact uses stylized splashes rather than visible wounds.
+    const attackerX = x + 68 + thrust * 3;
+    const armX = attackerX + 16 + thrust * 12;
+    const spearTipX = x + 101 + thrust * 12;
+    X.globalAlpha = 0.82;
+    X.fillStyle = "#10080b";
+    X.beginPath(); X.ellipse(attackerX, 178, 11, 23, -0.08 - thrust * 0.12, 0, 7); X.fill();
+    X.beginPath(); X.ellipse(attackerX + 2 + thrust * 2, 149, 8, 9, -thrust * 0.08, 0, 7); X.fill();
+    X.fillRect(attackerX - 6, 153, 13 + thrust * 2, 20);
+    X.fillStyle = "#3e1119";
+    X.beginPath();
+    X.moveTo(attackerX - 7, 158); X.lineTo(attackerX - 12, 161); X.lineTo(attackerX - 7, 168);
+    X.lineTo(attackerX - 2, 165); X.closePath(); X.fill();
+    X.beginPath();
+    X.moveTo(attackerX + 5, 157); X.lineTo(attackerX + 11, 160); X.lineTo(attackerX + 8, 167);
+    X.lineTo(attackerX + 2, 165); X.closePath(); X.fill();
+    X.fillStyle = "#71303a";
+    X.fillRect(attackerX - 4, 169, 2, 5);
+    X.fillRect(attackerX, 171, 2, 5);
+    X.fillRect(attackerX + 4, 169, 2, 5);
+    X.strokeStyle = "#12070a";
+    X.lineWidth = 4;
+    X.beginPath();
+    X.moveTo(attackerX - 5, 164); X.lineTo(attackerX - 11, 182);
+    X.moveTo(attackerX + 4, 161); X.lineTo(attackerX + 11 + thrust * 5, 166 - thrust * 6); X.lineTo(armX, 158);
+    X.moveTo(attackerX - 4, 194); X.lineTo(attackerX - 8 - thrust, 202);
+    X.moveTo(attackerX + 4, 194); X.lineTo(attackerX + 9 + thrust, 202);
+    X.stroke();
+    X.fillStyle = "#10080b";
+    X.beginPath();
+    X.moveTo(attackerX - 4, 143); X.lineTo(attackerX - 12, 131); X.lineTo(attackerX - 1, 138);
+    X.moveTo(attackerX + 3, 143); X.lineTo(attackerX + 11, 130); X.lineTo(attackerX + 1, 138);
+    X.fill();
+    X.strokeStyle = "#2d1218";
+    X.lineWidth = 2;
+    X.beginPath();
+    X.moveTo(attackerX - 8, 154); X.lineTo(attackerX - 14, 150); X.lineTo(attackerX - 17, 155);
+    X.moveTo(attackerX + 7, 154); X.lineTo(attackerX + 13, 150); X.lineTo(attackerX + 16, 155);
+    X.moveTo(attackerX - 7, 180); X.quadraticCurveTo(attackerX - 19, 183, attackerX - 16, 193);
+    X.lineTo(attackerX - 10, 189);
+    X.stroke();
+    X.fillStyle = "#e34a32";
+    X.fillRect(attackerX + 1, 148, 2, 2);
+    X.fillStyle = "#54131d";
+    X.fillRect(attackerX - 4, 146, 3, 2);
+    X.fillRect(attackerX + 4, 146, 3, 2);
+    X.fillStyle = "#090609";
+    X.beginPath();
+    X.moveTo(attackerX - 4, 198); X.lineTo(attackerX - 9 - thrust, 203); X.lineTo(attackerX - 2, 202);
+    X.moveTo(attackerX + 4, 198); X.lineTo(attackerX + 10 + thrust, 203); X.lineTo(attackerX + 2, 202);
+    X.fill();
+    X.strokeStyle = "#8a6e66";
+    X.lineWidth = 2;
+    X.beginPath(); X.moveTo(armX, 158); X.lineTo(spearTipX, 158); X.stroke();
+    X.fillStyle = "#bd6963";
+    X.beginPath(); X.moveTo(spearTipX - 2, 156); X.lineTo(spearTipX + 5, 158); X.lineTo(spearTipX - 2, 160); X.fill();
+    X.fillStyle = "#ffb56a";
+    X.fillRect(armX - 1, 157, 3, 3);
+    X.fillStyle = "#9f4940";
+    X.fillRect(armX - 7, 164 - thrust * 5, 3, 3);
+
+    // Standing watcher with a horned head and ember eyes.
+    const watcherX = x + 164;
+    X.fillStyle = "#12080c";
+    X.beginPath(); X.ellipse(watcherX, 178, 10, 22, 0, 0, 7); X.fill();
+    X.beginPath(); X.arc(watcherX, 149, 8, 0, 7); X.fill();
+    X.fillRect(watcherX - 5, 154, 10, 20);
+    X.fillStyle = "#32131a";
+    X.beginPath();
+    X.moveTo(watcherX - 7, 159); X.lineTo(watcherX - 13, 162); X.lineTo(watcherX - 8, 169);
+    X.lineTo(watcherX - 2, 166); X.closePath(); X.fill();
+    X.beginPath();
+    X.moveTo(watcherX + 6, 159); X.lineTo(watcherX + 12, 162); X.lineTo(watcherX + 8, 169);
+    X.lineTo(watcherX + 2, 166); X.closePath(); X.fill();
+    X.strokeStyle = "#12080c";
+    X.lineWidth = 3;
+    X.beginPath();
+    X.moveTo(watcherX - 4, 163); X.lineTo(watcherX - 10, 179);
+    X.moveTo(watcherX + 4, 163); X.lineTo(watcherX + 10, 179);
+    X.moveTo(watcherX - 3, 195); X.lineTo(watcherX - 5, 202);
+    X.moveTo(watcherX + 3, 195); X.lineTo(watcherX + 5, 202);
+    X.stroke();
+    X.fillStyle = "#12080c";
+    X.beginPath();
+    X.moveTo(watcherX - 3, 143); X.lineTo(watcherX - 9, 132); X.lineTo(watcherX - 1, 138);
+    X.moveTo(watcherX + 3, 143); X.lineTo(watcherX + 9, 132); X.lineTo(watcherX + 1, 138);
+    X.fill();
+    X.fillStyle = "#ff7048";
+    X.fillRect(watcherX - 3, 148, 2, 2); X.fillRect(watcherX + 2, 148, 2, 2);
+    X.fillStyle = "#090609";
+    X.beginPath();
+    X.moveTo(watcherX - 3, 198); X.lineTo(watcherX - 7, 203); X.lineTo(watcherX - 1, 202);
+    X.moveTo(watcherX + 3, 198); X.lineTo(watcherX + 7, 203); X.lineTo(watcherX + 1, 202);
+    X.fill();
+
+    if (impact) {
+      X.save();
+      const age = beat - 21;
+      X.globalAlpha = 0.9;
+      X.fillStyle = "#851326";
+      X.beginPath(); X.ellipse(x + 113, 163, 5, 3.5, -0.2, 0, 7); X.fill();
+      X.fillStyle = "#c21f35";
+      for (let s = 0; s < 9; s++) {
+        const angle = -2.7 + s * 0.68;
+        const speed = 0.7 + (s % 3) * 0.27;
+        const dx = x + 113 + Math.cos(angle) * (4 + age * speed);
+        const dy = 162 + Math.sin(angle) * (3 + age * speed) + age * age * 0.035;
+        X.beginPath(); X.ellipse(dx, dy, s % 3 === 0 ? 1.7 : 1.2, 1.5, angle, 0, 7); X.fill();
+      }
+      X.restore();
+    } else if (beat >= 30 && beat < 66) {
+      const fall = beat - 30;
+      X.save();
+      X.globalAlpha = 0.78;
+      X.strokeStyle = "#851326";
+      X.lineWidth = 1.2;
+      X.beginPath();
+      X.moveTo(x + 108, 163); X.lineTo(x + 107, Math.min(198, 164 + fall * 0.8));
+      X.moveTo(x + 115, 164); X.lineTo(x + 116, Math.min(198, 166 + fall * 0.72));
+      X.stroke();
+      X.fillStyle = "#d21e35";
+      X.beginPath(); X.ellipse(x + 107, Math.min(199, 164 + fall * 0.8), 1.3, 2, 0, 0, 7); X.fill();
+      X.beginPath(); X.ellipse(x + 116, Math.min(199, 166 + fall * 0.72), 1.3, 2, 0, 0, 7); X.fill();
+      X.restore();
+    }
+
+    // Dark rubble keeps the scene grounded without pale details crossing silhouettes.
+    X.globalAlpha = 0.55;
+    X.fillStyle = "#21141a";
+    for (let b = 0; b < 4; b++) {
+      const bx = x + 35 + b * 53;
+      X.beginPath();
+      X.moveTo(bx - 7, 199); X.lineTo(bx - 4, 194); X.lineTo(bx, 197);
+      X.lineTo(bx + 4, 193); X.lineTo(bx + 8, 199); X.closePath(); X.fill();
+      X.fillRect(bx - 10, 200, 19, 2);
+    }
+    X.restore();
+  }
+  X.restore();
+
+  // Hanging chains, iron stakes, and distant damned silhouettes.
+  X.save();
+  X.lineWidth = 1;
+  X.strokeStyle = "#080608";
+  X.fillStyle = "#090607";
+  for (let i = 0; i < 6; i++) {
+    const x = i * 105 - (cam * 0.21 % 105) + 38;
+    const length = 34 + (i % 3) * 18 + Math.sin(tm / 60 + i) * 2;
+    X.beginPath();
+    X.moveTo(x, 9);
+    X.lineTo(x, length);
+    X.stroke();
+    for (let c = 0; c < length / 9; c++) {
+      X.strokeRect(x - 3, 12 + c * 9, 6, 5);
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = i * 126 - (cam * 0.14 % 126) + 62;
+    X.globalAlpha = 0.22;
+    X.fillRect(x - 3, G - 73 - (i % 2) * 15, 6, 48);
+    X.beginPath();
+    X.arc(x, G - 78 - (i % 2) * 15, 5, 0, 7);
+    X.fill();
+  }
+  X.restore();
 
   // Boss arena landmark centerpiece
   if (boss) {
@@ -147,6 +551,94 @@ function drawBackdrop(bg, ac) {
     }
   }
 
+  // Animated wall braziers cast hot light across the distant torture frames.
+  X.save();
+  for (let i = 0; i < 5; i++) {
+    const x = i * 132 - (cam * 0.18 % 132) + 35;
+    const pulse = Math.sin(tm / 3.5 + i * 1.8);
+    const flameH = 22 + (pulse + 1) * 10;
+    const y = G - 22;
+    const glow = X.createRadialGradient(x, y - flameH * 0.4, 1, x, y - flameH * 0.4, 34 + flameH);
+    glow.addColorStop(0, "#ff7a3577");
+    glow.addColorStop(0.45, "#d8341e44");
+    glow.addColorStop(1, "#ff391000");
+    X.fillStyle = glow;
+    X.beginPath(); X.arc(x, y - flameH * 0.4, 24 + flameH, 0, 7); X.fill();
+    X.fillStyle = "#171016"; X.fillRect(x - 9, y, 18, 4);
+    X.fillStyle = "#c52d1e";
+    X.beginPath(); X.moveTo(x - 10, y); X.quadraticCurveTo(x - 7, y - flameH * 0.58, x - 2, y - flameH); X.quadraticCurveTo(x + 3, y - flameH * 0.78, x + 2, y - flameH * 0.3); X.quadraticCurveTo(x + 10, y - flameH * 0.74, x + 10, y); X.fill();
+    X.fillStyle = "#ff8b2f";
+    X.beginPath(); X.moveTo(x - 5, y); X.quadraticCurveTo(x - 4, y - flameH * 0.62, x, y - flameH * 0.78); X.quadraticCurveTo(x + 3, y - flameH * 0.48, x + 5, y); X.fill();
+    X.fillStyle = "#ffe6a1"; X.fillRect(x - 1, y - 5, 2, 4);
+  }
+  X.restore();
+
+  // Circle-specific atmospheric silhouettes
+  X.save();
+  if (ci === 1) {
+    X.globalAlpha = 0.28;
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 61 - tm * 0.18 - cam * 0.12) % (W + 30);
+      const y = 54 + (i * 29 + tm * 0.23) % (G - 72);
+      X.fillStyle = i % 3 ? "#d4488a" : "#e6a0bd";
+      X.save(); X.translate(x, y); X.rotate(tm / 80 + i); X.fillRect(-2, -1, 5, 2); X.restore();
+    }
+  } else if (ci === 2) {
+    X.globalAlpha = 0.42;
+    X.fillStyle = "#9ea442";
+    for (let i = 0; i < 10; i++) {
+      const x = (i * 97 - cam * 0.12) % (W + 40);
+      const y = 64 + (i * 17) % 92 + Math.sin(tm / 20 + i) * 5;
+      X.beginPath(); X.ellipse(x, y, 4, 1.5, tm / 30 + i, 0, 7); X.fill();
+    }
+  } else if (ci === 3) {
+    X.globalAlpha = 0.18;
+    X.strokeStyle = "#ffe07a"; X.lineWidth = 1;
+    for (let i = 0; i < 9; i++) {
+      const x = i * 64 - (cam * 0.1 % 64);
+      X.beginPath(); X.moveTo(x, G - 38); X.lineTo(x + 8, G - 30); X.lineTo(x + 5, G - 18); X.stroke();
+    }
+  } else if (ci === 4) {
+    X.globalAlpha = 0.24;
+    X.strokeStyle = "#ff5a3a"; X.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const x = i * 103 - (cam * 0.15 % 103) + 18;
+      X.beginPath(); X.moveTo(x, 68); X.bezierCurveTo(x - 25, 112, x + 28, 142, x - 4, G - 28); X.stroke();
+    }
+  } else if (ci === 5) {
+    X.globalAlpha = 0.14;
+    X.fillStyle = "#8c5ac7";
+    for (let i = 0; i < 7; i++) {
+      const x = i * 88 - (cam * 0.11 % 88) + 20;
+      X.fillRect(x, 75, 2, G - 75);
+      X.fillRect(x - 12, 88 + i % 3 * 18, 26, 2);
+    }
+  } else if (ci === 6) {
+    X.globalAlpha = 0.22;
+    X.strokeStyle = "#d84b32"; X.lineWidth = 3;
+    for (let i = 0; i < 5; i++) {
+      const x = i * 124 - (cam * 0.13 % 124) + 25;
+      X.beginPath(); X.moveTo(x, 42); X.lineTo(x + 24, 76); X.lineTo(x - 8, 112); X.stroke();
+    }
+  } else if (ci === 7) {
+    X.globalAlpha = 0.16;
+    X.fillStyle = "#45bdb0";
+    for (let i = 0; i < 8; i++) {
+      const x = i * 72 - (cam * 0.1 % 72) + 12;
+      X.fillRect(x, 82 + i % 4 * 24, 35, 2);
+      X.fillRect(x + 16, 82 + i % 4 * 24 - 7, 2, 16);
+    }
+  } else if (ci === 8) {
+    X.globalAlpha = 0.2;
+    X.fillStyle = "#557b91";
+    for (let i = 0; i < 22; i++) {
+      const x = (i * 53 - tm * 0.12 - cam * 0.09) % (W + 20);
+      const y = 30 + (i * 37 + tm * 0.18) % (G - 45);
+      X.fillRect(x, y, i % 4 === 0 ? 3 : 1, i % 4 === 0 ? 3 : 1);
+    }
+  }
+  X.restore();
+
   for (let i = 0; i < 4; i++) {
     const x = (i * 137 + 24 - cam * 0.08 % 137 + W) % W;
     X.globalAlpha = 0.04 + 0.02 * Math.sin(tm / 31 + i); X.fillStyle = ac;
@@ -166,6 +658,210 @@ function drawBackdrop(bg, ac) {
     X.beginPath(); X.moveTo(x, yy); X.lineTo(x + 24, yy); X.lineTo(x + 29, yy + 3); X.stroke();
     X.fillStyle = "#050406"; X.fillRect(x + 35, yy + 8, 3, 1);
   }
+
+  X.save();
+  X.globalAlpha = 0.12;
+  X.strokeStyle = ac;
+  X.lineWidth = 1;
+  for (let i = 0; i < 9; i++) {
+    const x = i * 61 - (cam * 0.32 % 61);
+    X.beginPath();
+    X.moveTo(x, G + 8);
+    X.lineTo(x + 14, G + 18);
+    X.lineTo(x + 7, G + 30);
+    X.stroke();
+  }
+  X.restore();
+
+  X.save();
+  X.globalAlpha = 0.18;
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 137 - tm * 0.11 - cam * 0.18) % (W + 100) + (W + 100)) % (W + 100) - 50;
+    const y = G + 13 + i * 9;
+    X.fillStyle = ac;
+    X.beginPath(); X.ellipse(x, y, 44, 3, 0, 0, 7); X.fill();
+  }
+  X.restore();
+
+  // Glowing fissures and smoke make the ground feel unstable and scorched.
+  X.save();
+  for (let i = 0; i < 8; i++) {
+    const x = i * 73 - (cam * 0.48 % 73) + 18;
+    const flicker = 0.45 + 0.25 * Math.sin(tm / 14 + i);
+    X.globalAlpha = flicker * 0.32;
+    X.strokeStyle = "#ff3217";
+    X.lineWidth = 7;
+    X.beginPath();
+    X.moveTo(x, G + 7);
+    X.lineTo(x - 8, G + 17);
+    X.lineTo(x + 4, G + 28);
+    X.lineTo(x - 5, H - 2);
+    X.stroke();
+    X.globalAlpha = flicker;
+    X.strokeStyle = "#ff5a1f";
+    X.lineWidth = 1.5;
+    X.beginPath();
+    X.moveTo(x, G + 9);
+    X.lineTo(x - 7, G + 18);
+    X.lineTo(x + 3, G + 29);
+    X.lineTo(x - 4, H - 2);
+    X.stroke();
+    X.globalAlpha = flicker * 0.75;
+    X.strokeStyle = "#ffd05a";
+    X.lineWidth = 0.7;
+    X.beginPath();
+    X.moveTo(x, G + 10);
+    X.lineTo(x - 6, G + 18);
+    X.lineTo(x + 2, G + 28);
+    X.stroke();
+  }
+  X.restore();
+
+  // Dark blood stains and small splashes mark the old stone, without graphic detail.
+  X.save();
+  for (let i = 0; i < 6; i++) {
+    const span = W + 80;
+    const x = ((i * 91 - cam * 0.42) % span + span) % span - 40;
+    const y = G + 12 + (i % 3) * 15;
+    const ripple = 0.8 + Math.sin(tm / 22 + i) * 0.12;
+    X.globalAlpha = 0.78;
+    X.fillStyle = "#3e0611";
+    X.beginPath(); X.ellipse(x, y, 16 * ripple, 4, Math.sin(i) * 0.1, 0, 7); X.fill();
+    X.fillStyle = "#751020";
+    X.beginPath();
+    X.moveTo(x - 15, y); X.quadraticCurveTo(x - 8, y - 5, x - 1, y - 2);
+    X.quadraticCurveTo(x + 7, y - 6, x + 15, y); X.quadraticCurveTo(x + 5, y + 4, x - 10, y + 3);
+    X.closePath(); X.fill();
+    X.globalAlpha = 0.58;
+    X.fillStyle = "#c03a40";
+    X.beginPath(); X.ellipse(x - 4, y - 1, 5, 1, 0, 0, 7); X.fill();
+    for (let s = 0; s < 3; s++) {
+      const dropX = x + (s - 1) * (8 + (i % 2) * 3);
+      X.globalAlpha = 0.65;
+      X.fillStyle = "#76101e";
+      X.beginPath(); X.arc(dropX, y - 5 - (s % 2) * 3, 1.4, 0, 7); X.fill();
+    }
+  }
+  X.restore();
+
+  // Molten pockets glow between the broken slabs; bubbles rise and pop.
+  X.save();
+  for (let i = 0; i < 4; i++) {
+    const span = W + 60;
+    const x = ((i * 139 - cam * 0.38) % span + span) % span - 30;
+    const y = G + 36 + (i % 3) * 11;
+    const pulse = 0.72 + Math.sin(tm / 10 + i * 2) * 0.16;
+    X.globalAlpha = pulse * 0.68;
+    const glow = X.createRadialGradient(x, y, 2, x, y, 39);
+    glow.addColorStop(0, "#ff8a28");
+    glow.addColorStop(0.55, "#d22a13");
+    glow.addColorStop(1, "#3b080600");
+    X.fillStyle = glow;
+    X.beginPath(); X.ellipse(x, y, 39, 10, 0, 0, 7); X.fill();
+    X.globalAlpha = pulse;
+    X.fillStyle = "#e43b16";
+    X.beginPath(); X.ellipse(x, y, 27, 4.5 + Math.sin(tm / 7 + i) * 1.5, 0, 0, 7); X.fill();
+    X.fillStyle = "#ffbf45";
+    X.beginPath(); X.ellipse(x + Math.sin(tm / 13 + i) * 7, y, 13, 2, 0, 0, 7); X.fill();
+    if ((tm + i * 13) % 46 < 2) {
+      X.globalAlpha = 0.7;
+      X.fillStyle = "#ff9d35";
+      X.beginPath(); X.arc(x + Math.sin(tm + i) * 7, y - 5, 1.5, 0, 7); X.fill();
+    }
+  }
+  X.restore();
+
+}
+
+function drawTitleStorm() {
+  const pulse = 0.78 + Math.sin(tm / 12) * 0.12;
+  const cx = W * 0.5, cy = 44, rx = 72, ry = 30;
+  const aura = X.createRadialGradient(cx, cy, 5, cx, cy, 118);
+  aura.addColorStop(0, "#ff411f32");
+  aura.addColorStop(0.55, "#a10e1a20");
+  aura.addColorStop(1, "#10030800");
+  X.fillStyle = aura;
+  X.fillRect(cx - 120, 0, 240, 150);
+
+  X.save();
+  X.globalAlpha = 0.18 + Math.sin(tm / 7) * 0.06;
+  X.strokeStyle = "#ff3b32";
+  X.lineWidth = 1.5;
+  for (let b = 0; b < 3; b++) {
+    const side = b % 2 ? 1 : -1;
+    const startX = side < 0 ? 24 + b * 18 : W - 24 - b * 18;
+    const startY = 26 + b * 24;
+    X.beginPath();
+    X.moveTo(startX, startY);
+    for (let p = 0; p < 6; p++) {
+      X.lineTo(startX + side * (p * 8 + Math.sin(tm / 9 + b + p) * 4), startY + p * 12);
+    }
+    X.stroke();
+  }
+  X.restore();
+
+  X.save();
+  X.translate(cx, cy);
+  X.globalAlpha = pulse;
+  const core = X.createRadialGradient(0, 0, 2, 0, 0, rx);
+  core.addColorStop(0, "#070307");
+  core.addColorStop(0.46, "#19040d");
+  core.addColorStop(0.76, "#7f1425");
+  core.addColorStop(1, "#f04b2a00");
+  X.fillStyle = core;
+  X.beginPath(); X.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); X.fill();
+
+  for (let ring = 0; ring < 4; ring++) {
+    X.save();
+    X.rotate(tm * (ring % 2 ? -0.008 : 0.006) + ring * 0.42);
+    X.globalAlpha = 0.48 - ring * 0.08;
+    X.strokeStyle = ring % 2 ? "#ff8b3d" : "#df2637";
+    X.lineWidth = ring === 0 ? 2 : 1;
+    X.beginPath(); X.ellipse(0, 0, rx - ring * 8, ry - ring * 3, 0, 0, Math.PI * 2); X.stroke();
+    X.restore();
+  }
+  for (let strand = 0; strand < 3; strand++) {
+    X.globalAlpha = 0.72;
+    X.strokeStyle = strand === 1 ? "#ff9c45" : "#eb3540";
+    X.lineWidth = strand === 1 ? 1.6 : 1;
+    X.beginPath();
+    for (let i = 0; i <= 56; i++) {
+      const t = i / 56, a = t * Math.PI * 4 + tm * 0.035 + strand * Math.PI * 2 / 3;
+      const r = 3 + t * (rx - 9);
+      const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.38;
+      if (i === 0) X.moveTo(x, y); else X.lineTo(x, y);
+    }
+    X.stroke();
+  }
+  X.globalAlpha = 0.9;
+  X.fillStyle = "#ffb64d";
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 + tm / 28;
+    const x = Math.cos(a) * (rx + 5), y = Math.sin(a) * (ry + 3);
+    X.beginPath(); X.moveTo(x, y); X.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5);
+    X.lineTo(x - Math.sin(a) * 2, y + Math.cos(a) * 2); X.closePath(); X.fill();
+  }
+  X.restore();
+
+  X.save();
+  for (let i = 0; i < 13; i++) {
+    const x = (i * 43 + tm * (i % 3 + 1) * 0.2) % W;
+    const y = G - 8 - (i * 17 % 36);
+    const flicker = 0.6 + Math.sin(tm / 5 + i) * 0.25;
+    X.globalAlpha = flicker;
+    X.fillStyle = i % 3 ? "#f24b20" : "#ffc04a";
+    X.beginPath();
+    X.moveTo(x - 4, G + 2); X.quadraticCurveTo(x - 7, y + 7, x, y);
+    X.quadraticCurveTo(x + 2, y + 9, x + 5, G + 2); X.fill();
+  }
+  X.globalAlpha = 0.72;
+  for (let i = 0; i < 18; i++) {
+    const x = (i * 67 + tm * (0.22 + (i % 4) * 0.08)) % W;
+    const y = (G - 10 - (tm * (0.18 + (i % 3) * 0.05) + i * 19) % (G - 25));
+    X.fillStyle = i % 4 ? "#fa5428" : "#ffb53b";
+    X.fillRect(x, y, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1);
+  }
+  X.restore();
 }
 
 function drawProjectile(o) {
@@ -204,6 +900,33 @@ function drawProjectile(o) {
     X.strokeStyle = "#d8c9a3"; X.lineWidth = 2;
     X.beginPath(); X.moveTo(o.x - dir * 8, o.y); X.lineTo(o.x + dir * 8, o.y); X.stroke();
     X.fillStyle = "#ff5050"; X.fillRect(o.x + dir * 5, o.y - 2, 3, 4);
+  } else if (pk === "flame") {
+    const flicker = Math.sin(tm / 3 + o.x) * 1.5;
+    X.save();
+    X.translate(o.x, o.y);
+    X.rotate(Math.atan2(o.vy, o.vx));
+    X.globalAlpha = 0.24;
+    X.fillStyle = "#ff391e";
+    X.beginPath(); X.ellipse(-3, 0, 13, 9, 0, 0, 7); X.fill();
+    X.globalAlpha = 1;
+    X.fillStyle = "#9d2015";
+    X.beginPath();
+    X.moveTo(-12, 0); X.lineTo(-7, -4); X.lineTo(-8, -8 + flicker);
+    X.lineTo(-2, -5); X.lineTo(3, -8); X.lineTo(9, -4);
+    X.lineTo(11, 0); X.lineTo(8, 5); X.lineTo(2, 7);
+    X.lineTo(-3, 5); X.lineTo(-8, 8 - flicker); X.lineTo(-7, 3); X.closePath();
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.stroke(); }
+    X.fill();
+    X.fillStyle = "#ff6425";
+    X.beginPath();
+    X.moveTo(-8, 0); X.lineTo(-3, -4); X.lineTo(1, -6 + flicker);
+    X.lineTo(7, -3); X.lineTo(9, 0); X.lineTo(5, 4); X.lineTo(0, 5); X.lineTo(-5, 3); X.closePath();
+    X.fill();
+    X.fillStyle = "#ffd76a";
+    X.beginPath(); X.ellipse(2, 0, 4, 3, 0, 0, 7); X.fill();
+    X.fillStyle = "#fff3c2";
+    X.fillRect(1, -1, 2, 2);
+    X.restore();
   } else if (pk === "venom") {
     X.fillStyle = "#7ed957"; X.beginPath(); X.arc(o.x, o.y, 5, 0, 7); X.fill();
     X.fillStyle = "#d9ffaa"; X.fillRect(o.x - 1, o.y - 1, 2, 2);
@@ -235,7 +958,30 @@ function dE(e) {
     X.restore();
   }
 
+  if (!e.boss) {
+    const aura = e.t === "wraith" ? "#8f72cf" : e.t === "brute" ? "#f04432" : "#ff5434";
+    X.save();
+    X.globalAlpha = 0.16 + 0.04 * Math.sin(tm / 7 + e.x);
+    X.fillStyle = aura;
+    X.beginPath(); X.ellipse(e.x, y - e.h * 0.42, e.w * 1.15, e.h * 0.58, 0, 0, 7); X.fill();
+    X.globalAlpha = 0.4;
+    X.strokeStyle = aura;
+    X.lineWidth = 1;
+    X.beginPath(); X.ellipse(e.x, y - e.h * 0.42, e.w * 0.72, e.h * 0.52, 0, Math.PI, Math.PI * 2); X.stroke();
+    X.restore();
+  }
+
   ds(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+  if (!e.boss && e.t !== "imp") {
+    const weapon = WT[ET[e.t].wp];
+    const weaponAngle = e.m === "atk" ? Math.sin(tm / 2 + e.x) * 0.48 : e.m === "wu" ? -0.72 : Math.sin(tm / 20 + e.x) * 0.06;
+    X.save();
+    X.translate(e.x + e.f * (e.t === "brute" ? 22 : 24), y - 28);
+      X.scale(e.f * 0.38 * weaponScale(weapon), 0.38 * weaponScale(weapon));
+    X.rotate(weaponAngle);
+    X.drawImage(ws(weapon).cv, -32, -56, 64, 64);
+    X.restore();
+  }
 
   if (e.wu > 0) {
     X.fillStyle = (tm & 2) ? "#ffd86a" : "#ff4040";
@@ -261,14 +1007,16 @@ const sa = w => {
   const t = Math.max(0, Math.min(1, (12 - p.atk) / 12));
   const strike = w.k === "claw" ? Math.min(1, Math.max(0, (t - 0.12) / 0.58)) : Math.min(1, Math.max(0, (t - 0.2) / 0.62));
   const ease = strike * strike * (3 - 2 * strike);
-  return a + (b - a) * ease + (t > 0.78 ? (t - 0.78) * 0.45 : 0);
+  const weight = w.k === "greatsword" ? 0.18 : w.k === "cleaver" ? 0.1 : w.k === "whip" ? -0.12 : 0.04;
+  return a + (b - a) * ease + Math.sin(t * Math.PI) * weight + (t > 0.78 ? (t - 0.78) * 0.45 : 0);
 };
 
 function slash(w) {
   const t = Math.max(0, Math.min(1, (12 - p.atk) / 12)), r = w.r + (p.combo === 2 ? 10 : 0);
   const swing = Math.max(0, Math.min(1, (t - 0.18) / 0.68)), fade = Math.max(0, 1 - Math.max(0, t - 0.74) * 3.4);
   const ps = w.ps || [];
-  let pale = "#e5c9c6", crimson = "#b52e45", deep = "#571624";
+  const weaponGlow = { claw: "#c33b4c", cleaver: "#c9aeb0", scythe: "#b9a2c6", spear: "#8bb4c2", whip: "#db6780", greatsword: "#e78546" };
+  let pale = "#f4e3cd", crimson = weaponGlow[w.k] || "#b52e45", deep = "#32131d";
   if (ps.includes("burn")) { crimson = "#ff5a2a"; pale = "#ffd86a"; }
   else if (ps.includes("frost")) { crimson = "#4aa8d8"; pale = "#d6f5ff"; }
   else if (ps.includes("crit") || p.combo === 2) { crimson = "#d89a28"; pale = "#fff2b2"; }
@@ -293,11 +1041,26 @@ function slash(w) {
     X.beginPath(); X.moveTo(2, -2); X.lineTo(reach, -2); X.stroke();
     X.strokeStyle = pale; X.lineWidth = 1.5;
     X.beginPath(); X.moveTo(6, -2); X.lineTo(reach + 4, -2); X.stroke();
-  } else if (w.k === "cleaver" || w.k === "greatsword" || w.k === "scythe" || w.k === "whip") {
-    const start = -2.5, span = (w.k === "scythe" || w.k === "whip") ? 4.2 : 3.1, end = start + span * swing;
+  } else if (w.k === "whip") {
+    const reach = r * (0.28 + 0.72 * swing);
+    X.globalAlpha = 0.28 * fade; X.strokeStyle = deep; X.lineWidth = 5;
+    X.beginPath(); X.moveTo(4, -4); X.bezierCurveTo(reach * 0.45, -reach * 0.8, reach * 0.68, reach * 0.65, reach, -reach * 0.18); X.stroke();
+    X.globalAlpha = 0.88 * fade; X.strokeStyle = crimson; X.lineWidth = 2.5;
+    X.beginPath(); X.moveTo(4, -4); X.bezierCurveTo(reach * 0.45, -reach * 0.8, reach * 0.68, reach * 0.65, reach, -reach * 0.18); X.stroke();
+    X.fillStyle = pale; X.globalAlpha = fade;
+    X.beginPath(); X.arc(reach, -reach * 0.18, 2, 0, Math.PI * 2); X.fill();
+  } else if (w.k === "cleaver" || w.k === "greatsword" || w.k === "scythe") {
+    const start = w.k === "scythe" ? -2.9 : -2.5;
+    const span = w.k === "scythe" ? 4.5 : w.k === "greatsword" ? 3.6 : 3.1;
+    const end = start + span * swing;
     X.globalAlpha = 0.22 * fade; X.strokeStyle = deep; X.lineWidth = 6; X.beginPath(); X.arc(0, 3, r * 0.8, start, end); X.stroke();
     X.globalAlpha = 0.82 * fade; X.strokeStyle = crimson; X.lineWidth = 3; X.beginPath(); X.arc(0, 3, r * 0.8, start, end); X.stroke();
     X.globalAlpha = 0.95 * fade; X.strokeStyle = pale; X.lineWidth = 1; X.beginPath(); X.arc(0, 3, r * 0.92, start, end); X.stroke();
+    if (swing > 0.72) {
+      const tip = start + span * swing, tx = Math.cos(tip) * r * 0.8, ty = 3 + Math.sin(tip) * r * 0.8;
+      X.globalAlpha = fade * (swing - 0.5) * 1.7; X.strokeStyle = pale; X.lineWidth = 1.2;
+      X.beginPath(); X.moveTo(tx - 3, ty - 2); X.lineTo(tx + 3, ty + 2); X.moveTo(tx - 2, ty + 3); X.lineTo(tx + 2, ty - 3); X.stroke();
+    }
   } else {
     const a = r * 0.55 * swing;
     X.globalAlpha = 0.82 * fade; X.strokeStyle = crimson; X.lineWidth = 3;
@@ -359,8 +1122,8 @@ function dPa() {
     X.save();
     X.translate(p.x + dx + f * (HND[i][0] - AXC) / 2 * DANTE_SCALE * sx, p.y + dy + (HND[i][1] - CH + 1) / 2 * DANTE_SCALE * sy);
     X.scale(f * DANTE_SCALE * sx, DANTE_SCALE * sy);
-    X.rotate(p.atk > 0 ? sa(w) : 0.5);
-    X.scale(0.62, 0.62);
+    X.rotate(p.atk > 0 ? sa(w) : 0.42 + Math.sin(tm / 16 + p.x) * 0.035);
+    X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w));
     X.drawImage(ws(w).cv, -32, -56, 64, 64);
     X.restore();
   }
@@ -369,11 +1132,19 @@ function dPa() {
 
 function dP() {
   if (atlOK === 1) return dPa();
-  const air = p.y < G, m = p.roll > 0 ? "dash" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
-  const fr = m === "dash" ? 0 : air ? 2 : (tm / (m === "run" ? 4 : m === "walk" ? 6 : 12) | 0) & 7;
+  const air = p.y < G, m = p.roll > 0 ? "dash" : p.atk > 0 ? "atk" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
+  const fr = m === "dash" ? 0 : m === "atk" ? Math.min(7, (12 - p.atk) / 12 * 8 | 0) : air ? 2 : (tm / (m === "run" ? 4 : m === "walk" ? 6 : 12) | 0) & 7;
   if (p.atk > 0) slash(p.w);
   const s = mkP(m, fr);
   ds(s, p.x, p.y, p.f, DANTE_SCALE);
+  if (p.w !== FIST) {
+    X.save();
+    X.translate(p.x + p.f * 10, p.y - 18);
+    X.scale(p.f * 0.44 * weaponScale(p.w), 0.44 * weaponScale(p.w));
+    X.rotate(p.atk > 0 ? sa(p.w) : Math.sin(tm / 16) * 0.04);
+    X.drawImage(ws(p.w).cv, -32, -56, 64, 64);
+    X.restore();
+  }
 }
 
 function drawGroundComparison() {
@@ -413,10 +1184,33 @@ function drawWinEpilogue() {
 
   // Draw Dante & radiant Beatrice sprite
   dP();
-  X.save(); X.globalAlpha = 0.85 + 0.12 * Math.sin(tm / 16);
-  X.fillStyle = "#f4e6c8"; X.fillRect(W / 2 + 24, G - 42, 10, 32);
-  X.fillStyle = "#ffe07a"; X.beginPath(); X.arc(W / 2 + 29, G - 48, 5, 0, 7); X.fill();
-  X.fillStyle = "#c94058"; X.fillRect(W / 2 + 25, G - 28, 8, 3);
+  const beaBob = Math.sin(tm / 15) * 1.1, beaGesture = Math.sin(tm / 24) * 2.5;
+  X.save();
+  X.translate(W / 2 + 29, G - 10 + beaBob);
+  X.globalAlpha = 0.84 + 0.12 * Math.sin(tm / 16);
+  X.strokeStyle = "#ffe07a"; X.lineWidth = 1;
+  X.beginPath(); X.arc(0, -42, 9 + Math.sin(tm / 12) * 0.6, Math.PI * 1.05, Math.PI * 1.95); X.stroke();
+  X.fillStyle = "#d8d0a8";
+  X.beginPath(); X.moveTo(-6, -34); X.lineTo(5, -34); X.lineTo(10, -1); X.lineTo(-10, -1); X.closePath(); X.fill();
+  X.fillStyle = "#b9a784";
+  X.beginPath(); X.moveTo(-5, -30); X.lineTo(0, -28); X.lineTo(7, -4); X.lineTo(1, -3); X.closePath(); X.fill();
+  X.strokeStyle = "#e7d8b8"; X.lineWidth = 3;
+  X.beginPath(); X.moveTo(-4, -29); X.lineTo(-12 + beaGesture, -17); X.moveTo(4, -29); X.lineTo(12, -20 - beaGesture * 0.35); X.stroke();
+  X.fillStyle = "#f4e6c8";
+  X.beginPath(); X.arc(-12 + beaGesture, -17, 2, 0, 7); X.arc(12, -20 - beaGesture * 0.35, 2, 0, 7); X.fill();
+  X.fillStyle = "#c94058";
+  X.beginPath(); X.moveTo(-5, -31); X.lineTo(4, -29); X.lineTo(1, -24); X.lineTo(-3, -26); X.closePath(); X.fill();
+  X.fillStyle = "#403126";
+  X.beginPath(); X.arc(0, -39, 5.5, 0, 7); X.fill();
+  X.fillStyle = "#c9a98a";
+  X.beginPath(); X.arc(0, -38, 4.5, 0, 7); X.fill();
+  X.fillStyle = "#403126";
+  X.beginPath(); X.arc(0, -41, 5, Math.PI, 0); X.fill();
+  X.fillStyle = "#493541";
+  X.fillRect(-2, -39, 1, 1); X.fillRect(2, -39, 1, 1);
+  X.fillStyle = "#ffe07a"; X.fillRect(-1, -34, 2, 1);
+  X.strokeStyle = "#c9a227"; X.lineWidth = 1;
+  X.beginPath(); X.moveTo(-6, -2); X.lineTo(-9, 0); X.lineTo(9, 0); X.lineTo(6, -2); X.stroke();
   X.restore();
 
   X.fillStyle = "#c9a227"; X.font = "9px Cinzel,Georgia,serif";
@@ -437,6 +1231,11 @@ function draw() {
     sh--;
   }
   drawBackdrop(bg, ac);
+  if (st === "title") {
+    drawTitleStorm();
+    X.restore();
+    return;
+  }
 
   X.save();
   X.translate(-(cam | 0), 0);
@@ -483,7 +1282,7 @@ function draw() {
       X.globalCompositeOperation = "lighter";
       X.globalAlpha = 0.25; X.fillStyle = d.w.c; X.beginPath(); X.arc(d.x, y, 10, 0, 7); X.fill();
       X.restore();
-      X.save(); X.translate(d.x, y); X.rotate(0.8); X.scale(0.42, 0.42);
+      X.save(); X.translate(d.x, y); X.rotate(0.8); X.scale(0.42 * weaponScale(d.w), 0.42 * weaponScale(d.w));
       X.drawImage(ws(d.w).cv, -32, -32, 64, 64);
       X.restore();
     }
@@ -510,15 +1309,24 @@ function draw() {
   X.restore();
 
   // Foreground drifting embers & vignette
-  for (let i = 0; i < 28; i++) {
-    X.fillStyle = ac; X.globalAlpha = 0.48;
-    X.fillRect((i * 97 + tm * 0.3 * (1 + i % 3)) % W, H - ((tm * 0.4 * (1 + i % 4) + i * 53) % H), 1, 1);
+  for (let i = 0; i < 44; i++) {
+    const x = (i * 97 + tm * 0.28 * (1 + i % 3) - cam * 0.02) % W;
+    const y = H - ((tm * (0.32 + (i % 4) * 0.08) + i * 53) % H);
+    X.fillStyle = i % 4 === 0 ? "#ffe2a1" : i % 3 === 0 ? "#e64b27" : ac;
+    X.globalAlpha = 0.22 + (i % 5) * 0.08;
+    X.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
   }
+  X.globalAlpha = 0.09;
+  X.fillStyle = "#ff3b1f";
+  X.fillRect(0, G - 8, W, 8);
   X.globalAlpha = 1;
   X.restore();
 
-  const v = X.createRadialGradient(W / 2, H / 2, 95, W / 2, H / 2, 315);
-  v.addColorStop(0, "#0000"); v.addColorStop(1, "#000d");
+  const v = X.createRadialGradient(W / 2, H * 0.48, 82, W / 2, H * 0.48, 300);
+  v.addColorStop(0, "#0000");
+  v.addColorStop(0.62, "#08020420");
+  v.addColorStop(0.84, "#08020477");
+  v.addColorStop(1, "#020102ef");
   X.fillStyle = v; X.fillRect(0, 0, W, H);
 
   if (st === "title") return;
@@ -531,6 +1339,15 @@ function draw() {
   X.strokeStyle = "#c9a227"; X.strokeRect(6.5, 6.5, 117, 11);
   X.fillStyle = "#f2e6d0"; X.font = "7px Cinzel,Georgia,serif"; X.textAlign = "center";
   X.fillText(`${Math.ceil(p.hp)} / ${p.mhp}`, 65, 14.5);
+
+  if (p.hp / p.mhp < 0.28) {
+    X.save();
+    X.globalAlpha = 0.18 + 0.12 * Math.max(0, Math.sin(tm / 10));
+    X.strokeStyle = "#df2424";
+    X.lineWidth = 4;
+    X.strokeRect(2, 2, W - 4, H - 4);
+    X.restore();
+  }
 
   // Roll cooldown pip
   X.fillStyle = "#000b"; X.fillRect(128, 8, 36, 8);
@@ -550,6 +1367,25 @@ function draw() {
   if (streak >= 2) {
     X.fillStyle = "#ffe07a";
     X.fillText(`${streak}× Streak`, W - 30, 47);
+  }
+
+  if (p.comboT > 0 && p.combo > 0) {
+    X.textAlign = "left";
+    X.fillStyle = p.combo === 2 ? "#ffe07a" : "#d8c9a3";
+    X.fillText(`${p.combo + 1}× COMBO`, 6, 83);
+  }
+  if (p.parry > 0) {
+    X.textAlign = "left";
+    X.fillStyle = "#ffe07a";
+    X.fillText("PARRY WINDOW", 6, 94);
+  } else if (p.guard > 0) {
+    X.textAlign = "left";
+    X.fillStyle = "#c9c4b4";
+    X.fillText("GUARD", 6, 94);
+  } else if (p.roll > 0) {
+    X.textAlign = "left";
+    X.fillStyle = "#b9d8d2";
+    X.fillText("DODGING", 6, 94);
   }
 
   // Boss HP & Stagger bar
@@ -646,7 +1482,7 @@ function dm() {
   g.save(); g.translate(hx, hy);
   if (w !== FIST) {
     g.rotate(tb === 1 ? -0.6 + Math.sin(T / 18) * 0.15 : tb === 2 ? -1.7 + 4.4 * e : 0.5);
-    g.scale(2.25, 2.25);
+    g.scale(2.25 * weaponScale(w), 2.25 * weaponScale(w));
     g.drawImage(ws(w).cv, -32, -56, 64, 64);
   }
   g.restore();

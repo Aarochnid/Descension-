@@ -193,9 +193,13 @@ const META_DEFS = [
 ];
 
 const DIFFS = {
-  penitent: { n: "Penitent", d: "0.75× damage taken · keep stored weapon on death", dmgIn: 0.75, dmgOut: 1.1, coinM: 1.0, keepStored: 1 },
-  standard: { n: "Standard", d: "Balanced descent through all 90 trials",            dmgIn: 1.0,  dmgOut: 1.0, coinM: 1.0, keepStored: 1 },
-  damned:   { n: "Damned",   d: "1.35× damage taken · faster foes · +50% coins",     dmgIn: 1.35, dmgOut: 1.0, coinM: 1.5, keepStored: 0 }
+  extreme: {
+    n: "Extreme Hardcore",
+    d: "1.7× damage taken · tougher, faster enemies · no stored weapon on death",
+    dmgIn: 1.7, dmgOut: 0.9, coinM: 1.5, keepStored: 0,
+    enemyHp: 1.35, enemySpeed: 1.2, enemyPoise: 1.2,
+    bossHp: 1.25, bossSpeed: 1.2, attackCooldown: 0.8
+  }
 };
 
 const ACH_DEFS = [
