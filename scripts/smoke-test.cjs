@@ -167,6 +167,24 @@ vm.runInContext(`
   if (diff !== 'extreme') throw new Error('Legacy saves must migrate to Extreme Hardcore');
 `, ctx);
 
+let storageErrorCount = 0;
+let storageAlertCount = 0;
+const originalConsoleError = sandbox.console.error;
+const originalAlert = sandbox.alert;
+const originalSetItem = sandbox.localStorage.setItem;
+sandbox.console.error = () => { storageErrorCount++; };
+sandbox.alert = () => { storageAlertCount++; };
+sandbox.localStorage.setItem = () => { throw new Error('storage unavailable'); };
+vm.runInContext(`
+  sSet('__storage_failure_test__', 'value');
+  sSet('__storage_failure_test__', 'value');
+`, ctx);
+sandbox.localStorage.setItem = originalSetItem;
+sandbox.console.error = originalConsoleError;
+sandbox.alert = originalAlert;
+assert.strictEqual(storageErrorCount, 2, 'Storage write failures must be logged');
+assert.strictEqual(storageAlertCount, 1, 'Storage failure alert must only display once');
+
 // Also verify built HTML outputs match and contain no Google Fonts URL
 const rootHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const wwwHtml = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');

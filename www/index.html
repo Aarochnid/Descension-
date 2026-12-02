@@ -1391,7 +1391,17 @@ const prAct = act => pr(...actCodes(act));
 
 // Safe storage helpers
 function sGet(k, def = null) { try { const v = localStorage.getItem(k); return v === null ? def : v; } catch (e) { return def; } }
-function sSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+let storageWriteWarningShown = false;
+function sSet(k, v) {
+  try { localStorage.setItem(k, v); }
+  catch (error) {
+    console.error(`Unable to save "${k}".`, error);
+    if (!storageWriteWarningShown) {
+      storageWriteWarningShown = true;
+      alert("Progress could not be saved; browser storage may be unavailable or full.");
+    }
+  }
+}
 
 const DEFAULT_SET = {
   sk: 1, skInt: 1.0, hn: 1, dmg: 1, tc: 1, tcScale: 1.0, tcAlpha: 0.85, tcLeft: 0,
