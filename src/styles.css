@@ -149,9 +149,37 @@ small.kbhint {
 }
 #title[hidden] { display: none; }
 #title .card {
-  width: min(42vw, 360px); max-height: 94dvh; overflow: auto; padding: 0; margin-right: auto;
-  border: 0; background: transparent; box-shadow: none; backdrop-filter: none;
+  width: min(42vw, 360px); max-height: 94dvh; overflow: visible; padding: 18px 18px 16px; margin-right: auto;
+  border: 1px solid #9b354388; background: linear-gradient(145deg, #16090bd9, #090406aa 68%, #22090baa);
+  box-shadow: 0 18px 54px #000b, inset 0 0 38px #8a1c1c22; backdrop-filter: blur(5px);
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
 }
+#title .card::before,
+#title .card::after {
+  content: ""; position: absolute; width: 44px; height: 44px; pointer-events: none;
+  border-color: #d3a84e99; border-style: solid;
+}
+#title .card::before { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+#title .card::after { right: 7px; bottom: 7px; border-width: 0 1px 1px 0; }
+#title .title-kicker {
+  margin: 0 0 8px; color: #bda783; font-size: 8.5px; letter-spacing: 0.26em;
+  text-transform: uppercase; opacity: 0.82;
+}
+#title .title-tagline {
+  margin: 8px 0 12px; color: #d7b29a; font-size: 11px; letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+#title .title-status {
+  display: grid; grid-template-columns: repeat(3, 1fr); max-width: 280px; margin: 0 auto;
+  border-top: 1px solid #9b354355; border-bottom: 1px solid #9b354355;
+}
+#title .title-status div {
+  min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 4px;
+  border-right: 1px solid #9b354344;
+}
+#title .title-status div:last-child { border-right: 0; }
+#title .title-status span { color: #a78d70; font-size: 7.5px; letter-spacing: 0.22em; }
+#title .title-status b { color: #f0dba5; font-size: 13px; line-height: 1; }
 #title .sigil {
   position: relative; margin: 0 auto 10px; width: 52px; height: 52px; border: 1px solid var(--gold); border-radius: 50%;
   display: grid; place-items: center; color: #d5b66a; font-size: 26px; text-shadow: 0 0 16px #d22;

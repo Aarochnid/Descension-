@@ -33,6 +33,16 @@ npm start
 
 Controls are shown on the title screen. On a computer, use A/D to move, W or Space to jump, J to attack, K to roll, E to swap with a ground weapon, and Q to swap stored weapons.
 
+## Website and downloads
+
+The Cloudflare Pages site is built from `site/`. It provides links to the Windows and Android installers in the GitHub Releases page, plus a browser-playable version at `/play/`. Build the game pages with `npm run build`, then deploy with:
+
+```sh
+npx wrangler pages deploy site --project-name descension --branch main
+```
+
+Installer uploads are managed as GitHub release assets; update the links on the download page when publishing a new release.
+
 ## Descent structure
 
 The game has nine circles with ten trials each. Trials 5 and 10 hold the circle bosses. The revised roster follows the current design:

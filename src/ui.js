@@ -397,6 +397,9 @@ function showTitle() {
   document.body.classList.add("title-screen");
   TITLE.hidden = false;
   document.getElementById("mb").hidden = true;
+  document.getElementById("titleSlot").textContent = ["I", "II", "III"][slotIdx] || "I";
+  document.getElementById("titleDepth").textContent = String(Math.max(1, cl));
+  document.getElementById("titleSouls").textContent = String(META.souls || 0);
   document.getElementById("mainActions").hidden = false;
   document.getElementById("playPanel").hidden = true;
   const cont = document.getElementById("continueGame");

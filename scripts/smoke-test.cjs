@@ -171,11 +171,26 @@ vm.runInContext(`
 const rootHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const wwwHtml = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
 assert.strictEqual(rootHtml, wwwHtml, 'index.html and www/index.html must match');
+assert.strictEqual(rootHtml, fs.readFileSync(path.join(root, 'site', 'play', 'index.html'), 'utf8'), 'Cloudflare browser game must match the built game');
 assert(!rootHtml.includes('fonts.googleapis.com'), 'External Google Fonts reference must be removed');
 const mainMenu = rootHtml.match(/<div class="actions main-actions" id="mainActions">([\s\S]*?)<\/div>/);
 assert(mainMenu, 'Main menu actions must be present');
 assert.strictEqual((mainMenu[1].match(/<button\b/g) || []).length, 3, 'Main menu must show only Play, Settings, and Exit');
 assert(!rootHtml.includes('EXTREME HARDCORE · FIXED'), 'Difficulty badge must not clutter the main menu');
 assert(!rootHtml.includes('id="diffSelect"'), 'Player-selectable difficulty must be removed');
+
+const downloadPage = fs.readFileSync(path.join(root, 'site', 'index.html'), 'utf8');
+assert(downloadPage.includes('/releases/download/v1.0.0/Descension-Windows-1.0.0.exe'), 'Download page must link to the Windows release');
+assert(downloadPage.includes('/releases/download/v1.0.0/Descension-Android-debug.apk'), 'Download page must link to the Android release');
+assert(downloadPage.includes('DOWNLOAD WINDOWS · 89.6 MB'), 'Download page must show the Windows download size');
+assert(downloadPage.includes('DOWNLOAD ANDROID · 3.96 MB'), 'Download page must show the Android download size');
+assert(downloadPage.includes('Android install help'), 'Download page must explain Android installation');
+assert(downloadPage.includes('<iframe src="./play/" title="Play the Descension browser game"'), 'Download page must embed the real browser game');
+assert(downloadPage.includes('class="ember-field"'), 'Download page must include its cinematic ember layer');
+assert(downloadPage.includes('overflow: clip'), 'Cinematic hero must contain decorative overflow');
+assert(downloadPage.includes('min-height: 440px; aspect-ratio: 4 / 3'), 'Embedded game must be tall enough on mobile to show its controls');
+assert(downloadPage.includes('@media (prefers-reduced-motion: reduce)'), 'Download page animations must respect reduced-motion preferences');
+assert(downloadPage.includes('font-size: clamp(36px, 11vw, 54px)'), 'Mobile title must fit narrow viewports');
+assert(downloadPage.includes('href="./play/"'), 'Download page must link to the browser game');
 
 console.log('ALL SMOKE TESTS PASSED: 90 levels, 18 bosses, phases, parry, fusion, salvage, save/load, offline HTML sync verified.');
