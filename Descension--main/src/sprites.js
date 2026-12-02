@@ -673,6 +673,168 @@ function mkMid(ph, pose, f) {
   });
 }
 
+// ===== Virgil: bespoke boss sprite (variant 0 = the boss, 1 = his blue Echo) =====
+// Authored facing right. The staff is held in his front hand; the tome floats beside him on dark tendrils.
+// Each frame: bob/lean/cr (crouch) shift the body, sw sways the hem, gx/gy/t place the staff grip and tilt (ld 0 = base rests on the floor),
+// oh = off-hand target (or null), bk = [x, y, rotation, open, glow] for the tome relative to his centre, bf = 1 draws the tome in front,
+// eg lights the staff's eyes, tp phases the tendrils, wd/sq squash the whole figure (teleporting).
+const VR_C = [
+  { r1: "#2a2433", r2: "#3d3750", r3: "#544e69", r4: "#7d7592", skin: "#a79b97", sk2: "#7e7370", beard: "#cbc0bb", stf: "#4b3037", stf2: "#73505a", eye: "#e6dacb", pup: "#1a0f14", bk: "#4c3d48", bk2: "#8f7f7e", tend: "#5a4a70", glow: "#78b8ff", glow2: "#d4eaff", dark: "#0e0a12" },
+  { r1: "#2d2c58", r2: "#4b4b88", r3: "#7c80c4", r4: "#bcc0ee", skin: "#b9bde8", sk2: "#8f93cc", beard: "#e4e6fb", stf: "#363468", stf2: "#5a58a0", eye: "#ffffff", pup: "#14122e", bk: "#4f7da6", bk2: "#a9c9e4", tend: "#6e6cb8", glow: "#a8ccff", glow2: "#ffffff", dark: "#0c0c22" }
+];
+
+const VR_P = (() => {
+  const F = o => ({ bob: 0, lean: 0, cr: 0, sw: 0, hw: 0, gx: 11, gy: 13, t: 0.04, ld: 0, oh: null, bk: [-15, 2, -0.2, 1, 0], bf: 0, tp: 0, eg: 0, sq: 1, wd: 1, ...o });
+  const idle = [], walk = [];
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * 6.283, s = Math.sin(a);
+    idle.push(F({ bob: -1 - s * 0.9, sw: s * 0.8, hw: a, tp: a, bk: [-15, 2 + Math.sin(a + 1.3) * 1.8, -0.2 + s * 0.06, 1, 0], eg: k === 4 ? 1 : 0 }));
+    walk.push(F({ bob: -1 - Math.abs(s) * 1.1, lean: 1.8, sw: s * 2.6, hw: a * 2, tp: a * 2, t: 0.04 + s * 0.1, bk: [-17, 3 + s * 1.5, -0.35, 1, 0] }));
+  }
+  const up = { oh: [8, -6] };
+  return {
+    idle, walk,
+    hurt: [F({ bob: 0, lean: -4, sw: -3, t: -0.25, gx: 9, eg: 2, bk: [-18, -1, -0.7, 1, 0] }), F({ bob: 1, lean: -5, cr: 1, sw: -4, t: -0.35, gx: 8, eg: 2, bk: [-19, 0, -0.8, 1, 0] })],
+    // Attack 1: lift the tome, open it, thrust it forward and loose five bolts
+    bolts: [F({ lean: -1, t: -0.3, bk: [-8, -1, -0.4, 1, 1], oh: [7, -2], eg: 1 }),
+            F({ lean: -2, t: -0.4, bk: [3, -5, -0.1, 1, 1], oh: [10, -5], eg: 1, bf: 1 }),
+            F({ lean: 3, t: -0.45, bk: [12, -2, 0.1, 1, 2], oh: [14, -2], eg: 2, bf: 1 }),
+            F({ lean: 3, t: -0.45, bk: [13, -2, 0.1, 1, 2], oh: [14, -2], eg: 2, bf: 1 }),
+            F({ lean: 2, t: -0.35, bk: [9, 0, 0, 1, 1], oh: [11, 0], eg: 1, bf: 1 }),
+            F({ lean: 0, bk: [-4, 2, -0.2, 1, 0] })],
+    // Attack 2: heave the staff overhead and drive it into the floor
+    slam: [F({ lean: -2, gx: 8, gy: 4, t: -0.9, ld: 20, eg: 1, bk: [-14, -6, -0.5, 1, 1] }),
+           F({ lean: -4, gx: 7, gy: 0, t: -1.25, ld: 20, eg: 2, bk: [-14, -9, -0.6, 1, 1] }),
+           F({ lean: 4, cr: 3, gx: 14, gy: 12, t: -0.5, eg: 2, bk: [-13, 0, -0.3, 1, 1] }),
+           F({ lean: 4, cr: 3, gx: 14, gy: 12, t: -0.5, eg: 2, bk: [-13, 0, -0.3, 1, 1] }),
+           F({ lean: 1, cr: 1, gx: 12, gy: 13, t: -0.2, bk: [-14, 1, -0.2, 1, 0] })],
+    // Attack 3: raise the tome high; light falls from above in sequence
+    smite: [F({ lean: -1, t: -0.2, bk: [-5, -6, -0.3, 1, 1], oh: [5, -10], eg: 1 }),
+            F({ lean: -2, t: -0.25, bk: [4, -17, 0, 1, 1], oh: [5, -14], eg: 1, bf: 1 }),
+            F({ lean: -2, t: -0.25, bk: [5, -19, 0, 1, 2], oh: [6, -15], eg: 2, bf: 1 }),
+            F({ lean: -1, t: -0.25, bk: [5, -18, 0.1, 1, 2], oh: [6, -14], eg: 2, bf: 1, bob: -1 }),
+            F({ lean: -2, t: -0.25, bk: [5, -20, -0.1, 1, 2], oh: [6, -15], eg: 2, bf: 1, bob: 0 }),
+            F({ lean: -1, t: -0.25, bk: [5, -18, 0.1, 1, 2], oh: [6, -14], eg: 2, bf: 1, bob: -1 }),
+            F({ lean: 0, bk: [-6, -4, -0.2, 1, 0], oh: [4, -6] })],
+    // Casting: hold the tome to the chest while it glows, then release
+    heal: [F({ lean: -1, bk: [-2, 3, -0.1, 1, 1], oh: [8, 4], eg: 1, bf: 1 }),
+           F({ lean: -1, bob: -1.5, bk: [5, 6, 0, 1, 2], oh: [8, 5], eg: 2, bf: 1, tp: 1 }),
+           F({ lean: -1, bob: -2.5, bk: [5, 5, 0, 1, 1], oh: [8, 5], eg: 1, bf: 1, tp: 2 }),
+           F({ lean: -1, bob: -1.5, bk: [5, 6, 0, 1, 2], oh: [8, 5], eg: 2, bf: 1, tp: 3 }),
+           F({ lean: 1, bob: -3, bk: [2, -2, 0, 1, 2], oh: [6, -3], eg: 2, bf: 1, tp: 4 })],
+    // Teleport: robes fold into themselves and unfurl somewhere else
+    tele: [F({ lean: -1, cr: 1, wd: 1.08, sq: 0.9, eg: 1, bk: [-12, 3, -0.3, 1, 1] }),
+           F({ cr: 2, wd: 1.3, sq: 0.55, eg: 2, bk: [-8, 8, -0.5, 1, 2] }),
+           F({ cr: 2, wd: 1.6, sq: 0.18, eg: 2, bk: [-4, 14, -0.5, 1, 2] }),
+           F({ cr: 2, wd: 1.45, sq: 0.45, eg: 2, bk: [-8, 8, -0.4, 1, 2] }),
+           F({ cr: 1, wd: 1.12, sq: 0.85, eg: 1, bk: [-13, 3, -0.2, 1, 1] })]
+  };
+})();
+
+function vrArm(c, sx, sy, tx, ty, col, hand) {
+  const l1 = 7.5, l2 = 7.5;
+  let dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy) || 0.01;
+  const k = Math.min(1, (l1 + l2 - 0.2) / d); dx *= k; dy *= k; d *= k;
+  const a = Math.atan2(dy, dx), A = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))), e = a + A;
+  const ex = sx + Math.cos(e) * l1, ey = sy + Math.sin(e) * l1, hx = sx + dx, hy = sy + dy;
+  ln(c, sx, sy, ex, ey, 4.4, col); ln(c, ex, ey, hx, hy, 3.4, col);
+  rc(c, hand, hx - 1.5, hy - 1.5, 3, 3);
+}
+
+function vrStaff(c, C, gx, gy, t, lu, ld, f, eg) {
+  const ux = Math.sin(t), uy = -Math.cos(t), px = Math.cos(t), py = Math.sin(t);
+  const pt = s => { const w = Math.sin(s * 0.5 + f * 0.9) * 0.9; return [gx + ux * s + px * w, gy + uy * s + py * w]; };
+  let prev = pt(-ld);
+  for (let s = -ld + 3; s <= lu + 2; s += 3) { const q = pt(s); ln(c, prev[0], prev[1], q[0], q[1], 2.1, C.stf); ln(c, prev[0] + 0.5, prev[1], q[0] + 0.5, q[1], 0.7, C.stf2); prev = q; }
+  for (let s = -ld + 6, i = 0; s < lu - 2; s += 6, i++) { const q = pt(s), d = i & 1 ? 1 : -1; ln(c, q[0], q[1], q[0] + px * d * 3.2 - ux * 1.5, q[1] + py * d * 3.2 - uy * 1.5, 0.9, C.stf2); }
+  const top = pt(lu);
+  ln(c, top[0], top[1], top[0] + px * 5 + ux * 2, top[1] + py * 5 + uy * 2, 1.5, C.stf);
+  ln(c, top[0], top[1], top[0] - px * 5 + ux * 2, top[1] - py * 5 + uy * 2, 1.5, C.stf);
+  ln(c, top[0], top[1], top[0] + ux * 5, top[1] + uy * 5, 1.3, C.stf2);
+  for (const s of [lu * 0.3, lu * 0.5, lu * 0.7, lu * 0.88]) {
+    const q = pt(s);
+    if (eg) { c.strokeStyle = C.glow; c.lineWidth = 0.9; c.beginPath(); c.arc(q[0], q[1], 2.4, 0, 7); c.stroke(); }
+    c.fillStyle = eg > 1 ? C.glow2 : C.eye; c.beginPath(); c.arc(q[0], q[1], 1.5, 0, 7); c.fill();
+    rc(c, C.pup, q[0] - 0.4, q[1] - 0.5, 1, 1);
+  }
+  return { base: pt(-ld), top };
+}
+
+const vrH = (i, j) => { const x = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+function vrRobe(c, C, cx, sx, sy, sw, hw) {
+  const half = y => 5.2 + (y - sy) / (62 - sy) * 7;
+  const depth = y => Math.pow(Math.max(0, (y - sy) / (62 - sy)), 1.3);
+  const off = y => sw * depth(y) + (cx - sx) * (1 - depth(y)) * 0;
+  pg(c, C.r1, sx - 5, sy, sx + 5, sy, cx + 12.5 + off(62), 62, cx - 12.5 + off(62), 62);
+  const rows = 8;
+  for (let r = 0; r < rows; r++) {
+    const y = sy + 1 + r * 5.4, m = 3 + (r >> 1) + (r > 5 ? 1 : 0);
+    const mid = sx + (cx - sx) * depth(y) + off(y), hf = half(y);
+    for (let k = 0; k < m; k++) {
+      const u = m === 1 ? 0 : k / (m - 1) * 2 - 1, h1 = vrH(r, k), h2 = vrH(k + 9, r);
+      const xc = mid + u * (hf - 1.2), w = (hf * 2 / m) * 0.95 + 0.8;
+      const len = 9.5 + h1 * 5, tipY = Math.min(62.4, y + len), tipX = xc - 1.3 - u * 1.4 + Math.sin(hw + r + k * 1.7) * 0.9 + sw * 0.25;
+      const lit = u > -0.15 ? 1 : 0;
+      const col = h2 < 0.3 ? C.r1 : h2 < 0.62 ? C.r2 : C.r3;
+      pg(c, col, xc - w / 2, y, xc + w / 2, y + 0.6, tipX, tipY);
+      if (lit && h1 > 0.25) ln(c, xc + w / 2 - 0.6, y + 1.2, tipX + 0.6, tipY - 1.5, 0.8, C.r4);
+      else if (!lit && h1 > 0.7) ln(c, xc, y + 2, tipX, tipY - 1.5, 0.6, C.r3);
+    }
+  }
+}
+
+function vrBook(c, C, bx, by, rot, glow, f) {
+  c.save(); c.translate(bx, by); c.rotate(rot);
+  pg(c, C.bk, -10, -4.5, 0, -1.5, 10, -4.5, 10, 5, 0, 8.5, -10, 5);
+  pg(c, glow > 1 ? C.glow : C.bk2, -8.5, -3.2, -0.7, -0.4, -0.7, 7, -8.5, 3.6);
+  pg(c, glow > 1 ? C.glow2 : C.bk2, 8.5, -3.2, 0.7, -0.4, 0.7, 7, 8.5, 3.6);
+  ln(c, 0, -1.5, 0, 8, 0.9, C.dark);
+  for (let k = 0; k < 3; k++) { ln(c, -7, -1 + k * 1.8, -2, 0.4 + k * 1.8, 0.5, glow ? C.glow : C.bk); ln(c, 2, 0.4 + k * 1.8, 7, -1 + k * 1.8, 0.5, glow ? C.glow : C.bk); }
+  c.restore();
+  if (glow) for (let k = 0; k < 5; k++) { const a = f * 1.7 + k * 1.26; rc(c, glow > 1 ? C.glow2 : C.glow, bx + Math.cos(a) * (9 + k) - 0.5, by - 4 - ((f * 3 + k * 5) % 12) , 1.2, 1.2); }
+}
+
+function vrTend(c, C, bx, by, tp) {
+  for (let k = 0; k < 3; k++) {
+    let x = bx + (k - 1) * 3, y = by - 1, a = [-1.9, -0.2, 1.5][k];
+    for (let j = 1; j <= 8; j++) {
+      a += Math.sin(tp + j * 0.7 + k * 2.1) * 0.35 + (k === 0 ? 0.05 : k === 2 ? -0.05 : 0);
+      const nx = x + Math.cos(a) * 2.7, ny = y + Math.sin(a) * 2.7;
+      ln(c, x, y, nx, ny, 1.6 - j * 0.1, C.tend); x = nx; y = ny;
+    }
+  }
+}
+
+function mkVir(v, pose, f) {
+  const tab = VR_P[pose] || VR_P.idle, n = tab.length, fi = ((f % n) + n) % n, q = tab[fi];
+  return spr("VR" + v + pose + fi, c => {
+    const C = VR_C[v], cx = 26;
+    c.save(); c.translate(cx, 62); c.scale(q.wd, q.sq); c.translate(-cx, -62);
+    const sx = cx + q.lean, sy = 25 + q.bob + q.cr, hx = sx + 1.5, hy = sy - 7.5;
+    const book = () => vrBook(c, C, cx + q.bk[0], sy + q.bk[1] + 2, q.bk[2], q.bk[4], fi);
+    const tend = () => vrTend(c, C, cx + q.bk[0], sy + q.bk[1] + 2, q.tp + fi);
+    if (!q.bf) { tend(); book(); }
+    vrRobe(c, C, cx, sx, sy, q.sw, q.hw);
+    for (let k = 0; k < 8; k++) { const ang = -2.75 + k * 0.33, L = 8 + vrH(k, 3) * 5, bx0 = sx - 1 + Math.cos(ang) * 3.5, by0 = sy + 2.5 + Math.sin(ang) * 1.5; pg(c, k & 1 ? C.r3 : C.r2, bx0 - 2.2, by0 + 1.5, bx0 + 2.2, by0 + 1.5, bx0 + Math.cos(ang) * L, by0 + Math.sin(ang) * L * 0.95); }
+    if (q.oh) vrArm(c, sx - 3, sy + 3, cx + q.oh[0], sy + q.oh[1], C.r2, C.sk2);
+    rc(c, C.sk2, sx - 1, sy - 3, 3.5, 4);
+    c.fillStyle = C.skin; c.beginPath(); c.ellipse(hx, hy, 4.8, 5.4, 0, 0, 7); c.fill();
+    rc(c, C.dark, hx + 0.3, hy - 1.6, 3.8, 2.2); if (q.eg) rc(c, q.eg > 1 ? C.glow2 : C.glow, hx + 2.6, hy - 1.1, 1.1, 1);
+    pg(c, C.dark, hx - 3.8, hy - 3, hx - 1, hy - 4.8, hx - 2.6, hy + 0.5);
+    pg(c, C.beard, hx + 1, hy + 3, hx + 4.4, hy + 2.2, hx + 3.2, sy + 13, hx + 2.3, hy + 21);
+    pg(c, C.r3, sx + 2, sy + 1, sx + 8, sy + 3, sx + 5, sy - 3);
+    pg(c, C.r2, sx - 1, sy + 1, sx + 4, sy + 1, sx + 1, sy - 5);
+    const gx = sx + q.gx + 3, gy = sy + q.gy, lu = 29;
+    const ld = q.ld || Math.max(8, (62 - gy) / Math.max(0.35, Math.cos(q.t)));
+    vrStaff(c, C, gx, gy, q.t, lu, ld, fi, q.eg);
+    vrArm(c, sx + 3, sy + 3, gx, gy, C.r2, C.sk2);
+    if (q.bf) { tend(); book(); }
+    c.restore();
+    return [cx, 62];
+  });
+}
+
 function mkB(i, m, t, form = 1, skin = 0) {
   if (i === 7) return mkMid(form >= 2 ? 2 : 1, m === "walk" ? "walk" : "idle", m === "walk" ? t % 5 : (t >> 1) % 4);
   if (i === 8 || i === 9) return mkArg(i === 8 ? 1 : form >= 3 ? 3 : 2, m === "walk" ? "walk" : "idle", m === "walk" ? t % 5 : (t >> 1) % 4);
@@ -746,21 +908,13 @@ function mkB(i, m, t, form = 1, skin = 0) {
 }
 
 function dV() {
-  const f = (tm / 10 | 0) & 3, sway = [0, 1, 0, -1][f], bob = [0, -1, 0, 1][f];
-  const s = spr("V" + f, c => {
-    pg(c, "#d8d0a8", 22 + sway, 58, 42 - sway, 58, 38, 26 + bob, 26, 26 + bob);
-    rc(c, "#2f6a3a", 24, 40 + bob, 16, 3); rc(c, "#a89868", 24, 56, 16, 2);
-    ln(c, 26, 30 + bob, 20 - sway, 46, 5, "#d8d0a8");
-    ln(c, 38, 30 + bob, 46 + (f === 2 ? 3 : 0), 40 - bob, 5, "#d8d0a8");
-    rc(c, "#7a1818", 44 + (f === 2 ? 3 : 0), 37 - bob, 8, 10); rc(c, "#c9a227", 44 + (f === 2 ? 3 : 0), 37 - bob, 8, 2);
-    c.fillStyle = "#c9a98a"; c.beginPath(); c.arc(32 + sway, 22 + bob, 7, 0, 7); c.fill();
-    c.fillStyle = "#403126"; c.beginPath(); c.arc(32 + sway, 20 + bob, 7, Math.PI, 0); c.fill();
-    c.strokeStyle = "#3a8a3a"; c.lineWidth = 2; c.beginPath(); c.arc(32 + sway, 22 + bob, 8, 3.4, 6); c.stroke();
-    rc(c, "#ddd", 29 + sway, 27 + bob, 6, 4);
-    ln(c, 26, 42 + bob, 38, 42 + bob, 1, "#e4d7b8");
-  });
-  X.globalAlpha = 0.14 + 0.04 * Math.sin(tm / 18); X.fillStyle = "#e0b030"; X.beginPath(); X.arc(vg.x, G - 24, 30, 0, 7); X.fill(); X.globalAlpha = 1;
-  ds(s, vg.x, G + Math.sin(tm / 10) * 0.6, Math.sign(p.x - vg.x) || 1);
-  X.fillStyle = "#e0b030"; X.font = "8px Cinzel,Georgia,serif"; X.textAlign = "center";
-  X.fillText("Virgil", vg.x, G - 58);
+  // Virgil's Echo: the blue, ghostly form that waits in later circles
+  const f = (tm / 9 | 0) % 6, k = 1.2, s = mkVir(1, "idle", f);
+  const ex = vg.x, ey = G + Math.sin(tm / 10) * 0.8, fc = Math.sign(p.x - ex) || 1;
+  X.globalAlpha = 0.16 + 0.05 * Math.sin(tm / 18); X.fillStyle = "#8ab4ff"; X.beginPath(); X.arc(ex, G - 28, 34, 0, 7); X.fill();
+  X.globalAlpha = 0.86 + 0.08 * Math.sin(tm / 14);
+  ds(s, ex + fc * 6 * k, ey, fc, k);
+  X.globalAlpha = 1;
+  X.fillStyle = "#a8ccff"; X.font = "8px Cinzel,Georgia,serif"; X.textAlign = "center";
+  X.fillText("Echo of Virgil", ex, G - 72);
 }

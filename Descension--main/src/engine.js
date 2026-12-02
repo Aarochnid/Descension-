@@ -260,6 +260,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
   if (bi === 9 && ci === 4 && n === 10) e.form = 2;
   if (bi === 8) argInit(e, 1); else if (bi === 9) argInit(e, 2);
   else if (bi === 7) midInit(e, 1);
+  else if (bi === 1) virInit(e);
   DISC.bosses[bi] = 1;
   return e;
 }
@@ -394,7 +395,7 @@ function salvageWeapon() {
 }
 
 function hit(e, d, cr, kbMult = 1, stunBonus = 1) {
-  if (e.dead) return;
+  if (e.dead || e.ghost) return;
   if (e.feed > 0) {
     e.feed = 0;
     say("You interrupt Cerberus feeding!");
@@ -582,7 +583,7 @@ function resolveAttack(isPlunge = false) {
   hitProps(reach);
 
   for (const e of en) {
-    if (e.dead) continue;
+    if (e.dead || e.ghost) continue;
     const dx = (e.x - p.x) * p.f;
     const hitHoriz = isPlunge ? Math.abs(e.x - p.x) < reach + e.w / 2 : (dx > -6 && dx < reach + e.w / 2);
     const hitVert = p.atkDir === "up"
@@ -866,6 +867,10 @@ function stepE(e) {
     e.m = "hurt";
     if (e.arg && e.mv) { e.mv = 0; e.cmb = 0; e.cn = 0; e.wu = 0; e.hid = 0; e.rec = 24; }
     if (e.mid && e.mv) { e.mv = 0; e.cmb = []; e.cn = 0; e.wu = 0; e.rec = 24; }
+    if (e.vir && e.mv) {
+      if (e.mv === "heal") say("Virgil’s mending is broken!");
+      e.mv = 0; e.cmb = []; e.cn = 0; e.wu = 0; e.rec = 30; e.ghost = 0; e.al = 1;
+    }
     if (e.mid && p.grab && p.grab.e === e) p.grab = null;
     if (e.arg && (e.vy || e.y < G)) { // a staggered Argenti still falls if he was airborne
       e.vy += 0.5; e.y += e.vy; e.x = argClamp(e.x + (e.vx || 0) * 0.5);
@@ -928,6 +933,7 @@ function stepE(e) {
     if (e.feed > 0) return;
     if (e.arg) { stepArg(e, dx, ad); return; }
     if (e.mid) { stepMid(e, dx, ad); return; }
+    if (e.vir) { stepVir(e, dx, ad); return; }
 
     if (e.vy || e.y < G) {
       e.vy += 0.5; e.y += e.vy;
@@ -1346,6 +1352,147 @@ function stepMid(e, dx, ad) {
   midMove(e, dx, ch);
 }
 
+// ===== Virgil: bespoke spellcaster AI (Limbo 10) =====
+// A ranged boss. Same table-driven approach as Midas/Argenti: sprite frame durations, per-frame strike events, combos with rests between.
+// Moves: hexbolt (5 slowing bolts, parryable), staffslam (floor shockwave, jump-only, unparryable), smite (light from above),
+// heal (tome mends 10% max HP, broken by a stagger) and tele (vanishes, untargetable, reappears elsewhere).
+const virClamp = x => Math.max(28, Math.min(LW - 28, x));
+const virDm = (e, m) => e.dm * m;
+const VIR_BLUE = "#78b8ff";
+
+function virInit(e) {
+  Object.assign(e, { vir: 1, w: 22, h: 60, mv: 0, cmb: [], cn: 0, rec: 70, am: "idle", af: 0, apT: 0, lc: -1, chain: 0, al: 1, ghost: 0, healCd: 420 });
+}
+
+// Attack 1: a fan of five verse-bolts. Dante is slowed if one lands. Parry reflects them; they can also be dodged.
+function virBolts(e) {
+  SFX.cast("verse");
+  const ox = e.x + e.f * 18, oy = G - 40, aim = Math.atan2(p.y - 26 - oy, p.x - ox);
+  for (let k = 0; k < 5; k++) {
+    const a = aim + (k - 2) * 0.17;
+    pj.push({ x: ox, y: oy, vx: Math.cos(a) * 2.7, vy: Math.sin(a) * 2.7, dm: virDm(e, 0.5), l: 200, rw: 8, pk: "vbolt", chill: 1 });
+  }
+  burst(ox, oy, 10, VIR_BLUE);
+}
+
+// Attack 2: the staff hits the floor; a blue shockwave runs both ways. Only a jump clears it: no parry, and a roll's i-frames do not count.
+function virShock(e) {
+  const bx = e.x + e.f * 24;
+  sh = Math.max(sh, 8); SFX.land();
+  burst(bx, G - 4, 16, VIR_BLUE);
+  for (const s of [-1, 1]) pj.push({ x: bx, y: G - 4, vx: s * 2.5, vy: 0, dm: virDm(e, 0.9), l: 190, rw: 9, pk: "vwave", np: 1, nr: 1 });
+}
+
+// Attack 3: light falls from above on Dante's position after a visible delay (two strikes, three when enraged).
+function virSmite(e, idx) {
+  if (idx >= (e.rg ? 3 : 2)) return;
+  SFX.cast("verse");
+  pj.push({ x: Math.max(20, Math.min(LW - 20, p.x)), y: G - 30, vx: 0, vy: 0, dm: virDm(e, 1.0), l: 16, rw: 12, dl: 40, col: 1, pk: "vsmite" });
+}
+
+// Casting: the tome heals him by 10% of his max health.
+function virHeal(e) {
+  const amt = Math.round(e.mh * 0.10);
+  e.hp = Math.min(e.mh, e.hp + amt);
+  burst(e.x, e.y - 30, 24, "#9fd0ff"); SFX.cast("verse");
+  fx.push({ x: e.x, y: e.y - e.h - 14, vx: 0, vy: -0.8, l: 50, c: "#9fd0ff", t: "+" + amt });
+  say("Virgil mends himself!");
+}
+
+// Teleport: reappear 120-230 px from Dante, preferring the side he is already on.
+function virTele(e) {
+  burst(e.x, e.y - 30, 20, VIR_BLUE);
+  const dir0 = Math.sign(e.x - p.x) || 1;
+  let nx = null;
+  for (let t = 0; t < 8 && nx === null; t++) {
+    const x = p.x + (t % 2 ? -dir0 : dir0) * (120 + R() * 110);
+    if (x > 40 && x < LW - 40) nx = x;
+  }
+  e.x = nx === null ? Math.max(40, Math.min(LW - 40, LW - p.x)) : nx;
+  e.f = Math.sign(p.x - e.x) || 1;
+  burst(e.x, e.y - 30, 20, VIR_BLUE);
+  SFX.cast("verse");
+}
+
+// al: [from, to] opacity per frame (teleport fades out and back in); ghost = untargetable while nearly invisible
+const VIR_M = {
+  hexbolt:   { p: "bolts", fr: [24, 10, 8, 8, 8, 16], hit: 2, gap: 300, ev: { 2: e => virBolts(e) } },
+  staffslam: { p: "slam", fr: [28, 10, 6, 12, 20], hit: 2, gap: 150, ev: { 2: e => virShock(e) } },
+  smite:     { p: "smite", fr: [24, 12, 10, 16, 16, 16, 22], hit: 3, ev: { 3: e => virSmite(e, 0), 4: e => virSmite(e, 1), 5: e => virSmite(e, 2) } },
+  heal:      { p: "heal", fr: [18, 22, 22, 22, 14], hit: 0, lock: 9, tick: e => { if (e.bt % 7 === 0) burst(e.x + (R() - 0.5) * 18, e.y - 14 - R() * 30, 2, "#9fd0ff"); }, ev: { 4: e => virHeal(e) } },
+  tele:      { p: "tele", fr: [8, 8, 10, 8, 10], hit: 0, lock: 9, al: [[1, 0.55], [0.55, 0], [0, 0], [0, 0.6], [0.6, 1]], ev: { 0: e => { SFX.cast("verse"); burst(e.x, e.y - 24, 10, VIR_BLUE); }, 2: e => virTele(e) } }
+};
+
+const VIR_C = [["hexbolt"], ["staffslam"], ["smite"], ["tele", "hexbolt"], ["tele", "smite"], ["hexbolt", "staffslam"], ["staffslam", "tele", "hexbolt"], ["smite", "hexbolt"]];
+const VIR_CR = [["tele", "smite", "hexbolt"], ["hexbolt", "smite"], ["staffslam", "tele", "smite"]]; // added once enraged (< 40% HP)
+const VIR_NEAR = new Set(["tele", "staffslam"]);
+
+function virPick(e, ad) {
+  // wounded and off cooldown: he retreats, then mends himself (a stagger breaks the channel)
+  if (e.healCd <= 0 && e.hp <= e.mh * 0.88) { e.healCd = 840; return ["tele", "heal"]; }
+  const all = e.rg ? [...VIR_C, ...VIR_CR] : VIR_C;
+  let pool = all.map((c, i) => i).filter(i => i !== e.lc);
+  const near = pool.filter(i => VIR_NEAR.has(all[i][0])), far = pool.filter(i => !VIR_NEAR.has(all[i][0]));
+  if (ad < 85 && near.length) pool = near; else if (ad > 150 && far.length) pool = far;
+  e.lc = pool[(R() * pool.length) | 0];
+  return [...all[e.lc]];
+}
+
+function virBegin(e, name) {
+  const M = VIR_M[name];
+  e.mv = name; e.mi = 0; e.mt = 0; e.chain = e.cn > 0;
+  e.f = Math.sign(p.x - e.x) || 1;
+  if (M.hit) SFX.telegraph();
+  if (M.ev && M.ev[0]) M.ev[0](e);
+}
+
+function virEnd(e) {
+  e.mv = 0; e.wu = 0; e.ghost = 0; e.al = 1;
+  e.cn = (e.cn || 0) + 1;
+  if (!e.cmb.length) { e.cn = 0; e.rec = Math.round(52 * (e.rg ? 0.7 : 1) * DIFFS[diff].attackCooldown); }
+}
+
+function virMove(e, dx) {
+  const M = VIR_M[e.mv], i = e.mi, hit = M.hit || 0;
+  const dur = Math.max(2, Math.round(M.fr[i] * e.asp * (e.chain && i < hit ? 0.75 : 1)));
+  if (i < (M.lock ?? hit)) e.f = Math.sign(dx) || e.f;
+  e.am = M.p; e.af = i;
+  e.wu = i < hit ? 2 : 0;
+  if (M.al) { const a = M.al[i], t = e.mt / dur; e.al = a[0] + (a[1] - a[0]) * t; e.ghost = e.al < 0.3 ? 1 : 0; }
+  if (M.tick) M.tick(e);
+  if (++e.mt >= dur) {
+    if (i + 1 >= M.fr.length) virEnd(e);
+    else { e.mi = i + 1; e.mt = 0; if (M.ev && M.ev[e.mi]) M.ev[e.mi](e); }
+  }
+}
+
+function stepVir(e, dx, ad) {
+  const ch = e.chill > 0 ? 0.6 : 1;
+  e.asp = e.rg ? 0.86 : 1;
+  if (e.healCd > 0) e.healCd--;
+  if (e.mv) { virMove(e, dx); return; }
+
+  e.wu = 0; e.ghost = 0; e.al = 1; e.f = Math.sign(dx) || 1;
+  const walkSp = e.sp * 0.95 * ch;
+  if (e.rec > 0) {
+    e.rec--;
+    // a caster keeps his distance: back away when crowded, close in when far
+    if (ad < 90 && virClamp(e.x - e.f * walkSp) === e.x - e.f * walkSp) { e.x -= e.f * walkSp; e.am = "walk"; e.af = (e.bt / 7 | 0) % 6; return; }
+    if (ad > 240) { e.x = virClamp(e.x + e.f * walkSp * 0.8); e.am = "walk"; e.af = (e.bt / 7 | 0) % 6; return; }
+    e.am = "idle"; e.af = (e.bt / 10 | 0) % 6;
+    return;
+  }
+  if (!e.cmb.length) { e.cmb = virPick(e, ad); e.cn = 0; }
+  const nm = e.cmb[0], M = VIR_M[nm];
+  if (M.gap && ad > M.gap && ++e.apT < 120) {
+    e.x = virClamp(e.x + e.f * walkSp); e.am = "walk"; e.af = (e.bt / 6 | 0) % 6;
+    return;
+  }
+  e.apT = 0; e.cmb.shift();
+  virBegin(e, nm);
+  virMove(e, dx);
+}
+
 const bossPK = e => BD[e.bi]?.pk || "flame";
 
 const AB = {
@@ -1549,6 +1696,7 @@ function step() {
 
     if (o.ref) {
       for (const e of en) {
+        if (e.ghost) continue;
         if (Math.abs(o.x - e.x) < o.rw + e.w / 2 && Math.abs(o.y - (e.y - e.h / 2)) < 36) {
           hit(e, o.dm * 1.8, true, 1.2, 1.5);
           return 0;
@@ -1558,7 +1706,7 @@ function step() {
     }
 
     if (Math.abs(o.x - p.x) < o.rw + 4 && (o.col || (o.y > p.y - 52 && o.y < p.y + 4))) {
-      if (p.parry > 0 && !o.col && !o.gv) {
+      if (p.parry > 0 && !o.col && !o.gv && !o.np) {
         o.ref = 1;
         o.vx = -o.vx * 1.6 || p.f * 4;
         o.vy = -o.vy;
@@ -1567,8 +1715,9 @@ function step() {
         return 1;
       }
       if (o.gold) { p.gold = 180; say("Midas’s golden touch slows you!"); }
-      if (o.chill) { p.chill = 120; }
-      hurt(o.dm, Math.sign(p.x - o.x) || 1);
+      if (o.chill) { if (o.pk === "vbolt" && !(p.chill > 0)) say("Virgil’s verse slows your steps!"); p.chill = 120; }
+      if (o.nr && p.roll > 0) p.inv = 0; // a roll's i-frames do not clear this one: only a jump does
+      hurt(o.dm, Math.sign(p.x - o.x) || 1, o.np ? { np: 1 } : undefined);
       if (!o.col && !o.gv) return 0;
     }
     return 1;

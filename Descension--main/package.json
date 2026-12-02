@@ -7,7 +7,7 @@
   "main": "main.cjs",
   "scripts": {
     "build": "node scripts/make-icon.cjs && node scripts/build.cjs",
-    "test": "npm run build && node scripts/smoke-test.cjs && node scripts/argenti-test.cjs && node scripts/midas-test.cjs",
+    "test": "npm run build && node scripts/smoke-test.cjs && node scripts/argenti-test.cjs && node scripts/midas-test.cjs && node scripts/virgil-test.cjs",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder --win portable --x64",
     "android:sync": "npm run build && npx cap sync android",

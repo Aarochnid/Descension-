@@ -868,6 +868,25 @@ function drawProjectile(o) {
   const pk = o.pk || "flame";
   const hc = SET.hcProj;
   if (o.col) {
+    if (o.pk === "vsmite") {
+      if (o.dl > 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(tm / 3), q = Math.min(1, o.dl / 40);
+        X.save();
+        X.globalAlpha = 0.22 + 0.2 * pulse; X.fillStyle = "#78b8ff"; X.beginPath(); X.ellipse(o.x, G - 2, 14, 3.5, 0, 0, 7); X.fill();
+        X.globalAlpha = 0.9; X.strokeStyle = "#d4eaff"; X.lineWidth = 1; X.beginPath(); X.ellipse(o.x, G - 2, 14 * q, 3.5 * q, 0, 0, 7); X.stroke();
+        X.globalAlpha = 0.25 + 0.3 * (1 - q); X.fillStyle = "#a8ccff"; X.fillRect(o.x - 1, 0, 2, G - 4);
+        X.restore();
+      } else {
+        const f = Math.max(0, o.l / 16), wd = 6 + 14 * f;
+        X.save();
+        X.globalAlpha = 0.55 * f + 0.1; X.fillStyle = "#4a78d8"; X.fillRect(o.x - wd, 0, wd * 2, G);
+        X.globalAlpha = 1; X.fillStyle = "#a8ccff"; X.fillRect(o.x - wd * 0.55, 0, wd * 1.1, G);
+        X.fillStyle = "#ffffff"; X.fillRect(o.x - wd * 0.2, 0, wd * 0.4, G);
+        X.fillStyle = "#d4eaff"; X.beginPath(); X.ellipse(o.x, G - 2, wd * 1.5, 4, 0, 0, 7); X.fill();
+        X.restore();
+      }
+      return;
+    }
     if (o.pk === "goldspike") {
       if (o.dl > 0) {
         X.fillStyle = "#e0b03044"; X.fillRect(o.x - 12, G - 6, 24, 6);
@@ -896,7 +915,22 @@ function drawProjectile(o) {
   }
   X.save();
   if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; }
-  if (pk === "goldchunk") {
+  if (pk === "vbolt") {
+    X.save(); X.translate(o.x, o.y); X.rotate(Math.atan2(o.vy, o.vx));
+    X.globalAlpha = 0.3; X.fillStyle = "#4a78d8"; X.beginPath(); X.ellipse(-7, 0, 11, 5, 0, 0, 7); X.fill();
+    X.globalAlpha = 1;
+    X.fillStyle = "#1f2f66"; X.beginPath(); X.moveTo(-9, 0); X.lineTo(-2, -5); X.lineTo(8, 0); X.lineTo(-2, 5); X.closePath(); X.fill();
+    X.fillStyle = "#78b8ff"; X.beginPath(); X.moveTo(-6, 0); X.lineTo(-1, -3.2); X.lineTo(6, 0); X.lineTo(-1, 3.2); X.closePath(); X.fill();
+    X.fillStyle = "#e6f3ff"; X.fillRect(-2, -1, 4, 2);
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 9, 0, 7); X.stroke(); }
+    X.restore();
+  } else if (pk === "vwave") {
+    const dir = Math.sign(o.vx) || 1;
+    X.fillStyle = "#1f2f66"; X.beginPath(); X.moveTo(o.x - dir * 11, o.y + 4); X.quadraticCurveTo(o.x - dir * 2, o.y - 26, o.x + dir * 12, o.y - 1); X.lineTo(o.x + dir * 12, o.y + 4); X.closePath(); X.fill();
+    X.fillStyle = "#78b8ff"; X.beginPath(); X.moveTo(o.x - dir * 7, o.y + 4); X.quadraticCurveTo(o.x - dir * 1, o.y - 16, o.x + dir * 8, o.y); X.lineTo(o.x + dir * 8, o.y + 4); X.closePath(); X.fill();
+    X.fillStyle = "#e6f3ff"; X.fillRect(o.x - dir * 2 - 1, o.y - 6, 2, 8);
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.strokeRect(o.x - 11, o.y - 15, 23, 19); }
+  } else if (pk === "goldchunk") {
     X.save(); X.translate(o.x, o.y); X.rotate(tm / 7);
     X.fillStyle = "#6a4a12"; X.beginPath(); X.moveTo(-8, 1); X.lineTo(-4, -8); X.lineTo(5, -9); X.lineTo(10, -1); X.lineTo(5, 8); X.lineTo(-5, 7); X.closePath(); X.fill();
     X.fillStyle = "#e0b030"; X.beginPath(); X.moveTo(-5.5, 0); X.lineTo(-2.5, -5.5); X.lineTo(3.5, -6); X.lineTo(6.5, -1); X.lineTo(3, 5); X.lineTo(-3, 4.5); X.closePath(); X.fill();
@@ -967,19 +1001,34 @@ function drawProjectile(o) {
   X.restore();
 }
 
+// Soft light around Virgil's tome while it is lit.
+function virGlow(e, y, k, ox) {
+  const nm = e.stagger > 0 ? "hurt" : e.am || "idle", tab = VR_P[nm] || VR_P.idle, fi = e.stagger > 0 ? 1 : e.af | 0, q = tab[((fi % tab.length) + tab.length) % tab.length];
+  if (!q || !(q.bk[4] > 0)) return;
+  const bx = e.x + ox + e.f * k * (26 + q.bk[0] - 32), by = y + k * (25 + q.bob + q.cr + q.bk[1] + 2 - 62), g = q.bk[4], sc = g > 1 ? 1.25 : 1, al = (e.al ?? 1);
+  X.save();
+  X.globalAlpha = (0.12 + 0.05 * Math.sin(tm / 4)) * (g > 1 ? 1.7 : 1) * al;
+  X.fillStyle = "#78b8ff";
+  X.beginPath(); X.arc(bx, by, 11 * k * sc, 0, 7); X.fill();
+  X.globalAlpha *= 1.6; X.fillStyle = "#d4eaff";
+  X.beginPath(); X.arc(bx, by, 5 * k * sc, 0, 7); X.fill();
+  X.restore();
+}
+
 function dE(e) {
   if (Math.abs(e.x - cam - W / 2) > W / 2 + 70) return;
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
-  const arg = e.boss && e.arg, mid = e.boss && e.mid;
+  const arg = e.boss && e.arg, mid = e.boss && e.mid, vir = e.boss && e.vir;
   if (arg && e.hid) return;
-  const k = arg ? 1 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
+  const k = arg ? 1 : vir ? 1.3 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
   const anim = e.m === "walk" ? 5 : 11;
   const fr = ((tm + (e.x | 0)) / anim | 0) & 7;
   const s = arg
     ? (e.stagger > 0 ? mkArg(e.arg, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkArg(e.arg, "hurt", 0) : mkArg(e.arg, e.am || "idle", e.af | 0))
+    : vir ? (e.stagger > 0 ? mkVir(0, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkVir(0, "hurt", 0) : mkVir(0, e.am || "idle", e.af | 0))
     : mid ? (e.stagger > 0 ? mkMid(e.mid, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMid(e.mid, "hurt", 0) : mkMid(e.mid, e.am || "idle", e.af | 0))
     : e.boss ? mkB(e.bi, e.m || "idle", fr, e.form, e.skin) : mkE(e.t, e.m || "idle", fr, e.elite, e.vi);
-  const ox = arg ? e.f * (8 - s.hx) : 0; // sprite is authored off-centre for sword room; s.hx = in-canvas body shift
+  const ox = arg ? e.f * (8 - s.hx) : vir ? e.f * 6 * k : 0; // sprite is authored off-centre for sword room; s.hx = in-canvas body shift
 
   if (arg && (e.am === "dash" || e.am === "air" || (e.vx || 0) !== 0)) {
     X.save();
@@ -1009,7 +1058,13 @@ function dE(e) {
     X.restore();
   }
 
-  ds(s, e.x + ox, y, e.f, k, e.fl > 0 && !SET.flashRed);
+  if (vir) virGlow(e, y, k, ox);
+  const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : 1;
+  if (va > 0.02) {
+    if (va < 1) { X.save(); X.globalAlpha = va; }
+    ds(s, e.x + ox, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    if (va < 1) X.restore();
+  }
   if (!e.boss && e.t !== "imp") {
     const weapon = WT[ET[e.t].wp];
     const weaponAngle = e.m === "atk" ? Math.sin(tm / 2 + e.x) * 0.48 : e.m === "wu" ? -0.72 : Math.sin(tm / 20 + e.x) * 0.06;

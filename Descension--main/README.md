@@ -47,6 +47,20 @@ The game has nine circles with ten trials each. Trials 5 and 10 hold the circle 
 - Fraud: Geryon, then Malacoda.
 - Treachery: Antaeus, then Lucifer, who transforms at half health.
 
+## Virgil
+
+Virgil is the Limbo 10 guardian: a ranged spellcaster with a bespoke AI in `src/engine.js` (`VIR_M` moves, `VIR_C` combos) and sprites in `src/sprites.js` (`VR_P` poses, `mkVir`). He keeps his distance, backing away when crowded, and teleports when cornered.
+
+- **Hex bolts:** five blue bolts in a fan. A hit slows Dante; they can be dodged or parried (a parry reflects them).
+- **Staff slam:** he drives his staff into the floor and a blue shockwave runs both ways. Only a jump clears it: it cannot be parried and a roll's i-frames do not protect.
+- **Smite:** the tome calls light down on Dante's position after a visible ground marker (two strikes, three once enraged below 40% health).
+- **Mending (casting):** the tome heals him by 10% of his max health. He teleports away first, then channels; staggering him breaks the channel. It has a long cooldown.
+- **Teleport:** he fades out (untargetable while gone) and reappears 120-230 px from Dante.
+
+**Virgil's Echo** is the blue version of the same figure (`mkVir(1, ...)`). It is the Virgil that waits in later circles for fusing, mending and reforging.
+
+`npm test` also runs `scripts/virgil-test.cjs`, which checks every move, the parry / roll / jump rules, healing, teleporting, and that every pose frame builds.
+
 ## Midas
 
 Midas is a tall, gold-chained king, taller than Dante, with a bespoke combo AI in `src/engine.js` (`MID_M` moves, `MID_C` combos) and sprites in `src/sprites.js` (`MD_P` poses, `mkMid`). He appears at Greed trial 10.
