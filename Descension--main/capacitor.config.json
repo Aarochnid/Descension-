@@ -1,0 +1,8 @@
+{
+  "appId": "com.aarochnid.descension",
+  "appName": "Descension",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

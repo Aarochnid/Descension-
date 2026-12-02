@@ -1,0 +1,293 @@
+// Core game constants, roster data, weapons, passives, boons, meta-upgrades, and lore
+const W = 480, H = 270, G = 220, R = Math.random;
+const STEP_MS = 1000 / 60;
+
+const CI = [
+  ["Limbo", "#1c2230", "#8a93a8", "mist"],
+  ["Lust", "#2e0f1e", "#d4488a", "wind"],
+  ["Gluttony", "#25220c", "#a6b03a", "bile"],
+  ["Greed", "#2a1d08", "#e0b030", "goldtrap"],
+  ["Wrath", "#2e0808", "#e8452a", "vents"],
+  ["Heresy", "#20102e", "#9a5ae0", "braziers"],
+  ["Violence", "#300606", "#ff3a1a", "geyser"],
+  ["Fraud", "#082422", "#3ad0c0", "poison"],
+  ["Treachery", "#08162a", "#9ad8ff", "ice"]
+];
+
+const BS = [
+  ["Homer", "Virgil"],
+  ["Cleopatra", "Minos"],
+  ["Cerberus · Phase I", "Cerberus · Phase II"],
+  ["Plutus", "Midas"],
+  ["The Unnamed Demon · Phase I", "Filippo Argenti · Phase II"],
+  ["Megaera", "Tisiphone & Alecto"],
+  ["The Minotaur", "The Centaur"],
+  ["Geryon", "Malacoda"],
+  ["Antaeus", "Lucifer"]
+];
+
+const RM = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+
+const WT = {
+  claw:       { k: "claw",       n: "Imp Claw",           d: 7,  r: 32, cd: 12, u: 26, kb: 2.5, c: "#a83a48" },
+  cleaver:    { k: "cleaver",    n: "Brute Cleaver",      d: 17, r: 40, cd: 30, u: 14, kb: 7.5, c: "#aaa0a3" },
+  scythe:     { k: "scythe",     n: "Wraith Scythe",      d: 12, r: 52, cd: 22, u: 18, kb: 4.5, c: "#b9a9bd" },
+  spear:      { k: "spear",      n: "Stygian Pike",       d: 13, r: 60, cd: 20, u: 18, kb: 5.5, c: "#7ea8b8" },
+  whip:       { k: "whip",       n: "Phlegethon Lash",    d: 10, r: 56, cd: 17, u: 20, kb: 3.5, c: "#d45d79" },
+  greatsword: { k: "greatsword", n: "Hellfire Zweihander",d: 21, r: 48, cd: 34, u: 12, kb: 9.0, c: "#d97a42" }
+};
+
+const FIST = { k: "fist", n: "Fists", d: 5, r: 22, cd: 9, u: 1 / 0, kb: 2.2, c: "#d8c9a3" };
+
+const PS = {
+  leech:  "Vampiric",
+  crit:   "Cruel",
+  burn:   "Cinder",
+  stun:   "Crushing",
+  reap:   "Reaping",
+  sturdy: "Unbreaking",
+  frost:  "Rime",
+  swift:  "Quicksilver",
+  pierce: "Sunder",
+  echo:   "Echoing"
+};
+
+const PD = {
+  leech:  "raises life-steal chance (+35–50%)",
+  crit:   "22% chance of double damage",
+  burn:   "sets enemies aflame over time",
+  stun:   "stuns non-boss foes & builds extra poise damage",
+  reap:   "kills restore 10% health",
+  sturdy: "50% chance a hit costs no durability",
+  frost:  "chills & slows foes by 40% for 2s",
+  swift:  "22% faster attack recovery",
+  pierce: "breaks brute poise & deals +25% to bosses",
+  echo:   "30% chance to strike twice with a phantom slash"
+};
+
+const ET = {
+  imp:    { hp: 18, sp: 1.45, w: 14, h: 32, dm: 7,  r: 18, wp: "claw",       poise: 8,  c: "#a22" },
+  brute:  { hp: 55, sp: 0.68, w: 26, h: 48, dm: 15, r: 28, wp: "cleaver",    poise: 28, c: "#5e2a1c" },
+  wraith: { hp: 30, sp: 1.08, w: 16, h: 46, dm: 10, r: 36, wp: "scythe",     poise: 12, c: "#4a5068" }
+};
+
+const EVT = {
+  imp:    ["Feral Imp", "Armored Skitterer", "Pouncing Imp", "Ember Spitter"],
+  brute:  ["Hulking Brute", "Ironclad Brute", "Berserker", "Mace Warden"],
+  wraith: ["Reaping Wraith", "Rime Shade", "Phase Stalker", "Cursed Cantor"]
+};
+
+// Boss roster ordered like BS: [mid, final] per circle.
+// p: 1=oar, 2=fork, 3=sack, 4=lyre/scroll, 5=laurel/tome
+const BD = [
+  { c: "#3b3448", a: "#d5b66a", k: "h", h: 1, r: 1, hr: 4, p: 4, blind: 1, s: 1.35, pk: "verse",  rk: "lyre",     ab: ["gale", "bolt", "sweep"] },
+  { c: "#41505e", a: "#d8d0a8", k: "h", h: 1, r: 1, hr: 4, p: 5, s: 1.45,           pk: "verse",  rk: "laurel",   ab: ["gale", "bolt", "blink"] },
+  { c: "#59253b", a: "#e8c87a", k: "h", h: 1, r: 1, hr: 3, w: 1, s: 1.5,            pk: "venom",  rk: "asp",      ab: ["gale", "breath", "bolt"] },
+  { c: "#56606d", a: "#d8c9a3", k: "h", h: 1, r: 1, hr: 2, t: 1, s: 1.55,           pk: "blood",  rk: "coil",     ab: ["charge", "whip", "slam"] },
+  { c: "#55421f", a: "#a6b03a", k: "b", h: 3, t: 1, s: 1.55,                       pk: "venom",  rk: "maw",      ab: ["charge", "breath", "slam"] },
+  { c: "#32131a", a: "#ff5638", k: "b", h: 3, t: 2, s: 1.8,                        pk: "venom",  rk: "maw",      ab: ["breath", "leap", "gnaw", "sting"] },
+  { c: "#5a4a20", a: "#e0b030", k: "h", h: 1, r: 1, hr: 3, p: 3, s: 1.45,           pk: "coin",   rk: "scepter",  ab: ["rain", "slam", "summon"] },
+  { c: "#66501d", a: "#ffe07a", k: "h", h: 1, r: 1, hr: 3, s: 1.5,                 pk: "coin",   rk: "scepter",  ab: ["goldthrow", "punch4", "slam", "goldvolley", "punch6", "grab"] },
+  { c: "#4a362f", a: "#c9a48c", k: "h", h: 1, s: 0.95,                          pk: "blood",  rk: "bident",   ab: ["chop", "slash", "lunge", "quake", "wave"] },
+  { c: "#7a1124", a: "#ff4d66", k: "h", h: 1, s: 0.95,                          pk: "blood",  rk: "bident",   ab: ["chop", "slash", "wave", "charge", "blink", "leapslam", "crescent", "thornsweep", "spin", "thornburst", "pull"] },
+  { c: "#49234d", a: "#d785aa", k: "h", h: 1, w: 1, r: 1, hr: 3, s: 1.5,            pk: "venom",  rk: "wings",    ab: ["bolt", "dive", "gale"] },
+  { c: "#43213e", a: "#e8a4cb", k: "h", h: 1, w: 1, r: 1, hr: 3, s: 1.55,           pk: "venom",  rk: "wings",    ab: ["dive", "bolt", "blink"] },
+  { c: "#582d20", a: "#d8c9a3", k: "b", h: 1, hr: 2, s: 1.7,                       pk: "blood",  rk: "coil",     ab: ["charge", "leap", "slam"] },
+  { c: "#4a3a2a", a: "#c9a227", k: "b", u: 1, h: 1, s: 1.65,                       pk: "arrow",  rk: "bow",      ab: ["arrows", "charge", "leap"] },
+  { c: "#28524a", a: "#55ccb5", k: "b", h: 1, w: 1, t: 2, s: 1.75,                 pk: "venom",  rk: "whip",     ab: ["sting", "dive", "whip", "gale"] },
+  { c: "#711b1c", a: "#ff9a3a", k: "h", h: 1, w: 1, t: 1, hr: 1, p: 2, s: 1.55,    pk: "flame",  rk: "trident",  ab: ["fork", "fire3", "breath", "summon"] },
+  { c: "#594a40", a: "#c8b18b", k: "b", h: 1, hr: 2, t: 1, s: 1.8,                 pk: "ice",    rk: "iceblade", ab: ["charge", "slam", "rain", "leap"] },
+  { c: "#182746", a: "#b7d9ff", k: "h", h: 3, w: 1, t: 1, r: 1, hr: 1, s: 1.85,    pk: "ice",    rk: "iceblade", ab: ["gale", "pillars", "frostnova", "breath", "summon", "slam"] }
+];
+
+const BQ = [
+  ["\"Speak, traveler, in the twilight of the unbaptized.\"", "\"Your verse rings sharper than bronze.\""],
+  ["\"Show me your resolve before I lead you downward.\"", "\"You are ready. I will meet you in the circles below.\""],
+  ["\"Winds of passion swallow crown and kingdom alike.\"", "\"Even empires turn to dust on the gale.\""],
+  ["\"I bind every soul with the turns of my tail!\"", "\"The judge himself falls to the judgment.\""],
+  ["\"Three throats, one hunger—none pass unbitten!\"", "\"Down, beast—wait until the deeper mire.\""],
+  ["\"My jaws drink the living mire itself!\"", "\"Starved at last... the filth claims its hound.\""],
+  ["\"Pape Satàn, pape Satàn aleppe!\"", "\"Your gold crumbles before steel.\""],
+  ["\"All that I touch turns cold, heavy, and mine!\"", "\"Gold cannot buy another breath.\""],
+  ["\"Fury without a name needs no reason to strike.\"", "\"Rage burns itself to ash.\""],
+  ["\"Dante! Still crawling out of the mud of Styx?\"", "\"Not even the marsh could hold you...\""],
+  ["\"From the burning tombs, vengeance takes wing!\"", "\"One Fury falls, yet two remain.\""],
+  ["\"Two blades, two voices—nowhere to hide!\"", "\"The Furies scatter into smoke.\""],
+  ["\"Beasts of Crete know only blood and horn!\"", "\"The labyrinth claims its own.\""],
+  ["\"Hold, pilgrim—none cross Phlegethon unscathed.\"", "\"Argenti?! No—my own blood—\""],
+  ["\"Climb upon my back if you dare trust Fraud.\"", "\"Even deception has a breaking point.\""],
+  ["\"Malebranche! Boil the trespasser in pitch!\"", "\"Tenth ditch... collapsed...\""],
+  ["\"Lower me not, mortal—I shake the frozen plain!\"", "\"Even giants topple into Cocytus.\""],
+  ["\"You dare step onto the ice for a single lost name?\"", "\"The Book of Life opens... take her name, Dante.\""]
+];
+
+const AD = {
+  slam: "ground shockwaves",
+  charge: "bull rush",
+  summon: "calls circle demons",
+  bolt: "aimed projectile",
+  fire3: "triple fireball",
+  arrows: "arrow volley",
+  rain: "falling barrage",
+  sting: "arcing venom pool",
+  breath: "flame/frost breath",
+  pillars: "eruption pillars beneath you",
+  gale: "pulls you in",
+  blink: "teleports behind you",
+  leap: "leaping slam",
+  dive: "flying dive",
+  sweep: "wide sweep",
+  whip: "long tail lash",
+  fork: "long fork thrust",
+  gnaw: "vampiric bite",
+  goldtouch: "slowing golden bolts",
+  goldthrow: "hurls floor turned to gold (parry it)",
+  punch4: "four-punch flurry (parry the first)",
+  punch6: "six-arm flurry (parry the first two)",
+  goldvolley: "volleys of golden chunks (parry them)",
+  grab: "crushing grab (mash attack to escape)",
+  frostnova: "radial frost burst",
+  coinrain: "barrage of cursed coins",
+  bloodwave: "surging crimson wave",
+  chop: "overhead cleave",
+  lunge: "gap-closing thrust",
+  quake: "slam that sends waves both ways",
+  wave: "blood-crescent slash",
+  crescent: "fan of crimson crescents",
+  leapslam: "leaping slam",
+  thornsweep: "long thorn sweep with ground spikes",
+  spin: "whirling thorn spin",
+  thornburst: "thorns erupt beneath you",
+  pull: "thorn chains drag you in"
+};
+
+const BIO = [
+  "Blind poet of Limbo who tests Dante with verses that become a storm.",
+  "Dante’s guide, forced to test his student before joining the descent.",
+  "Queen of Egypt who fights with wind, venom and fire.",
+  "The infernal judge whose coils lash and decide the fate of the damned.",
+  "The three-headed guardian, still learning to hunt as one.",
+  "Cerberus’s monstrous second form devours the living ground to heal.",
+  "The hoarder’s king, crushing intruders beneath a rain of wealth.",
+  "A tall, gold-chained king who hurls turned earth and punishes with fists. Below half health he sheds his flesh and unfurls six arms, with a crushing grab.",
+  "A hooded executioner of Wrath who swings a bandage-wrapped greatsword in slow, heavy combos.",
+  "Phase II: Filippo Argenti, faster and crimson-cloaked. Phase III: he returns in Violence, hair loose, sword grown into a blade of thorns.",
+  "First of the Furies, striking from the air.",
+  "Tisiphone and Alecto attack together; slaying one enrages the survivor.",
+  "Bull-headed beast, shame of Crete.",
+  "A centaur archer whose duel is ambushed and hijacked by Argenti.",
+  "Winged guardian of fraud with a venomous scorpion tail.",
+  "Malacoda leads the devils of the bolgia with triple fire and a fork.",
+  "The giant Antaeus uses his great weight to shake the frozen arena.",
+  "Lucifer begins as a fallen angel, then sheds his grace to reveal his beast form."
+];
+
+const EN = [
+  ["Imp", "Fast and frail; spawns in 4 distinct variants from pouncers to ember spitters. Drops the Imp Claw."],
+  ["Brute", "Heavy armored hulks with high poise that require heavy strikes or Sunder to stagger. Drops Brute Cleaver or Zweihander."],
+  ["Wraith", "Floating shades including Rime casters, Phase stalkers, and Aura cantors. Drops Wraith Scythe or Stygian Pike."]
+];
+
+const BOONS = [
+  { id: "grace",  n: "Beatrice’s Grace",  d: "+20 Max HP & heal 25 HP now" },
+  { id: "fury",   n: "Stygian Fury",      d: "+18% attack damage for this run" },
+  { id: "fleet",  n: "Quickened Step",    d: "+15% move speed & faster roll recovery" },
+  { id: "iron",   n: "Iron Penitence",    d: "-18% damage taken from all hits" },
+  { id: "tithe",  n: "Golden Tithe",      d: "+40% coins dropped & stronger Virgil luck" },
+  { id: "flame",  n: "Ember Mantle",      d: "Rolling scorches nearby enemies" },
+  { id: "vamp",   n: "Thirsting Edge",    d: "+15% life-steal chance on every hit" },
+  { id: "poise",  n: "Crushing Will",     d: "+40% stagger & poise damage" }
+];
+
+const META_DEFS = [
+  { k: "vit",     n: "Vitality",   max: 5, base: 25, d: "+15 starting Max HP per rank" },
+  { k: "fleet",   n: "Fleetness",  max: 5, base: 30, d: "-4 frames roll cooldown & +1 parry frame per rank" },
+  { k: "avarice", n: "Avarice",    max: 5, base: 20, d: "+20% coins gained & wider pickup magnet per rank" },
+  { k: "temper",  n: "Tempering",  max: 5, base: 30, d: "+20% durability on dropped weapons per rank" },
+  { k: "vigil",   n: "Vigil",      max: 3, base: 45, d: "+1 guaranteed extra Virgil visit per circle" }
+];
+
+const DIFF_ORDER = ["easy", "normal", "hard", "extreme"];
+const DIFFS = {
+  easy: {
+    n: "Easy",
+    d: "0.6× damage taken · weaker, slower enemies · stored weapon kept on death",
+    dmgIn: 0.6, dmgOut: 1.2, coinM: 1, keepStored: 1, grabEase: 1.3,
+    enemyHp: 0.75, enemySpeed: 0.9, enemyPoise: 0.8,
+    bossHp: 0.75, bossSpeed: 0.9, attackCooldown: 1.2
+  },
+  normal: {
+    n: "Normal",
+    d: "The intended experience · stored weapon kept on death",
+    dmgIn: 1, dmgOut: 1, coinM: 1, keepStored: 1, grabEase: 1,
+    enemyHp: 1, enemySpeed: 1, enemyPoise: 1,
+    bossHp: 1, bossSpeed: 1, attackCooldown: 1
+  },
+  hard: {
+    n: "Hard",
+    d: "1.3× damage taken · tougher enemies · no stored weapon on death",
+    dmgIn: 1.3, dmgOut: 0.95, coinM: 1.25, keepStored: 0, grabEase: 0.92,
+    enemyHp: 1.15, enemySpeed: 1.1, enemyPoise: 1.1,
+    bossHp: 1.12, bossSpeed: 1.1, attackCooldown: 0.9
+  },
+  extreme: {
+    n: "Extreme Hardcore",
+    d: "1.7× damage taken · tougher, faster enemies · no stored weapon on death",
+    dmgIn: 1.7, dmgOut: 0.9, coinM: 1.5, keepStored: 0, grabEase: 0.85,
+    enemyHp: 1.35, enemySpeed: 1.2, enemyPoise: 1.2,
+    bossHp: 1.25, bossSpeed: 1.2, attackCooldown: 0.8
+  }
+};
+
+const ACH_DEFS = [
+  { id: "first_blood",  n: "First Blood",         d: "Slay your first demon." },
+  { id: "limbo_clear",  n: "Beyond Limbo",        d: "Defeat Virgil and unlock Double Jump." },
+  { id: "lust_clear",   n: "Master of Winds",     d: "Defeat Minos and unlock Air Dash." },
+  { id: "cerberus_int", n: "Starved Hound",       d: "Interrupt Cerberus while feeding." },
+  { id: "parry_1",      n: "Iron Reflex",         d: "Land your first timed Parry." },
+  { id: "parry_10",     n: "Parry Master",        d: "Land 10 timed Parries." },
+  { id: "fuse_1",       n: "Reason’s Craft",      d: "Fuse two weapons with Virgil." },
+  { id: "fuse_3",       n: "Master Smith",        d: "Forge a +3 or higher fused weapon." },
+  { id: "streak_5",     n: "Relentless",          d: "Reach a 5-kill streak." },
+  { id: "hitless_boss", n: "Untouched Penitent",  d: "Defeat any boss without taking damage." },
+  { id: "bare_boss",    n: "Bare-Knuckle Saint",  d: "Strike the killing blow on a boss with Fists." },
+  { id: "midas_down",   n: "Broken Gold",         d: "Defeat Midas in Greed." },
+  { id: "furies_down",  n: "Silenced Chorus",     d: "Defeat Tisiphone & Alecto." },
+  { id: "rich",         n: "Charon’s Hoard",      d: "Hold 200 coins at once." },
+  { id: "fragments_9",  n: "Book of Life",        d: "Reclaim all 9 fragments across Hell." },
+  { id: "win_90",       n: "The Centre Falls",    d: "Defeat Lucifer and rescue Beatrice’s name." }
+];
+
+const DEF_KEYS = {
+  left: "KeyA",
+  right: "KeyD",
+  jump: "Space",
+  up: "KeyW",
+  down: "KeyS",
+  atk: "KeyJ",
+  roll: "KeyK",
+  parry: "KeyL",
+  use: "KeyE",
+  swap: "KeyQ",
+  salvage: "KeyR",
+  pause: "Escape"
+};
+
+const CL = [
+  "No torment here, only longing without end.",
+  "A storm that never rests drives the slaves of appetite.",
+  "Foul rain falls on those who fed only themselves.",
+  "Hoarders and wasters roll their burdens in endless anger.",
+  "The Styx boils with the wrath of the proud and sullen.",
+  "Heretics lie sealed in tombs of fire.",
+  "A river of blood, a wood of thorns, a desert of flame.",
+  "Ten ditches of deceit, each deeper than the last.",
+  "Cocytus, where even tears freeze."
+];
+
+const PRO = [
+  "Midway through his life, the poet Dante Alighieri lost the straight path and woke in a dark wood. Beatrice, the one light he trusted, was gone: her name struck from the Book of Life and carried down into Hell.",
+  "Hell does not let armed men pass. At the gate its keepers took his sword, his book and his pride. He kept only a penitent’s hood, a red sash for Beatrice, and his bare fists.",
+  "The shade of Virgil first blocks Dante’s passage through Limbo, testing whether the poet is ready for Hell. Defeated, Virgil becomes his guide, appearing in each later circle to fuse stolen weapons and offer wares for a tithe of coins.",
+  "Nine circles. Ninety trials. At the frozen centre waits Lucifer, keeper of the Ledger. Descend, Dante, and take her name back."
+];
