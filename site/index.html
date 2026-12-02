@@ -98,6 +98,45 @@
     .feature { min-height: 145px; padding: 22px; }
     .feature h3 { margin: 0 0 10px; color: #ecd39e; font-size: 17px; font-weight: 400; }
     .feature p { margin: 0; color: var(--muted); font: 13px/1.6 Arial, sans-serif; }
+    .circle-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+    .circle-intro .section-copy { max-width: 470px; }
+    .circle-count { flex: 0 0 auto; padding: 9px 12px; border: 1px solid #d3ac6140; color: #d7c19a; font: 9px Arial, sans-serif; letter-spacing: .16em; }
+    .circle-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .circle-card {
+      --circle-accent: #d3ac61;
+      --circle-glow: #d3ac6122;
+      position: relative; min-width: 0; min-height: 258px; display: flex; flex-direction: column;
+      overflow: hidden; padding: 21px; border: 1px solid color-mix(in srgb, var(--circle-accent) 42%, transparent);
+      background: radial-gradient(ellipse at 100% 0, var(--circle-glow), transparent 62%), linear-gradient(145deg, #1a1012e8, #0b080bdc);
+      transition: transform .24s ease, box-shadow .24s ease, border-color .24s ease;
+    }
+    .circle-card:hover { z-index: 1; transform: translateY(-5px); border-color: var(--circle-accent); box-shadow: 0 14px 36px #0008, 0 0 30px var(--circle-glow); }
+    .circle-card::before {
+      content: attr(data-mark); position: absolute; top: 17px; right: 12px; color: var(--circle-accent);
+      font-size: 96px; line-height: 1; opacity: .09; pointer-events: none;
+    }
+    .circle-card::after {
+      content: ""; position: absolute; top: 25px; right: 26px; width: 78px; height: 78px;
+      border: 1px solid var(--circle-accent); border-radius: 50%; opacity: .18; pointer-events: none;
+      box-shadow: inset 0 0 20px var(--circle-glow), 0 0 20px var(--circle-glow);
+    }
+    .circle-meta { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 8px; color: var(--circle-accent); font: 9px Arial, sans-serif; letter-spacing: .14em; }
+    .circle-card h3 { position: relative; z-index: 1; margin: 24px 0 8px; font-size: 25px; font-weight: 400; letter-spacing: .04em; }
+    .circle-card > p { position: relative; z-index: 1; max-width: 32ch; margin: 0 0 18px; color: var(--muted); font: 12px/1.55 Arial, sans-serif; }
+    .circle-bosses { position: relative; z-index: 1; display: grid; gap: 7px; margin-top: auto; padding-top: 12px; border-top: 1px solid #d3ac6128; }
+    .circle-bosses > span { margin-bottom: 1px; color: #887a6c; font: 8px Arial, sans-serif; letter-spacing: .18em; }
+    .circle-boss { display: flex; align-items: baseline; gap: 9px; color: #e8dcc2; font-size: 12px; }
+    .circle-boss small { min-width: 20px; color: var(--circle-accent); font: 9px Arial, sans-serif; }
+    #circle-limbo { --circle-accent: #aab4ca; --circle-glow: #67748c55; }
+    #circle-lust { --circle-accent: #e16d9f; --circle-glow: #9c2a5a55; }
+    #circle-gluttony { --circle-accent: #b6bd56; --circle-glow: #7f842b55; }
+    #circle-greed { --circle-accent: #e0b84c; --circle-glow: #94701f55; }
+    #circle-wrath { --circle-accent: #ed6245; --circle-glow: #9b271f66; }
+    #circle-heresy { --circle-accent: #b27ce8; --circle-glow: #632d8f66; }
+    #circle-violence { --circle-accent: #fa5838; --circle-glow: #a22b1d66; }
+    #circle-fraud { --circle-accent: #59d0c3; --circle-glow: #1d777266; }
+    #circle-treachery { --circle-accent: #a5d9fa; --circle-glow: #336c9a66; }
+    .circle-cta { display: flex; justify-content: center; margin-top: 26px; }
     .gameplay-section { background: linear-gradient(180deg, #0b0709, #14090d 52%, #0b0709); }
     .gameplay-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
     .gameplay-head .section-copy { max-width: 430px; }
@@ -131,6 +170,8 @@
       .stats { margin-inline: auto; text-align: left; }
       .seal { width: min(74vw, 300px); grid-row: 1; }
       .feature-grid { grid-template-columns: 1fr; }
+      .circle-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .circle-intro { align-items: flex-start; flex-direction: column; }
       .gameplay-head { align-items: flex-start; flex-direction: column; }
       .game-frame { min-height: 440px; aspect-ratio: 4 / 3; }
       .game-shell-foot { flex-direction: column; gap: 7px; }
@@ -138,7 +179,11 @@
     }
     @media (max-width: 480px) {
       .topbar nav a:last-child { display: none; }
+      .topbar nav a[href="#gameplay"] { display: none; }
+      .topbar nav { gap: 9px; font-size: 10px; }
       .download-grid { grid-template-columns: 1fr; }
+      .circle-grid { grid-template-columns: 1fr; }
+      .circle-card { min-height: 230px; }
       .download-card .button { width: 100%; padding-inline: 10px; text-align: center; line-height: 1.4; }
       .play-row { align-items: flex-start; flex-direction: column; }
       footer { flex-direction: column; }
@@ -154,6 +199,7 @@
     <a class="brand" href="#" aria-label="Descension home"><span class="brand-mark" aria-hidden="true">✠</span> DESCENSION</a>
     <nav aria-label="Main navigation">
       <a href="#about">THE DESCENT</a>
+      <a href="#circles">CIRCLES</a>
       <a href="#gameplay">GAMEPLAY</a>
       <a href="#downloads">DOWNLOADS</a>
       <a href="https://github.com/Aarochnid/Descension-">SOURCE</a>
@@ -190,6 +236,75 @@
           <article class="feature"><h3>Nine circles</h3><p>Each circle brings new trials, distinct enemies, and legendary bosses standing between you and the next descent.</p></article>
           <article class="feature"><h3>Your run, your build</h3><p>Collect boons, fuse weapons, unlock permanent upgrades, and chase achievements across every run.</p></article>
         </div>
+      </div>
+    </section>
+    <section class="section" id="circles" aria-labelledby="circles-title">
+      <div class="wrap">
+        <div class="circle-intro">
+          <div>
+            <p class="eyebrow">Nine circles · ninety trials</p>
+            <h2 class="section-heading" id="circles-title">A map of the descent.</h2>
+            <p class="section-copy">Every circle has its own trials, torments, and guardians. Go deeper to face what waits at the frozen heart of Hell.</p>
+          </div>
+          <span class="circle-count">01 → 09&nbsp; / &nbsp;90 TRIALS</span>
+        </div>
+        <div class="circle-grid">
+          <article class="circle-card" id="circle-limbo" data-mark="I">
+            <div class="circle-meta"><span>CIRCLE I</span><span>TRIALS 01–10</span></div>
+            <h3>Limbo</h3>
+            <p>No torment here, only longing without end.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>05</small>Homer</div><div class="circle-boss"><small>10</small>Virgil</div></div>
+          </article>
+          <article class="circle-card" id="circle-lust" data-mark="II">
+            <div class="circle-meta"><span>CIRCLE II</span><span>TRIALS 11–20</span></div>
+            <h3>Lust</h3>
+            <p>A storm that never rests drives the slaves of appetite.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>15</small>Cleopatra</div><div class="circle-boss"><small>20</small>Minos</div></div>
+          </article>
+          <article class="circle-card" id="circle-gluttony" data-mark="III">
+            <div class="circle-meta"><span>CIRCLE III</span><span>TRIALS 21–30</span></div>
+            <h3>Gluttony</h3>
+            <p>Foul rain falls on those who fed only themselves.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>25</small>Cerberus · Phase I</div><div class="circle-boss"><small>30</small>Cerberus · Phase II</div></div>
+          </article>
+          <article class="circle-card" id="circle-greed" data-mark="IV">
+            <div class="circle-meta"><span>CIRCLE IV</span><span>TRIALS 31–40</span></div>
+            <h3>Greed</h3>
+            <p>Hoarders and wasters roll their burdens in endless anger.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>35</small>Plutus</div><div class="circle-boss"><small>40</small>Midas</div></div>
+          </article>
+          <article class="circle-card" id="circle-wrath" data-mark="V">
+            <div class="circle-meta"><span>CIRCLE V</span><span>TRIALS 41–50</span></div>
+            <h3>Wrath</h3>
+            <p>The Styx boils with the wrath of the proud and sullen.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>45</small>The Unnamed Demon</div><div class="circle-boss"><small>50</small>Filippo Argenti</div></div>
+          </article>
+          <article class="circle-card" id="circle-heresy" data-mark="VI">
+            <div class="circle-meta"><span>CIRCLE VI</span><span>TRIALS 51–60</span></div>
+            <h3>Heresy</h3>
+            <p>Heretics lie sealed in tombs of fire.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>55</small>Megaera</div><div class="circle-boss"><small>60</small>Tisiphone &amp; Alecto</div></div>
+          </article>
+          <article class="circle-card" id="circle-violence" data-mark="VII">
+            <div class="circle-meta"><span>CIRCLE VII</span><span>TRIALS 61–70</span></div>
+            <h3>Violence</h3>
+            <p>A river of blood, a wood of thorns, a desert of flame.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>65</small>The Minotaur</div><div class="circle-boss"><small>70</small>The Centaur</div></div>
+          </article>
+          <article class="circle-card" id="circle-fraud" data-mark="VIII">
+            <div class="circle-meta"><span>CIRCLE VIII</span><span>TRIALS 71–80</span></div>
+            <h3>Fraud</h3>
+            <p>Ten ditches of deceit, each deeper than the last.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>75</small>Geryon</div><div class="circle-boss"><small>80</small>Malacoda</div></div>
+          </article>
+          <article class="circle-card" id="circle-treachery" data-mark="IX">
+            <div class="circle-meta"><span>CIRCLE IX</span><span>TRIALS 81–90</span></div>
+            <h3>Treachery</h3>
+            <p>Cocytus, where even tears freeze.</p>
+            <div class="circle-bosses"><span>GUARDIANS</span><div class="circle-boss"><small>85</small>Antaeus</div><div class="circle-boss"><small>90</small>Lucifer</div></div>
+          </article>
+        </div>
+        <div class="circle-cta"><a class="button secondary" href="#gameplay">ENTER THE DESCENT</a></div>
       </div>
     </section>
     <section class="section gameplay-section" id="gameplay">
