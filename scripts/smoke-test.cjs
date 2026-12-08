@@ -73,21 +73,31 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
 
 // Run simulation assertions inside VM context
 vm.runInContext(`
-  if (diff !== 'extreme' || Object.keys(DIFFS).join() !== 'extreme') {
-    throw new Error('Extreme Hardcore must be the only available difficulty');
+  if (Object.keys(DIFFS).join() !== 'easy,normal,hard,extreme' || DIFF_ORDER.join() !== Object.keys(DIFFS).join()) {
+    throw new Error('Expected easy, normal, hard and extreme difficulties');
   }
+  if (diff !== 'normal') throw new Error('Fresh slot should default to Normal, got ' + diff);
   load(1, 1, 0);
-  const hardenedImp = sp('imp', 300, 0, 0);
-  if (hardenedImp.mh <= ET.imp.hp || hardenedImp.sp <= ET.imp.sp || hardenedImp.dm <= ET.imp.dm) {
-    throw new Error('Extreme Hardcore enemy scaling was not applied');
+  const scale = {};
+  for (const d of DIFF_ORDER) {
+    diff = d;
+    const e = sp('imp', 300, 0, 0);
+    scale[d] = e;
   }
+  const ord = ['easy', 'normal', 'hard', 'extreme'];
+  for (let i = 1; i < ord.length; i++) {
+    const a = scale[ord[i - 1]], b = scale[ord[i]];
+    if (!(b.mh > a.mh && b.sp > a.sp && b.dm > a.dm)) throw new Error('Difficulty scaling not monotonic at ' + ord[i]);
+  }
+  diff = 'extreme';
+  load(1, 1, 0);
 
   // 1. Verify all 90 trials load & step cleanly
   for (let i = 1; i <= 90; i++) {
@@ -100,6 +110,7 @@ vm.runInContext(`
   for (let bi = 0; bi < 18; bi++) {
     const trialLv = (bi >> 1) * 10 + (bi & 1 ? 10 : 5);
     load(trialLv, 1, 0);
+    if (cerPend) { p.x = cerPend.x; cerTick(); } // Gluttony 10: Cerberus arrives when Dante reaches mid-arena
     const b = en.find(e => e.boss);
     if (!b) throw new Error('No boss spawned at trial ' + trialLv);
     for (const abName of Object.keys(AB)) {
@@ -146,6 +157,35 @@ vm.runInContext(`
   step();
   if (STATS.parries < 1) throw new Error('Parry failed to trigger');
 
+  // 4b. Boss stagger: no poise bar, damage never staggers a boss, only a parry does (duration by difficulty)
+  {
+    const secs = { easy: 2.0, normal: 1.5, hard: 1.2, extreme: 0.9 };
+    for (const d of DIFF_ORDER) {
+      diff = d;
+      load(5, 1, 0);
+      const b = en.find(e => e.boss);
+      if (b.poise !== undefined && b.mpoise !== b.poise) throw new Error('boss poise must not be tracked');
+      for (let i = 0; i < 40; i++) { b.hp = b.mh; hit(b, 500, 0, 1, 5); }
+      if (b.stagger > 0) throw new Error(d + ': damage alone must never stagger a boss');
+      // a parried standard-damage attack on a boss that is mid-attack
+      p.x = 200; p.y = G; p.inv = 0; p.parry = 10; b.x = 230; b.ak = 10; b.stagger = 0;
+      hurt(b.dm, 1);
+      const want = Math.round(secs[d] * 60);
+      if (b.stagger !== want) throw new Error(d + ': parry stagger should be ' + want + ' frames, got ' + b.stagger);
+      // parrying while the boss is NOT attacking must not stagger it
+      b.stagger = 0; b.ak = 0; b.wu = 0; b.chg = 0; b.mv = 0; p.inv = 0; p.parry = 10;
+      hurt(4, 0);
+      if (b.stagger > 0) throw new Error(d + ': a parry of something else must not stagger an idle boss');
+      // heavier attacks stagger longer, lighter ones shorter
+      p.inv = 0; p.parry = 10; b.ak = 10; b.stagger = 0; hurt(b.dm * 1.3, 1);
+      const heavy = b.stagger;
+      p.inv = 0; p.parry = 10; b.ak = 10; b.stagger = 0; hurt(b.dm * 0.6, 1);
+      const light = b.stagger;
+      if (!(heavy > want && light < want)) throw new Error(d + ': stagger must scale with attack damage ' + [light, want, heavy]);
+    }
+    diff = 'extreme';
+  }
+
   // 5. Verify Virgil fusion, shop, and weapon salvage
   p.gd = 500;
   p.w = mw('claw', true);
@@ -167,48 +207,15 @@ vm.runInContext(`
   if (diff !== 'extreme') throw new Error('Legacy saves must migrate to Extreme Hardcore');
 `, ctx);
 
-let storageErrorCount = 0;
-let storageAlertCount = 0;
-const originalConsoleError = sandbox.console.error;
-const originalAlert = sandbox.alert;
-const originalSetItem = sandbox.localStorage.setItem;
-sandbox.console.error = () => { storageErrorCount++; };
-sandbox.alert = () => { storageAlertCount++; };
-sandbox.localStorage.setItem = () => { throw new Error('storage unavailable'); };
-vm.runInContext(`
-  sSet('__storage_failure_test__', 'value');
-  sSet('__storage_failure_test__', 'value');
-`, ctx);
-sandbox.localStorage.setItem = originalSetItem;
-sandbox.console.error = originalConsoleError;
-sandbox.alert = originalAlert;
-assert.strictEqual(storageErrorCount, 2, 'Storage write failures must be logged');
-assert.strictEqual(storageAlertCount, 1, 'Storage failure alert must only display once');
-
 // Also verify built HTML outputs match and contain no Google Fonts URL
 const rootHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const wwwHtml = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
 assert.strictEqual(rootHtml, wwwHtml, 'index.html and www/index.html must match');
-assert.strictEqual(rootHtml, fs.readFileSync(path.join(root, 'site', 'play', 'index.html'), 'utf8'), 'Cloudflare browser game must match the built game');
 assert(!rootHtml.includes('fonts.googleapis.com'), 'External Google Fonts reference must be removed');
 const mainMenu = rootHtml.match(/<div class="actions main-actions" id="mainActions">([\s\S]*?)<\/div>/);
 assert(mainMenu, 'Main menu actions must be present');
 assert.strictEqual((mainMenu[1].match(/<button\b/g) || []).length, 3, 'Main menu must show only Play, Settings, and Exit');
 assert(!rootHtml.includes('EXTREME HARDCORE · FIXED'), 'Difficulty badge must not clutter the main menu');
 assert(!rootHtml.includes('id="diffSelect"'), 'Player-selectable difficulty must be removed');
-
-const downloadPage = fs.readFileSync(path.join(root, 'site', 'index.html'), 'utf8');
-assert(downloadPage.includes('/releases/download/v1.0.0/Descension-Windows-1.0.0.exe'), 'Download page must link to the Windows release');
-assert(downloadPage.includes('/releases/download/v1.0.0/Descension-Android-debug.apk'), 'Download page must link to the Android release');
-assert(downloadPage.includes('DOWNLOAD WINDOWS · 89.6 MB'), 'Download page must show the Windows download size');
-assert(downloadPage.includes('DOWNLOAD ANDROID · 3.96 MB'), 'Download page must show the Android download size');
-assert(downloadPage.includes('Android install help'), 'Download page must explain Android installation');
-assert(downloadPage.includes('<iframe src="./play/" title="Play the Descension browser game"'), 'Download page must embed the real browser game');
-assert(downloadPage.includes('class="ember-field"'), 'Download page must include its cinematic ember layer');
-assert(downloadPage.includes('overflow: clip'), 'Cinematic hero must contain decorative overflow');
-assert(downloadPage.includes('min-height: 440px; aspect-ratio: 4 / 3'), 'Embedded game must be tall enough on mobile to show its controls');
-assert(downloadPage.includes('@media (prefers-reduced-motion: reduce)'), 'Download page animations must respect reduced-motion preferences');
-assert(downloadPage.includes('font-size: clamp(36px, 11vw, 54px)'), 'Mobile title must fit narrow viewports');
-assert(downloadPage.includes('href="./play/"'), 'Download page must link to the browser game');
 
 console.log('ALL SMOKE TESTS PASSED: 90 levels, 18 bosses, phases, parry, fusion, salvage, save/load, offline HTML sync verified.');

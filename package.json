@@ -1,13 +1,13 @@
 {
   "name": "descension",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A standalone desktop and Android edition of Descension",
   "author": "Aarochnid",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "build": "node scripts/make-icon.cjs && node scripts/build.cjs",
-    "test": "npm run build && node scripts/smoke-test.cjs",
+    "test": "npm run build && node scripts/smoke-test.cjs && node scripts/homer-test.cjs && node scripts/argenti-test.cjs && node scripts/argenti-defense-test.cjs && node scripts/filippo-test.cjs && node scripts/midas-test.cjs && node scripts/virgil-test.cjs && node scripts/cleopatra-test.cjs && node scripts/minos-test.cjs && node scripts/cerberus-test.cjs && node scripts/plutus-test.cjs",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder --win portable --x64",
     "android:sync": "npm run build && npx cap sync android",

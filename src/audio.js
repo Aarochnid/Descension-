@@ -170,6 +170,7 @@ const SFX = (() => {
       if (pk === "ice") osc("sine", 1180, 580, 0.14, 0.09);
       else if (pk === "verse") osc("triangle", 480, 720, 0.16, 0.08);
       else if (pk === "coin") osc("sine", 880, 1174, 0.1, 0.09);
+      else if (pk === "thunder") { noise(0.32, "lowpass", 1100, 1.1, 0.2); osc("sawtooth", 240, 55, 0.3, 0.11); }
       else noise(0.14, "bandpass", 640, 1.6, 0.1);
     },
     ui() { osc("triangle", 520, 440, 0.045, 0.07); },

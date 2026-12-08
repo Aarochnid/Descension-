@@ -171,7 +171,7 @@ const best = () => {
 const weap = () => `<h3>Weapons</h3>` + Object.values(WT).map(w => `<p><b style='color:${w.c}'>${w.n}</b> — damage ${w.d}, reach ${w.r}, ${w.u} uses</p>`).join("") +
   `<p>Fists scale with your depth (+1.5 DMG per circle) and never shatter. Bosses drop unique circle relics.</p>
   <h3>Passives</h3>` + Object.keys(PS).map(k => `<p><b>${PS[k]}</b> — ${PD[k]}</p>`).join("") +
-  `<h3>Combat & Virgil</h3><p><b>Combo:</b> 3-hit chain; hold Up+Attack for aerial targets; Down+Attack mid-air for Plunge slam.<br><b>Parry:</b> Tap ${SET.keys.parry} right before impact to negate damage, stagger foes, and reflect bolts.<br><b>Virgil:</b> Fuses weapons, heals, tempers durability, or reforges passives (next fusion: ${fc()} coins).</p>`;
+  `<h3>Combat & Virgil</h3><p><b>Combo:</b> 3-hit chain; hold Up+Attack for aerial targets; Down+Attack mid-air for Plunge slam.<br><b>Parry:</b> Tap ${SET.keys.parry} right before impact to negate damage, stagger foes (bosses are staggered only by parries), and reflect bolts.<br><b>Virgil:</b> Fuses weapons, heals, tempers durability, or reforges passives (next fusion: ${fc()} coins).</p>`;
 
 const sett = () => {
   const toggles = [
@@ -180,15 +180,18 @@ const sett = () => {
     ["autoPause", "Auto-pause on blur"], ["flashRed", "Reduced hit-flash"], ["hcProj", "High-contrast projectiles"], ["mute", "Mute all audio"]
   ].map(([k, t]) => `<button data-s='${k}'>${t}: ${SET[k] ? "On" : "Off"}</button>`).join("");
 
+  const slider = ([k, t, mn, mx, stp]) => `<label class="sl"><span>${t}: ${Math.round((SET[k] ?? 1) * 100)}%</span><input type="range" min="${mn}" max="${mx}" step="${stp}" value="${SET[k] ?? 1}" data-sl="${k}"></label>`;
+  const btnSliders = [["tcAlpha", "Button Opacity", 0.2, 1, 0.05], ["tcScale", "Button Size", 0.7, 1.35, 0.05]].map(slider).join("");
   const sliders = [
     ["volM", "Master Vol", 0, 1, 0.05], ["volS", "SFX Vol", 0, 1, 0.05], ["volB", "Music Vol", 0, 1, 0.05],
-    ["skInt", "Shake Intensity", 0, 1.5, 0.25], ["tcScale", "Touch Scale", 0.7, 1.35, 0.05], ["tcAlpha", "Touch Opacity", 0.3, 1, 0.05]
-  ].map(([k, t, mn, mx, stp]) => `<label class="sl"><span>${t}: ${Math.round((SET[k] ?? 1) * 100)}%</span><input type="range" min="${mn}" max="${mx}" step="${stp}" value="${SET[k] ?? 1}" data-sl="${k}"></label>`).join("");
+    ["skInt", "Shake Intensity", 0, 1.5, 0.25]
+  ].map(slider).join("");
 
   const keys = Object.keys(DEF_KEYS).map(act => `<button data-kb="${act}">${act.toUpperCase()}: ${SET.keys[act] || DEF_KEYS[act]}</button>`).join("");
 
-  return `<h3>Options</h3><div class="tgrid">${toggles}</div>
-  <h3>Audio & Layout</h3><div class="sgrid">${sliders}</div>
+  return `<h3>On-screen Buttons</h3><div class="sgrid">${btnSliders}</div>
+  <h3>Options</h3><div class="tgrid">${toggles}</div>
+  <h3>Audio & Effects</h3><div class="sgrid">${sliders}</div>
   <h3>Key Bindings (tap to rebind)</h3><div class="tgrid">${keys}</div>
   <h3>Saves & Window</h3>
   <div class="tgrid">
@@ -216,6 +219,12 @@ function tab(i) {
   M.querySelectorAll("nav button").forEach((b, j) => b.classList.toggle("on", j === i));
   MC.innerHTML = [prog, best, weap, sett, lore][i]();
   MC.querySelectorAll("input[data-sl]").forEach(inp => {
+    // While dragging a button slider, fade the menu away so the real buttons can be seen changing.
+    if (/^tc(Alpha|Scale)$/.test(inp.dataset.sl)) {
+      const peek = on => () => M.classList.toggle("peek", on);
+      inp.addEventListener("pointerdown", peek(true)); inp.addEventListener("touchstart", peek(true), { passive: true });
+      for (const ev of ["pointerup", "pointercancel", "touchend", "change", "blur"]) inp.addEventListener(ev, peek(false));
+    }
     inp.oninput = () => {
       SET[inp.dataset.sl] = +inp.value;
       saveSet();
@@ -257,7 +266,24 @@ function ap() {
   document.body.classList.toggle("tc-left", !!SET.tcLeft);
   document.documentElement.style.setProperty("--tc-scale", String(SET.tcScale ?? 1));
   document.documentElement.style.setProperty("--tc-alpha", String(SET.tcAlpha ?? 0.85));
+  fitHud();
 }
+
+// Keep the HUD's top-right text clear of the pause button (it is bigger on touch screens).
+function fitHud() {
+  const c = document.getElementById("c")?.getBoundingClientRect?.(), b = document.getElementById("mb")?.getBoundingClientRect?.();
+  if (!c || !b || !c.width || !b.width) return;
+  hudRX = Math.max(14, Math.ceil((c.right - b.left) / (c.width / W)) + 4);
+}
+// The pause button is shown everywhere except the title screen (showTitle hides it; this brings it back once a run starts).
+function syncMb() {
+  const b = document.getElementById("mb");
+  if (!b) return;
+  const h = st === "title";
+  if (b.hidden !== h) { b.hidden = h; if (!h) fitHud(); }
+}
+addEventListener("resize", fitHud);
+addEventListener("orientationchange", fitHud);
 
 M.querySelectorAll("nav button").forEach((b, i) => b.onclick = () => { SFX.unlock(); SFX.ui(); tab(i); });
 document.getElementById("mr").onclick = () => { SFX.unlock(); SFX.ui(); menu(0); };
@@ -289,7 +315,7 @@ MC.onclick = e => {
     if (raw) { try { importSave(raw); tab(0); showTitle(); } catch (err) { alert("Invalid save JSON"); } }
   } else if (d.s === "rs") {
     if (d.c) {
-      sv = cl = 1; va = 0; adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = FIST; p.s = null; boons = []; fragments = []; ngp = 0;
+      sv = cl = 1; va = 0; adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = FIST; p.s = null; boons = []; fragments = []; ngp = 0; diff = "normal";
       sav(); toTitle();
     } else { d.c = 1; b.textContent = "Tap again to erase Slot " + (slotIdx + 1); }
   } else if (d.s) {
@@ -363,6 +389,15 @@ document.querySelectorAll("#t [data-act]").forEach(b => {
   b.onpointerup = b.onpointercancel = b.onpointerleave = rel;
 });
 
+// Tap anywhere on the screen to retry after dying
+document.addEventListener("pointerdown", e => {
+  if (st !== "dead" || modalMode || !M.hidden || deadT < 45) return;
+  if (e.target.closest("#mb, #m, #modal, #t")) return;
+  e.preventDefault();
+  SFX.unlock();
+  tk("Enter", 1); setTimeout(() => tk("Enter", 0), 80);
+});
+
 // Auto-save & auto-pause on background/blur
 const svx = () => { if (st === "play" && mode === "descent") { cl = lv; sav(); } };
 addEventListener("pagehide", svx);
@@ -392,14 +427,23 @@ addEventListener("descension-back", () => {
 PR.innerHTML = `<div><h2>The Descent</h2>${PRO.map(t => `<p>${t}</p>`).join("")}<p class='go'>Tap or press Enter to descend</p></div>`;
 let seen = +sGet("infp", 0) || 0;
 
+function renderDiffRow() {
+  const row = document.getElementById("diffRow");
+  row.innerHTML = DIFF_ORDER.map(k => `<button data-df="${k}" class="${k === diff ? "on" : ""}">${DIFFS[k].n.replace(" Hardcore", "")}</button>`).join("");
+  document.getElementById("diffDesc").textContent = DIFFS[diff].d;
+  row.querySelectorAll("button").forEach(b => b.onclick = () => {
+    SFX.unlock(); SFX.ui();
+    diff = b.dataset.df;
+    sSet(slotKey("inf_diff"), diff);
+    renderDiffRow();
+  });
+}
+
 function showTitle() {
   if (st !== "title") return;
   document.body.classList.add("title-screen");
   TITLE.hidden = false;
   document.getElementById("mb").hidden = true;
-  document.getElementById("titleSlot").textContent = ["I", "II", "III"][slotIdx] || "I";
-  document.getElementById("titleDepth").textContent = String(Math.max(1, cl));
-  document.getElementById("titleSouls").textContent = String(META.souls || 0);
   document.getElementById("mainActions").hidden = false;
   document.getElementById("playPanel").hidden = true;
   const cont = document.getElementById("continueGame");
@@ -407,6 +451,7 @@ function showTitle() {
   cont.hidden = !hasProgress;
   cont.textContent = `CONTINUE · LEVEL ${cl} (SLOT ${slotIdx + 1})`;
   document.querySelectorAll("#slotRow button").forEach(b => b.classList.toggle("on", +b.dataset.sl === slotIdx));
+  renderDiffRow();
 }
 
 function openTitleSettings() {
@@ -543,3 +588,27 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+
+// ===== Main-menu background: plays MENU_BG on #menuBgC while the title screen is open =====
+(() => {
+  if (typeof MENU_BG === "undefined" || !MENU_BG.length) return;   // frames are generated by the build (tests load the sources directly)
+  const cv = document.getElementById("menuBgC"), ttl = document.getElementById("title");
+  if (!cv || !ttl) return;
+  const g = cv.getContext("2d"), imgs = MENU_BG.map(u => { const i = new Image(); i.src = u; return i; });
+  const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let last = -1, t0 = 0;
+  const loop = ts => {
+    requestAnimationFrame(loop);
+    if (ttl.hidden) { t0 = 0; return; }
+    if (!t0) t0 = ts;
+    const k = still ? 0 : Math.floor((ts - t0) / MENU_BG_MS) % imgs.length, im = imgs[k];
+    if (k === last || !im.complete || !im.naturalWidth) return;
+    // cover-fit: fill the screen, crop the overflow (the hooded figure stays on the right)
+    const W = cv.width, H = cv.height;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(im, 0, 0, W, H);
+    last = k;
+  };
+  requestAnimationFrame(loop);
+})();

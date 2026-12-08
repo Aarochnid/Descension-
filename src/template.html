@@ -13,27 +13,20 @@
   <div id="t">
     <div id="tpad" aria-label="Directional pad"><span>◀</span><span>▶</span></div>
     <div class="r">
-      <button class="s" data-act="swap" aria-label="Swap weapon">Q</button>
-      <button class="s" data-act="use" aria-label="Interact">E</button>
-      <button data-act="jump" aria-label="Jump">⤒</button>
-      <button data-act="parry" aria-label="Parry">🛡</button>
-      <button data-act="roll" aria-label="Roll">⤫</button>
-      <button class="a" data-act="atk" aria-label="Attack">⚔</button>
+      <button class="ib ib-switch" data-act="swap" aria-label="Switch weapon"></button>
+      <button class="ib ib-pickup" data-act="use" aria-label="Pick up / interact"></button>
+      <button class="ib ib-parry" data-act="parry" aria-label="Parry"></button>
+      <button class="ib ib-jump" data-act="jump" aria-label="Jump"></button>
+      <button class="ib ib-dash" data-act="roll" aria-label="Dash / dodge"></button>
+      <button class="ib ib-attack" data-act="atk" aria-label="Attack"></button>
     </div>
   </div>
   <div id="ld"><h1>DESCENSION</h1><p>Abandon all hope, ye who enter here.</p><div id="lb"><i></i></div><small id="lt"></small></div>
   <div id="pr" hidden role="dialog" aria-modal="true" aria-label="Prologue"></div>
   <section id="title" hidden role="dialog" aria-modal="true" aria-label="Main menu">
     <div class="card">
-      <p class="title-kicker">THE INFERNAL WAYFARER RETURNS</p>
       <div class="sigil" aria-hidden="true">✠</div>
       <h1>DESCENSION</h1>
-      <p class="title-tagline">Nine circles. No mercy.</p>
-      <div class="title-status" id="titleStatus" aria-label="Current save information">
-        <div><span>SLOT</span><b id="titleSlot">I</b></div>
-        <div><span>DEEP</span><b id="titleDepth">1</b></div>
-        <div><span>SOULS</span><b id="titleSouls">0</b></div>
-      </div>
       <div class="actions main-actions" id="mainActions">
         <button class="primary" id="playBtn">PLAY</button>
         <button id="settingsBtn">SETTINGS</button>
@@ -46,6 +39,9 @@
           <button data-sl="1">Slot II</button>
           <button data-sl="2">Slot III</button>
         </div>
+        <p class="play-label">Difficulty</p>
+        <div id="diffRow"></div>
+        <p class="diff-desc" id="diffDesc"></p>
         <div class="actions">
           <button class="primary full" id="continueGame">CONTINUE · LEVEL 1</button>
           <button class="primary full" id="newGame">BEGIN THE DESCENT</button>
@@ -59,7 +55,8 @@
       </div>
     </div>
   </section>
-  <button id="mb" aria-label="Open pause menu">☰</button>
+  <div id="menuBg" aria-hidden="true"><canvas id="menuBgC" width="836" height="470"></canvas></div>
+  <button id="mb" class="ib ib-menu" aria-label="Open pause menu"></button>
   <div id="m" hidden role="dialog" aria-modal="true" aria-label="Pause menu">
     <div id="mp">
       <canvas id="mg" width="256" height="256"></canvas>
@@ -73,7 +70,7 @@
       <div id="mc"></div>
       <footer>
         <button id="mr">Resume</button>
-        <button id="mq">Save &amp; Title</button>
+        <button id="mq">Main Menu (autosaves)</button>
       </footer>
     </div>
   </div>

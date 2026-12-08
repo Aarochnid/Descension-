@@ -19,7 +19,7 @@ const BS = [
   ["Cleopatra", "Minos"],
   ["Cerberus · Phase I", "Cerberus · Phase II"],
   ["Plutus", "Midas"],
-  ["The Unnamed Demon · Phase I", "Filippo Argenti · Phase II"],
+  ["Unknown Inhabitant · Phase I", "Filippo Argenti · Phase II"],
   ["Megaera", "Tisiphone & Alecto"],
   ["The Minotaur", "The Centaur"],
   ["Geryon", "Malacoda"],
@@ -83,13 +83,13 @@ const BD = [
   { c: "#3b3448", a: "#d5b66a", k: "h", h: 1, r: 1, hr: 4, p: 4, blind: 1, s: 1.35, pk: "verse",  rk: "lyre",     ab: ["gale", "bolt", "sweep"] },
   { c: "#41505e", a: "#d8d0a8", k: "h", h: 1, r: 1, hr: 4, p: 5, s: 1.45,           pk: "verse",  rk: "laurel",   ab: ["gale", "bolt", "blink"] },
   { c: "#59253b", a: "#e8c87a", k: "h", h: 1, r: 1, hr: 3, w: 1, s: 1.5,            pk: "venom",  rk: "asp",      ab: ["gale", "breath", "bolt"] },
-  { c: "#56606d", a: "#d8c9a3", k: "h", h: 1, r: 1, hr: 2, t: 1, s: 1.55,           pk: "blood",  rk: "coil",     ab: ["charge", "whip", "slam"] },
+  { c: "#6f5967", a: "#cdb8ee", k: "h", h: 1, s: 1.75,                              pk: "blood",  rk: "coil",     ab: ["hammer", "grapple", "quake", "punch", "judge"] },
   { c: "#55421f", a: "#a6b03a", k: "b", h: 3, t: 1, s: 1.55,                       pk: "venom",  rk: "maw",      ab: ["charge", "breath", "slam"] },
   { c: "#32131a", a: "#ff5638", k: "b", h: 3, t: 2, s: 1.8,                        pk: "venom",  rk: "maw",      ab: ["breath", "leap", "gnaw", "sting"] },
-  { c: "#5a4a20", a: "#e0b030", k: "h", h: 1, r: 1, hr: 3, p: 3, s: 1.45,           pk: "coin",   rk: "scepter",  ab: ["rain", "slam", "summon"] },
-  { c: "#66501d", a: "#ffe07a", k: "h", h: 1, r: 1, hr: 3, s: 1.5,                 pk: "coin",   rk: "scepter",  ab: ["goldtouch", "gale", "slam"] },
-  { c: "#351b1b", a: "#e8452a", k: "b", h: 1, t: 1, hr: 2, s: 1.65,                pk: "blood",  rk: "bident",   ab: ["charge", "sting", "slam"] },
-  { c: "#4b171d", a: "#ff6670", k: "h", h: 1, r: 1, hr: 5, p: 2, s: 1.55,           pk: "blood",  rk: "bident",   ab: ["sweep", "charge", "bloodwave", "bolt"] },
+  { c: "#5a4a20", a: "#e0b030", k: "h", h: 1, r: 1, hr: 3, p: 3, s: 1.45,           pk: "coin",   rk: "scepter",  ab: ["goldrain", "descent", "kick", "shockwave"] },
+  { c: "#66501d", a: "#ffe07a", k: "h", h: 1, r: 1, hr: 3, s: 1.5,                 pk: "coin",   rk: "scepter",  ab: ["goldthrow", "punch4", "slam", "goldvolley", "punch6", "grab"] },
+  { c: "#4a362f", a: "#c9a48c", k: "h", h: 1, s: 0.95,                          pk: "blood",  rk: "bident",   ab: ["chop", "slash", "lunge", "quake", "wave"] },
+  { c: "#7a1124", a: "#ff4d66", k: "h", h: 1, s: 0.95,                          pk: "blood",  rk: "bident",   ab: ["guard", "chop", "slash", "wave", "charge", "blink", "leapslam", "crescent", "thornsweep", "spin", "thornburst", "pull"] },
   { c: "#49234d", a: "#d785aa", k: "h", h: 1, w: 1, r: 1, hr: 3, s: 1.5,            pk: "venom",  rk: "wings",    ab: ["bolt", "dive", "gale"] },
   { c: "#43213e", a: "#e8a4cb", k: "h", h: 1, w: 1, r: 1, hr: 3, s: 1.55,           pk: "venom",  rk: "wings",    ab: ["dive", "bolt", "blink"] },
   { c: "#582d20", a: "#d8c9a3", k: "b", h: 1, hr: 2, s: 1.7,                       pk: "blood",  rk: "coil",     ab: ["charge", "leap", "slam"] },
@@ -104,7 +104,7 @@ const BQ = [
   ["\"Speak, traveler, in the twilight of the unbaptized.\"", "\"Your verse rings sharper than bronze.\""],
   ["\"Show me your resolve before I lead you downward.\"", "\"You are ready. I will meet you in the circles below.\""],
   ["\"Winds of passion swallow crown and kingdom alike.\"", "\"Even empires turn to dust on the gale.\""],
-  ["\"I bind every soul with the turns of my tail!\"", "\"The judge himself falls to the judgment.\""],
+  ["\"Every soul is weighed on my bench. Yours is no different.\"", "\"The judge himself falls to the judgment.\""],
   ["\"Three throats, one hunger—none pass unbitten!\"", "\"Down, beast—wait until the deeper mire.\""],
   ["\"My jaws drink the living mire itself!\"", "\"Starved at last... the filth claims its hound.\""],
   ["\"Pape Satàn, pape Satàn aleppe!\"", "\"Your gold crumbles before steel.\""],
@@ -122,6 +122,7 @@ const BQ = [
 ];
 
 const AD = {
+  guard: "dodges & parries your attacks",
   slam: "ground shockwaves",
   charge: "bull rush",
   summon: "calls circle demons",
@@ -129,6 +130,10 @@ const AD = {
   fire3: "triple fireball",
   arrows: "arrow volley",
   rain: "falling barrage",
+  goldrain: "rain of gold coins (dodge only)",
+  descent: "flying body crash (dodge only)",
+  kick: "brutal kick (parry or dodge; a hit stuns)",
+  shockwave: "push-back slam; at low health it raises Brutes that heal him",
   sting: "arcing venom pool",
   breath: "flame/frost breath",
   pillars: "eruption pillars beneath you",
@@ -141,22 +146,42 @@ const AD = {
   fork: "long fork thrust",
   gnaw: "vampiric bite",
   goldtouch: "slowing golden bolts",
+  goldthrow: "hurls floor turned to gold (parry it)",
+  punch4: "four-punch flurry (parry the first)",
+  punch6: "six-arm flurry (parry the first two)",
+  goldvolley: "volleys of golden chunks (parry them)",
+  grab: "crushing grab (mash attack to escape)",
   frostnova: "radial frost burst",
   coinrain: "barrage of cursed coins",
-  bloodwave: "surging crimson wave"
+  bloodwave: "surging crimson wave",
+  chop: "overhead cleave",
+  lunge: "gap-closing thrust",
+  quake: "slam that sends waves both ways",
+  wave: "blood-crescent slash",
+  crescent: "fan of crimson crescents",
+  leapslam: "leaping slam",
+  thornsweep: "long thorn sweep with ground spikes",
+  spin: "whirling thorn spin",
+  thornburst: "thorns erupt beneath you",
+  pull: "thorn chains drag you in",
+  hammer: "parryable hammer slam",
+  grapple: "dodge-only grab, then slam and parryable smash",
+  quake: "10 falling stones that stun",
+  punch: "knockback punch",
+  judge: "GUILTY: no damage or parrying for 10s"
 };
 
 const BIO = [
   "Blind poet of Limbo who tests Dante with verses that become a storm.",
   "Dante’s guide, forced to test his student before joining the descent.",
   "Queen of Egypt who fights with wind, venom and fire.",
-  "The infernal judge whose coils lash and decide the fate of the damned.",
-  "The three-headed guardian, still learning to hunt as one.",
-  "Cerberus’s monstrous second form devours the living ground to heal.",
-  "The hoarder’s king, crushing intruders beneath a rain of wealth.",
-  "The golden king touches the arena and grows four more arms.",
-  "A nameless wrathful demon whose violence has no face.",
-  "Dante’s rival returns for a second, faster duel.",
+  "A towering, faceless statue of cracked marble. He swings a block hammer, grinds Dante into the floor, brings the ceiling down, and pronounces a GUILTY that strips away his strength.",
+  "A lean black hound in an iron chain collar. Its bite poisons; it leaps to crush, spits acid from all three throats, and howls up the imps of the mire.",
+  "Cerberus, rotted open: mouths along its flank and three tendril-tails with jaws. It drags, vomits acid, swallows Dante whole, and devours the living ground to heal.",
+  "The hoarder’s king: a bloated, bat-winged demon on a throne of gold. He rains coins, crashes down from the air, kicks the careless, and when near death slams the floor to raise Brutes that heal him.",
+  "A tall, gold-chained king who hurls turned earth and punishes with fists. Below half health he sheds his flesh and unfurls six arms, with a crushing grab.",
+  "A hooded executioner of Wrath who swings a bandage-wrapped greatsword in slow, heavy combos.",
+  "Phase II: Filippo Argenti, faster and crimson-cloaked. Phase III: he returns in Violence, hair loose, sword grown into a blade of thorns.",
   "First of the Furies, striking from the air.",
   "Tisiphone and Alecto attack together; slaying one enrages the survivor.",
   "Bull-headed beast, shame of Crete.",
@@ -181,7 +206,7 @@ const BOONS = [
   { id: "tithe",  n: "Golden Tithe",      d: "+40% coins dropped & stronger Virgil luck" },
   { id: "flame",  n: "Ember Mantle",      d: "Rolling scorches nearby enemies" },
   { id: "vamp",   n: "Thirsting Edge",    d: "+15% life-steal chance on every hit" },
-  { id: "poise",  n: "Crushing Will",     d: "+40% stagger & poise damage" }
+  { id: "poise",  n: "Crushing Will",     d: "+40% poise damage against regular foes" }
 ];
 
 const META_DEFS = [
@@ -192,13 +217,35 @@ const META_DEFS = [
   { k: "vigil",   n: "Vigil",      max: 3, base: 45, d: "+1 guaranteed extra Virgil visit per circle" }
 ];
 
+const DIFF_ORDER = ["easy", "normal", "hard", "extreme"];
 const DIFFS = {
+  easy: {
+    n: "Easy",
+    d: "0.6× damage taken · weaker, slower enemies · stored weapon kept on death",
+    dmgIn: 0.6, dmgOut: 1.2, coinM: 1, keepStored: 1, grabEase: 1.3,
+    enemyHp: 0.75, enemySpeed: 0.9, enemyPoise: 0.8,
+    bossHp: 1.0, bossHpArg: 0.86, bossSpeed: 0.9, attackCooldown: 1.2, parryStagger: 2.0
+  },
+  normal: {
+    n: "Normal",
+    d: "The intended experience · stored weapon kept on death",
+    dmgIn: 1, dmgOut: 1, coinM: 1, keepStored: 1, grabEase: 1,
+    enemyHp: 1, enemySpeed: 1, enemyPoise: 1,
+    bossHp: 1.5, bossHpArg: 1.15, bossSpeed: 1, attackCooldown: 1, parryStagger: 1.5
+  },
+  hard: {
+    n: "Hard",
+    d: "1.3× damage taken · tougher enemies · no stored weapon on death",
+    dmgIn: 1.3, dmgOut: 0.95, coinM: 1.25, keepStored: 0, grabEase: 0.92,
+    enemyHp: 1.15, enemySpeed: 1.1, enemyPoise: 1.1,
+    bossHp: 1.9, bossHpArg: 1.29, bossSpeed: 1.1, attackCooldown: 0.9, parryStagger: 1.2
+  },
   extreme: {
     n: "Extreme Hardcore",
     d: "1.7× damage taken · tougher, faster enemies · no stored weapon on death",
-    dmgIn: 1.7, dmgOut: 0.9, coinM: 1.5, keepStored: 0,
+    dmgIn: 1.7, dmgOut: 0.9, coinM: 1.5, keepStored: 0, grabEase: 0.85,
     enemyHp: 1.35, enemySpeed: 1.2, enemyPoise: 1.2,
-    bossHp: 1.25, bossSpeed: 1.2, attackCooldown: 0.8
+    bossHp: 2.4, bossHpArg: 1.44, bossSpeed: 1.2, attackCooldown: 0.8, parryStagger: 0.9
   }
 };
 

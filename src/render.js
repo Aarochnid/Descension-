@@ -1,3 +1,4 @@
+let hudRX = 30;   // how far the top-right HUD text sits from the right edge (ui.js keeps it clear of the pause button)
 // Rendering pipeline: parallax circles, hazards, glow, sprites, passive slashes, HUD, epilogue, Bestiary preview
 const DANTE_SCALE = 0.8;
 const WEAPON_SCALE = { claw: 0.9, cleaver: 0.76, scythe: 0.8, spear: 0.86, whip: 0.9, greatsword: 0.72 };
@@ -865,9 +866,70 @@ function drawTitleStorm() {
 }
 
 function drawProjectile(o) {
+  if (o.pk === "mdebris") { drawDebris(o); return; }
+  if (o.pk === "cacid") { drawAcid(o); return; }
+  if (o.pk === "pcoin") { drawPluCoin(o); return; }
   const pk = o.pk || "flame";
   const hc = SET.hcProj;
   if (o.col) {
+    if (o.pk === "hbolt") {
+      if (o.dl > 0) {
+        const lock = o.dl <= 16, pulse = 0.5 + 0.5 * Math.sin(tm / (lock ? 1.6 : 3.2)), q = Math.min(1, o.dl / 54);
+        X.save();
+        // a dark storm cloud gathers above the marked spot
+        X.globalAlpha = 0.55 * (1 - q * 0.6); X.fillStyle = "#23232f";
+        X.beginPath(); X.ellipse(o.x - 8, 14, 14, 6, 0, 0, 7); X.ellipse(o.x + 6, 11, 16, 7, 0, 0, 7); X.ellipse(o.x, 17, 20, 5, 0, 0, 7); X.fill();
+        X.globalAlpha = 0.22 + 0.25 * pulse; X.fillStyle = lock ? "#fff6a8" : HOM_GOLD; X.beginPath(); X.ellipse(o.x, G - 2, 15, 4, 0, 0, 7); X.fill();
+        X.globalAlpha = 0.95; X.strokeStyle = lock ? "#ffffff" : "#ffd84a"; X.lineWidth = lock ? 1.6 : 1;
+        X.beginPath(); X.ellipse(o.x, G - 2, 15 * (0.35 + 0.65 * q), 4 * (0.35 + 0.65 * q), 0, 0, 7); X.stroke();
+        if (lock) { X.globalAlpha = 0.35 + 0.3 * pulse; X.fillStyle = "#fff6a8"; X.fillRect(o.x - 1, 20, 2, G - 24); }
+        X.restore();
+      } else {
+        const f = Math.max(0, o.l / 18), wd = 3 + 7 * f, seed = (o.x * 7 + o.l * 31) | 0;
+        const pts = [[o.x + Math.sin(seed) * 3, 12]];
+        for (let i = 1; i < 8; i++) pts.push([o.x + Math.sin(seed * (i + 1) * 1.7) * 9 * (i < 7 ? 1 : 0.2), 12 + (G - 12) * i / 7]);
+        X.save(); X.lineJoin = "miter";
+        for (const [lw, col, al] of [[wd * 2.4, "#ffd84a", 0.35 * f + 0.08], [wd, "#fff6a8", 1], [wd * 0.4, "#ffffff", 1]]) {
+          X.globalAlpha = al; X.strokeStyle = col; X.lineWidth = lw;
+          X.beginPath(); X.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) X.lineTo(pts[i][0], pts[i][1]); X.stroke();
+        }
+        X.globalAlpha = 0.8 * f + 0.1; X.fillStyle = "#fff6a8"; X.beginPath(); X.ellipse(o.x, G - 2, 12 + 14 * f, 4, 0, 0, 7); X.fill();
+        X.restore();
+      }
+      return;
+    }
+    if (o.pk === "vsmite") {
+      if (o.dl > 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(tm / 3), q = Math.min(1, o.dl / 40);
+        X.save();
+        X.globalAlpha = 0.22 + 0.2 * pulse; X.fillStyle = "#78b8ff"; X.beginPath(); X.ellipse(o.x, G - 2, 14, 3.5, 0, 0, 7); X.fill();
+        X.globalAlpha = 0.9; X.strokeStyle = "#d4eaff"; X.lineWidth = 1; X.beginPath(); X.ellipse(o.x, G - 2, 14 * q, 3.5 * q, 0, 0, 7); X.stroke();
+        X.globalAlpha = 0.25 + 0.3 * (1 - q); X.fillStyle = "#a8ccff"; X.fillRect(o.x - 1, 0, 2, G - 4);
+        X.restore();
+      } else {
+        const f = Math.max(0, o.l / 16), wd = 6 + 14 * f;
+        X.save();
+        X.globalAlpha = 0.55 * f + 0.1; X.fillStyle = "#4a78d8"; X.fillRect(o.x - wd, 0, wd * 2, G);
+        X.globalAlpha = 1; X.fillStyle = "#a8ccff"; X.fillRect(o.x - wd * 0.55, 0, wd * 1.1, G);
+        X.fillStyle = "#ffffff"; X.fillRect(o.x - wd * 0.2, 0, wd * 0.4, G);
+        X.fillStyle = "#d4eaff"; X.beginPath(); X.ellipse(o.x, G - 2, wd * 1.5, 4, 0, 0, 7); X.fill();
+        X.restore();
+      }
+      return;
+    }
+    if (o.pk === "goldspike") {
+      if (o.dl > 0) {
+        X.fillStyle = "#e0b03044"; X.fillRect(o.x - 12, G - 6, 24, 6);
+        X.fillStyle = "#ffe07a"; X.fillRect(o.x - 1, G - 70, 2, 70);
+        X.fillStyle = "#fff4b8"; X.fillRect(o.x - 8 + ((o.dl * 3) % 16), G - 4, 2, 2);
+      } else {
+        const gk = Math.min(1, (34 - o.l) / 5), ht = 64 * gk;
+        X.fillStyle = "#6a4a12"; X.beginPath(); X.moveTo(o.x - 11, G); X.lineTo(o.x - 2, G - ht); X.lineTo(o.x + 11, G); X.closePath(); X.fill();
+        X.fillStyle = "#e0b030"; X.beginPath(); X.moveTo(o.x - 7, G); X.lineTo(o.x - 1, G - ht * 0.9); X.lineTo(o.x + 5, G); X.closePath(); X.fill();
+        X.fillStyle = "#fff0a0"; X.fillRect(o.x - 3, G - ht * 0.6, 2, ht * 0.45);
+      }
+      return;
+    }
     if (o.dl > 0) {
       X.fillStyle = "#ff5a2a44"; X.fillRect(o.x - 10, G - 6, 20, 6);
       X.fillStyle = "#ff7a3a"; X.fillRect(o.x - 1, G - 70, 2, 70);
@@ -883,7 +945,34 @@ function drawProjectile(o) {
   }
   X.save();
   if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; }
-  if (pk === "coin" || o.gold) {
+  if (pk === "vbolt") {
+    X.save(); X.translate(o.x, o.y); X.rotate(Math.atan2(o.vy, o.vx));
+    X.globalAlpha = 0.3; X.fillStyle = "#4a78d8"; X.beginPath(); X.ellipse(-7, 0, 11, 5, 0, 0, 7); X.fill();
+    X.globalAlpha = 1;
+    X.fillStyle = "#1f2f66"; X.beginPath(); X.moveTo(-9, 0); X.lineTo(-2, -5); X.lineTo(8, 0); X.lineTo(-2, 5); X.closePath(); X.fill();
+    X.fillStyle = "#78b8ff"; X.beginPath(); X.moveTo(-6, 0); X.lineTo(-1, -3.2); X.lineTo(6, 0); X.lineTo(-1, 3.2); X.closePath(); X.fill();
+    X.fillStyle = "#e6f3ff"; X.fillRect(-2, -1, 4, 2);
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 9, 0, 7); X.stroke(); }
+    X.restore();
+  } else if (pk === "vwave") {
+    const dir = Math.sign(o.vx) || 1;
+    X.fillStyle = "#1f2f66"; X.beginPath(); X.moveTo(o.x - dir * 11, o.y + 4); X.quadraticCurveTo(o.x - dir * 2, o.y - 26, o.x + dir * 12, o.y - 1); X.lineTo(o.x + dir * 12, o.y + 4); X.closePath(); X.fill();
+    X.fillStyle = "#78b8ff"; X.beginPath(); X.moveTo(o.x - dir * 7, o.y + 4); X.quadraticCurveTo(o.x - dir * 1, o.y - 16, o.x + dir * 8, o.y); X.lineTo(o.x + dir * 8, o.y + 4); X.closePath(); X.fill();
+    X.fillStyle = "#e6f3ff"; X.fillRect(o.x - dir * 2 - 1, o.y - 6, 2, 8);
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.strokeRect(o.x - 11, o.y - 15, 23, 19); }
+  } else if (pk === "goldchunk") {
+    X.save(); X.translate(o.x, o.y); X.rotate(tm / 7);
+    X.fillStyle = "#6a4a12"; X.beginPath(); X.moveTo(-8, 1); X.lineTo(-4, -8); X.lineTo(5, -9); X.lineTo(10, -1); X.lineTo(5, 8); X.lineTo(-5, 7); X.closePath(); X.fill();
+    X.fillStyle = "#e0b030"; X.beginPath(); X.moveTo(-5.5, 0); X.lineTo(-2.5, -5.5); X.lineTo(3.5, -6); X.lineTo(6.5, -1); X.lineTo(3, 5); X.lineTo(-3, 4.5); X.closePath(); X.fill();
+    X.fillStyle = "#fff0a0"; X.fillRect(-2, -4, 3, 2);
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 10, 0, 7); X.stroke(); }
+    X.restore();
+  } else if (pk === "goldwave") {
+    const dir = Math.sign(o.vx) || 1;
+    X.fillStyle = "#8b6420"; X.beginPath(); X.moveTo(o.x - dir * 10, o.y + 4); X.quadraticCurveTo(o.x - dir * 2, o.y - 24, o.x + dir * 11, o.y - 1); X.lineTo(o.x + dir * 11, o.y + 4); X.closePath(); X.fill();
+    X.fillStyle = "#ffe07a"; X.beginPath(); X.moveTo(o.x - dir * 6, o.y + 4); X.quadraticCurveTo(o.x - dir * 1, o.y - 14, o.x + dir * 7, o.y); X.lineTo(o.x + dir * 7, o.y + 4); X.closePath(); X.fill();
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.strokeRect(o.x - 10, o.y - 14, 21, 18); }
+  } else if (pk === "coin" || o.gold) {
     X.fillStyle = "#8b6420"; X.beginPath(); X.arc(o.x, o.y, 7, 0, 7); X.fill();
     X.fillStyle = "#ffe07a"; X.fillRect(o.x - 2, o.y - 2, 4, 4);
     if (hc) X.stroke();
@@ -942,15 +1031,196 @@ function drawProjectile(o) {
   X.restore();
 }
 
+// Soft light around Virgil's tome while it is lit.
+function virGlow(e, y, k, ox) {
+  const nm = e.stagger > 0 ? "hurt" : e.am || "idle", tab = VR_P[nm] || VR_P.idle, fi = e.stagger > 0 ? 1 : e.af | 0, q = tab[((fi % tab.length) + tab.length) % tab.length];
+  if (!q || !(q.bk[4] > 0)) return;
+  const bx = e.x + ox + e.f * k * (26 + q.bk[0] - 32), by = y + k * (25 + q.bob + q.cr + q.bk[1] + 2 - 62), g = q.bk[4], sc = g > 1 ? 1.25 : 1, al = (e.al ?? 1);
+  X.save();
+  X.globalAlpha = (0.12 + 0.05 * Math.sin(tm / 4)) * (g > 1 ? 1.7 : 1) * al;
+  X.fillStyle = "#78b8ff";
+  X.beginPath(); X.arc(bx, by, 11 * k * sc, 0, 7); X.fill();
+  X.globalAlpha *= 1.6; X.fillStyle = "#d4eaff";
+  X.beginPath(); X.arc(bx, by, 5 * k * sc, 0, 7); X.fill();
+  X.restore();
+}
+
+// Homer's runtime effects: pulses of light at the staff tip (lightning), the free hand (fire) and the raised hand (summon).
+function homFx(e, y, k, ox) {
+  if (!e.mv || e.stagger > 0) return;
+  const pt = hmPts(e.am, e.af | 0), at = l => [e.x + ox + e.f * k * (l[0] - 32), y + k * (l[1] - 62)];
+  const q = (HM_P[e.am] || HM_P.idle)[(e.af | 0) % (HM_P[e.am] || HM_P.idle).length];
+  let c = null, r = 0, col = HOM_GOLD;
+  if (e.mv === "bolt" && q.eg) { c = at(pt.tip); r = (q.eg > 1 ? 15 : 10) * k; }
+  else if (e.mv === "fire" && q.fg) { c = at(pt.hand); r = (q.fg > 1 ? 11 : 7) * k; col = "#ff8a2a"; }
+  else if (e.mv === "summon" && q.su) { c = at(pt.hand); r = (q.su > 1 ? 15 : 9) * k; col = HM_C.soul; }
+  if (!c) return;
+  X.save();
+  X.globalCompositeOperation = "lighter";
+  X.globalAlpha = 0.2 + 0.12 * Math.sin(tm / 2.2);
+  X.fillStyle = col; X.beginPath(); X.arc(c[0], c[1] - 2, r, 0, 7); X.fill();
+  X.globalAlpha = 0.28; X.fillStyle = "#ffffff"; X.beginPath(); X.arc(c[0], c[1] - 2, r * 0.38, 0, 7); X.fill();
+  if (e.mv === "bolt") {
+    X.globalAlpha = 0.9; X.strokeStyle = (tm & 2) ? "#ffffff" : HOM_GOLD; X.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      const a = Math.sin((tm >> 1) * 7.1 + i * 2.3) * 3.14, l = r * (0.9 + 0.5 * Math.abs(Math.sin((tm >> 1) + i)));
+      X.beginPath(); X.moveTo(c[0], c[1] - 2);
+      X.lineTo(c[0] + Math.cos(a) * l * 0.5 + 2, c[1] - 2 + Math.sin(a) * l * 0.5 - 2);
+      X.lineTo(c[0] + Math.cos(a) * l, c[1] - 2 + Math.sin(a) * l); X.stroke();
+    }
+  }
+  X.restore();
+}
+
+// Dante's electrocution: a flickering yellow aura and jagged arcs leaping off him while he is stunned.
+function dShock() {
+  if (!(p.shock > 0)) return;
+  X.save();
+  X.globalCompositeOperation = "lighter";
+  X.globalAlpha = 0.22 + 0.2 * ((tm >> 1) & 1);
+  X.fillStyle = HOM_GOLD; X.beginPath(); X.ellipse(p.x, p.y - 24, 13, 27, 0, 0, 7); X.fill();
+  X.globalCompositeOperation = "source-over"; X.globalAlpha = 1; X.lineWidth = 1.2;
+  for (let i = 0; i < 5; i++) {
+    const h = Math.sin((tm >> 1) * 12.9 + i * 78.2), a = h * 3.14 + i * 1.26, y0 = p.y - 10 - i * 8;
+    X.strokeStyle = (i + (tm >> 1)) & 1 ? "#ffffff" : HOM_GOLD;
+    X.beginPath(); X.moveTo(p.x + Math.cos(a) * 6, y0);
+    X.lineTo(p.x + Math.cos(a) * 12 + h * 3, y0 - 3 + Math.sin(a) * 3);
+    X.lineTo(p.x + Math.cos(a) * 9 - h * 2, y0 + 2 + Math.sin(a) * 4);
+    X.lineTo(p.x + Math.cos(a) * 19, y0 - 1 + Math.sin(a) * 9); X.stroke();
+  }
+  X.restore();
+}
+
+// Cleopatra's runtime effects: the extended whip (crack sweep, snare line to the caught player) and the seduction haze and hearts.
+function cleHand(e, y, k, ox) {
+  const tab = CL_P[e.stagger > 0 ? "hurt" : e.am || "idle"] || CL_P.idle, fi = e.stagger > 0 ? 1 : e.af | 0, q = tab[((fi % tab.length) + tab.length) % tab.length], h = clPts(q).hand;
+  return [e.x + ox + e.f * k * (h[0] - 32), y + k * (h[1] - 62)];
+}
+
+function drawHeart(x, y, s, col) {
+  X.fillStyle = col;
+  X.beginPath(); X.arc(x - s * 0.5, y - s * 0.3, s * 0.55, 0, 7); X.arc(x + s * 0.5, y - s * 0.3, s * 0.55, 0, 7); X.fill();
+  X.beginPath(); X.moveTo(x - s * 1.02, y - s * 0.05); X.lineTo(x + s * 1.02, y - s * 0.05); X.lineTo(x, y + s * 1.05); X.closePath(); X.fill();
+}
+
+function cleFx(e, y, k, ox) {
+  const [hx, hy] = cleHand(e, y, k, ox);
+  X.save();
+  const wz = e.wz;
+  if (wz && wz.t > 0) {
+    const u = 1 - wz.t / wz.tot, a = wz.a0 + (wz.a1 - wz.a0) * u;
+    const tx = hx + e.f * Math.cos(a) * wz.reach, ty = hy + Math.sin(a) * wz.reach, sag = (1 - u) * 9 * (wz.a1 > wz.a0 ? 1 : -1);
+    X.globalAlpha = Math.min(1, wz.t / 3 + 0.3);
+    for (const [col, lw] of [["#2a1a30", 2.4], ["#9a6a98", 1]]) {
+      X.strokeStyle = col; X.lineWidth = lw; X.beginPath(); X.moveTo(hx, hy);
+      X.quadraticCurveTo((hx + tx) / 2, (hy + ty) / 2 - sag - 3, tx, ty); X.stroke();
+    }
+    if (u > 0.35) { X.fillStyle = "#fff4d0"; X.fillRect(tx - 1.5, ty - 1.5, 3, 3); X.fillStyle = "#ffd070"; X.fillRect(tx - 4, ty - 0.5, 8, 1); X.fillRect(tx - 0.5, ty - 4, 1, 8); }
+  }
+  if (p.grab && p.grab.e === e && p.grab.snare) {
+    const tx = p.x, ty = p.y - 26;
+    X.strokeStyle = "#2a1a30"; X.lineWidth = 2.2; X.beginPath(); X.moveTo(hx, hy); X.lineTo(tx, ty); X.stroke();
+    X.strokeStyle = "#b83c58"; X.lineWidth = 1; X.beginPath(); X.moveTo(hx, hy); X.lineTo(tx, ty); X.stroke();
+  }
+  if (e.mv === "seduce") {
+    const charmed = p.grab && p.grab.e === e && p.grab.sed, ramp = e.mi === 0 ? Math.min(1, e.mt / 30) : 1;
+    X.globalAlpha = (0.1 + 0.05 * Math.sin(tm / 5)) * ramp; X.fillStyle = "#ff3a8c";
+    X.beginPath(); X.arc(e.x, y - 26 * k, (30 + (tm % 40)) * k * 0.9, 0, 7); X.fill();
+    X.globalAlpha = 0.45 * ramp;
+    for (let i = 0; i < 6; i++) {
+      const t = ((tm * 0.8 + i * 23) % 70) / 70, a = i * 1.05 + tm / 30;
+      const bx = e.x + Math.cos(a) * 16 * k, by = y - 12 * k - t * 56 * k;
+      drawHeart(bx, by, 2.4 * (1 - t * 0.5), i & 1 ? "#ff7ab8" : "#ffc2dc");
+    }
+    if (charmed) {
+      X.globalAlpha = 0.8;
+      for (let i = 0; i < 5; i++) {
+        const t = ((tm * 1.2 + i * 17) % 60) / 60;
+        drawHeart(e.x + (p.x - e.x) * t, y - 34 * k + (p.y - 30 - (y - 34 * k)) * t + Math.sin(t * 9 + i) * 3, 2.6, "#ff7ab8");
+      }
+      for (let i = 0; i < 4; i++) drawHeart(p.x + Math.cos(tm / 14 + i * 1.57) * 11, p.y - 40 + Math.sin(tm / 9 + i * 1.57) * 4, 2.2, "#ff9ac8");
+    }
+  }
+  X.restore();
+}
+
+// Argenti's runtime effects: parry tell, extended thorn-blade lash, coil lane and tether, dash streak.
+function argDraw(e, y, front) {
+  const hx = e.x + e.f * 14, hy = y - 34;
+  if (!front) {
+    if (e.mv === "coil" && e.mi < 2) { // red lane: the coil's reach
+      const reach = 190, a = 0.16 + 0.12 * Math.sin(tm / 2);
+      X.save(); X.globalAlpha = a; X.fillStyle = "#ff2a40";
+      X.fillRect(Math.min(e.x, e.x + e.f * reach), G - 46, reach, 46);
+      X.globalAlpha = 0.7; X.fillStyle = "#ff6070";
+      X.fillRect(e.x + e.f * reach - (e.f > 0 ? 2 : 0), G - 46, 2, 46);
+      X.restore();
+    }
+    if (e.afx) { X.save(); X.globalAlpha = 0.5; X.fillStyle = e.a || "#c22"; for (let i = 1; i < 5; i++) X.fillRect(e.x - e.f * (10 + i * 9), y - 40 + i * 2, 8, 2); X.restore(); }
+    return;
+  }
+  const z = e.az;
+  if (z) {
+    const k = 1 - z.t / z.tot;
+    X.save(); X.lineCap = "round";
+    let tx, ty, cx, cy;
+    if (z.aim) { tx = hx + (z.aim[0] - hx) * Math.min(1, k * 2.4); ty = hy + (z.aim[1] - hy) * Math.min(1, k * 2.4); cx = (hx + tx) / 2; cy = Math.min(hy, ty) - 22 * (1 - k); }
+    else if (z.coil) { tx = hx + e.f * z.reach * Math.min(1, k * 2.2); ty = hy + 10; cx = (hx + tx) / 2; cy = hy - 14 * (1 - k); }
+    else { const an = z.a0 + (z.a1 - z.a0) * k; tx = hx + e.f * Math.cos(an) * z.reach; ty = hy + Math.sin(an) * z.reach * 0.55 + 12; cx = (hx + tx) / 2; cy = hy - 20; }
+    X.globalAlpha = 0.9 * (1 - k * 0.5);
+    X.strokeStyle = "#5a0a14"; X.lineWidth = 4; X.beginPath(); X.moveTo(hx, hy); X.quadraticCurveTo(cx, cy, tx, ty); X.stroke();
+    X.strokeStyle = "#ff5265"; X.lineWidth = 2; X.beginPath(); X.moveTo(hx, hy); X.quadraticCurveTo(cx, cy, tx, ty); X.stroke();
+    X.fillStyle = "#ffd1d8"; for (let i = 1; i < 6; i++) { const t = i / 6, u = 1 - t; X.fillRect(u * u * hx + 2 * u * t * cx + t * t * tx - 1, u * u * hy + 2 * u * t * cy + t * t * ty - 1, 2, 2); }
+    X.restore();
+  }
+  if (p.grab && p.grab.e === e && p.grab.coil) { // the coil holding Dante
+    const px = p.x, py = p.y - 22;
+    X.save(); X.lineCap = "round"; X.strokeStyle = "#5a0a14"; X.lineWidth = 4;
+    X.beginPath(); X.moveTo(hx, hy); X.quadraticCurveTo((hx + px) / 2, hy + 12 + Math.sin(tm / 3) * 3, px, py); X.stroke();
+    X.strokeStyle = "#ff5265"; X.lineWidth = 2; X.stroke();
+    for (let i = 0; i < 3; i++) { X.beginPath(); X.ellipse(px, py - 10 + i * 10, 11, 4, 0, 0, 7); X.strokeStyle = i % 2 ? "#c22" : "#ff5265"; X.lineWidth = 2; X.stroke(); }
+    X.restore();
+  }
+  if (e.pfx > 0) { // parry indicator: a shield-ring and PARRY tag, for a short time
+    const a = Math.min(1, e.pfx / 10), pul = 1 + 0.12 * Math.sin(tm / 2);
+    X.save(); X.globalAlpha = a;
+    X.strokeStyle = (tm & 4) ? "#9fe4ff" : "#ffffff"; X.lineWidth = 2;
+    X.beginPath(); X.arc(e.x + e.f * 6, y - 30, 24 * pul, e.f > 0 ? -1.2 : Math.PI - 1.2, e.f > 0 ? 1.2 : Math.PI + 1.2); X.stroke();
+    X.globalAlpha = a * 0.25; X.fillStyle = "#9fe4ff"; X.beginPath(); X.arc(e.x, y - 30, 22, 0, 7); X.fill();
+    X.globalAlpha = a; X.fillStyle = "#cfefff"; X.font = "7px Cinzel,Georgia,serif"; X.textAlign = "center";
+    X.fillText("PARRY", e.x, y - e.h - 20);
+    X.restore();
+  }
+}
+
 function dE(e) {
   if (Math.abs(e.x - cam - W / 2) > W / 2 + 70) return;
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
-  const k = e.boss ? BD[e.bi].s : 1;
+  const cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
+  if (arg && e.hid) return;
+  const k = cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
   const anim = e.m === "walk" ? 5 : 11;
   const fr = ((tm + (e.x | 0)) / anim | 0) & 7;
-  const s = e.boss ? mkB(e.bi, e.m || "idle", fr, e.form, e.skin) : mkE(e.t, e.m || "idle", fr, e.elite, e.vi);
+  const s = cer ? (e.stagger > 0 ? mkCer(e.cer, "stag", 0) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkCer(e.cer, "hurt", (e.hurtT >> 2) & 1) : mkCer(e.cer, e.am || "idle", e.af | 0))
+    : plu ? (e.stagger > 0 ? mkPlu("hurt", 1) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkPlu("hurt", 0) : mkPlu(e.am || "idle", e.af | 0))
+    : min ? (e.stagger > 0 ? mkMin("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMin("hurt", 0) : mkMin(e.am || "idle", e.af | 0))
+    : arg
+    ? (e.stagger > 0 ? mkArg(e.arg, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkArg(e.arg, "hurt", 0) : mkArg(e.arg, e.am || "idle", e.af | 0))
+    : hom ? (e.stagger > 0 ? mkHom("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkHom("hurt", 0) : mkHom(e.am || "idle", e.af | 0))
+    : vir ? (e.stagger > 0 ? mkVir(0, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkVir(0, "hurt", 0) : mkVir(0, e.am || "idle", e.af | 0))
+    : cle ? (e.stagger > 0 ? mkCle("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkCle("hurt", 0) : mkCle(e.am || "idle", e.af | 0))
+    : mid ? (e.stagger > 0 ? mkMid(e.mid, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMid(e.mid, "hurt", 0) : mkMid(e.mid, e.am || "idle", e.af | 0))
+    : e.boss ? mkB(e.bi, e.m || "idle", fr, e.form, e.skin) : mkE(e.t, e.m || "idle", fr, e.elite, e.vi);
+  const ox = arg ? e.f * (8 - s.hx) : hom ? e.f * 6 * k : vir ? e.f * 6 * k : cle ? e.f * 4 * k : 0; // sprite is authored off-centre for sword room; s.hx = in-canvas body shift
 
-  if (e.boss && (e.rg || e.form >= 2 || e.chg > 0)) {
+  if (arg && (e.am === "dash" || e.am === "air" || (e.vx || 0) !== 0)) {
+    X.save();
+    X.globalAlpha = 0.28; ds(s, e.x - e.f * 9 + ox, y, e.f, k);
+    X.globalAlpha = 0.14; ds(s, e.x - e.f * 18 + ox, y, e.f, k);
+    X.restore();
+  }
+
+  if (e.boss && !cer && (arg ? (e.rg || e.arg === 3 || e.am === "dash") : (e.rg || e.form >= 2 || e.chg > 0))) {
     X.save();
     X.globalAlpha = 0.22 + 0.1 * Math.sin(tm / 5);
     X.fillStyle = e.a || "#c22";
@@ -971,7 +1241,22 @@ function dE(e) {
     X.restore();
   }
 
-  ds(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+  if (arg) argDraw(e, y, 0);
+  if (hom) homFx(e, y, k, ox);
+  if (vir) virGlow(e, y, k, ox);
+  if (cle) cleFx(e, y, k, ox);
+  if (min) minFx(e);
+  if (cer) cerFx(e);
+  if (plu) pluFx(e);
+  const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : 1;
+  if (va > 0.02) {
+    if (va < 1) { X.save(); X.globalAlpha = va; }
+    if (min) dsMin(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    else if (cer) dsCer(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    else if (plu) dsPlu(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    else ds(s, e.x + ox, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    if (va < 1) X.restore();
+  }
   if (!e.boss && e.t !== "imp") {
     const weapon = WT[ET[e.t].wp];
     const weaponAngle = e.m === "atk" ? Math.sin(tm / 2 + e.x) * 0.48 : e.m === "wu" ? -0.72 : Math.sin(tm / 20 + e.x) * 0.06;
@@ -983,6 +1268,7 @@ function dE(e) {
     X.restore();
   }
 
+  if (arg) argDraw(e, y, 1);
   if (e.wu > 0) {
     X.fillStyle = (tm & 2) ? "#ffd86a" : "#ff4040";
     X.fillRect(e.x - 1, y - e.h - 15, 2, 5);
@@ -1131,7 +1417,7 @@ function dPa() {
 }
 
 function dP() {
-  if (atlOK === 1) return dPa();
+  if (atlOK === 1) { dPa(); dShock(); return; }
   const air = p.y < G, m = p.roll > 0 ? "dash" : p.atk > 0 ? "atk" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
   const fr = m === "dash" ? 0 : m === "atk" ? Math.min(7, (12 - p.atk) / 12 * 8 | 0) : air ? 2 : (tm / (m === "run" ? 4 : m === "walk" ? 6 : 12) | 0) & 7;
   if (p.atk > 0) slash(p.w);
@@ -1145,6 +1431,34 @@ function dP() {
     X.drawImage(ws(p.w).cv, -32, -56, 64, 64);
     X.restore();
   }
+  dShock();
+  dGuilty();
+  dCerPoison();
+}
+
+// Midas's grab: a big button prompt, an escape meter that fills with taps, and a crush timer.
+function drawGrabPrompt() {
+  const g = p.grab;
+  if (!g || g.snare || g.min || g.drag) return;
+  const dv = !!g.dev, jd = !!g.judge, sed = !!g.sed || jd, ac = dv ? "#d8e070" : jd ? "#e8dcf6" : sed ? "#ff7ab8" : "#ffe07a", ac2 = dv ? "#8a9a2a" : jd ? "#a58ad8" : sed ? "#ff3a8c" : "#e0b030";
+  const lab = (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, ""), cx = W / 2, cy = 64;
+  const pulse = g.pop > 0 ? 1.22 : 1 + Math.sin(tm / 6) * 0.05;
+  X.save();
+  X.fillStyle = "#0a0405cc"; X.fillRect(cx - 66, cy - 30, 132, 76);
+  X.strokeStyle = dv ? "#a6b03a" : jd ? "#cdb8ee" : sed ? "#ff7ab8" : "#c9a227"; X.lineWidth = 1; X.strokeRect(cx - 65.5, cy - 29.5, 131, 75);
+  X.textAlign = "center"; X.fillStyle = ac; X.font = "8px Cinzel,Georgia,serif";
+  X.fillText(dv ? "DEVOURED! MASH TO ESCAPE!" : g.coil ? "COILED! MASH TO ESCAPE!" : jd ? "RESIST THE JUDGEMENT!" : sed ? "RESIST HER! MASH!" : "MASH TO BREAK FREE!", cx, cy - 18);
+  X.translate(cx, cy + 3); X.scale(pulse, pulse);
+  X.fillStyle = g.pop > 0 ? (jd ? "#7a5ab8" : sed ? "#b83c78" : "#b8821c") : (jd ? "#35244f" : sed ? "#5a1038" : "#5a1a10"); X.beginPath(); X.arc(0, 0, 13, 0, 7); X.fill();
+  X.strokeStyle = ac; X.lineWidth = 2; X.beginPath(); X.arc(0, 0, 13, 0, 7); X.stroke();
+  X.fillStyle = "#fff4d0"; X.font = "bold 12px Cinzel,Georgia,serif"; X.textBaseline = "middle";
+  X.fillText(lab.length > 3 ? "⚔" : lab, 0, 1);
+  X.restore();
+  X.fillStyle = "#000"; X.fillRect(cx - 55, cy + 21, 110, 7);
+  X.fillStyle = ac2; X.fillRect(cx - 54, cy + 22, 108 * Math.min(1, g.prog / 100), 5);
+  if (g.coil) return;
+  X.fillStyle = "#000"; X.fillRect(cx - 55, cy + 31, 110, 3);
+  X.fillStyle = g.t / g.max > 0.7 ? "#ff4040" : "#a11"; X.fillRect(cx - 54, cy + 31.5, 108 * Math.max(0, 1 - g.t / g.max), 2);
 }
 
 function drawGroundComparison() {
@@ -1219,8 +1533,12 @@ function drawWinEpilogue() {
   X.fillText(`Press Enter — Begin New Game+ ${ngp + 1}`, W / 2, 234);
 }
 
+let grabUI = false;
 function draw() {
+  if (typeof syncMb === "function") syncMb();
   tm++;
+  const gu = !!(p.grab && !p.grab.snare && !p.grab.min && !p.grab.drag);
+  if (gu !== grabUI) { grabUI = gu; document.body.classList.toggle("grabbed", grabUI); }
   X.setTransform(2, 0, 0, 2, 0, 0);
   const [nm, bg, ac] = CI[ci];
 
@@ -1248,7 +1566,7 @@ function draw() {
       X.fillRect(hz.x - hz.w / 2, G, hz.w, 3);
     } else if (hz.type === "ice") {
       X.fillStyle = "#8fd4ff88"; X.fillRect(hz.x - hz.w / 2, G, hz.w, 2);
-    }
+    } else if (hz.type === "cacid") drawCerPool(hz);
   }
 
   // Exit gate
@@ -1267,7 +1585,7 @@ function draw() {
   // Spawn portals
   for (const pt of portals) {
     X.save();
-    X.globalAlpha = 0.7; X.strokeStyle = ac; X.lineWidth = 2;
+    X.globalAlpha = 0.7; X.strokeStyle = pt.mn ? HM_C.soul : ac; X.lineWidth = 2;
     X.beginPath(); X.ellipse(pt.x, G - 2, 12 + Math.sin(tm / 4) * 3, 4, 0, 0, 7); X.stroke();
     X.restore();
   }
@@ -1297,9 +1615,13 @@ function draw() {
   }
 
   if (vg) dV();
+  drawCerDead();
+  drawPluThrone();
+  drawPluDead();
   en.forEach(dE);
+  drawShat();
   for (const o of pj) drawProjectile(o);
-  if (st !== "title") dP();
+  if (st !== "title") { if (goldStat) dGoldStat(); else dP(); }
 
   for (const f of fx) {
     X.fillStyle = f.c;
@@ -1307,6 +1629,7 @@ function draw() {
     else X.fillRect(f.x | 0, f.y | 0, 2, 2);
   }
   X.restore();
+  { const fa = shatFlash(); if (fa) { X.save(); X.globalAlpha = fa; X.fillStyle = "#fff4ff"; X.fillRect(0, 0, W, H); X.restore(); } }
 
   // Foreground drifting embers & vignette
   for (let i = 0; i < 44; i++) {
@@ -1360,13 +1683,13 @@ function draw() {
 
   // HUD Top-Right (shifted left of #mb button at far top-right)
   X.textAlign = "right"; X.fillStyle = "#d8c9a3"; X.font = "8.5px Cinzel,Georgia,serif";
-  X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - 30, 14);
-  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - 30, 25);
+  X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - hudRX, 14);
+  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
   X.fillStyle = "#e0b030";
-  X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}`, W - 30, 36);
+  X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}`, W - hudRX, 36);
   if (streak >= 2) {
     X.fillStyle = "#ffe07a";
-    X.fillText(`${streak}× Streak`, W - 30, 47);
+    X.fillText(`${streak}× Streak`, W - hudRX, 47);
   }
 
   if (p.comboT > 0 && p.combo > 0) {
@@ -1387,20 +1710,33 @@ function draw() {
     X.fillStyle = "#b9d8d2";
     X.fillText("DODGING", 6, 94);
   }
+  if (p.pcd > 0 && p.parry <= 0) {   // parry cooldown: a small draining bar
+    X.fillStyle = "#3a2024"; X.fillRect(6, 98, 44, 3);
+    X.fillStyle = "#d96a4a"; X.fillRect(6, 98, Math.round(44 * p.pcd / PARRY_CD), 3);
+    X.textAlign = "left"; X.fillStyle = "#b08a80"; X.fillText("PARRY CD", 6, 110);
+  }
 
-  // Boss HP & Stagger bar
+  // Boss HP bar (bosses have no stagger bar: only a parry staggers them)
   const bosses = en.filter(e => e.boss);
   if (bosses.length === 1) {
     const b = bosses[0];
+    const two = !!b.mid; // Midas: two stacked health layers, one per phase
+    const half = b.mh / 2;
+    const f1 = two ? Math.max(0, Math.min(1, (b.hp - half) / half)) : Math.max(0, b.hp) / b.mh;
     X.fillStyle = "#000b"; X.fillRect(130, 245, 220, 9);
-    X.fillStyle = "#a11"; X.fillRect(131, 246, 218 * Math.max(0, b.hp) / b.mh, 7);
+    X.fillStyle = two ? "#d9a520" : "#a11"; X.fillRect(131, 246, 218 * f1, 7);
     X.strokeStyle = "#c9a227"; X.strokeRect(130.5, 245.5, 219, 8);
-    // Poise/Stagger bar
-    X.fillStyle = "#000b"; X.fillRect(160, 256, 160, 3);
-    X.fillStyle = b.stagger > 0 ? "#ffe07a" : "#8a7040";
-    X.fillRect(160, 256, 160 * Math.max(0, b.poise / b.mpoise), 3);
+    if (two) {
+      const f2 = Math.max(0, Math.min(1, b.hp / half));
+      X.fillStyle = "#000b"; X.fillRect(130, 255, 220, 9);
+      X.fillStyle = "#a11"; X.fillRect(131, 256, 218 * f2, 7);
+      X.strokeStyle = b.mid === 2 ? "#ff5265" : "#6b5a2a"; X.strokeRect(130.5, 255.5, 219, 8);
+      X.font = "5.5px Cinzel,Georgia,serif"; X.textAlign = "left";
+      X.fillStyle = "#ffe07a"; X.fillText("I", 122, 252);
+      X.fillStyle = "#ff8a8a"; X.fillText("II", 120, 262);
+    }
     X.fillStyle = "#c9a227"; X.textAlign = "center"; X.font = "8px Cinzel,Georgia,serif";
-    X.fillText((b.bossName || BS[ci][n / 5 - 1]) + (b.stagger > 0 ? " · STAGGERED" : ""), W / 2, 241);
+    X.fillText((b.bossName || BS[ci][n / 5 - 1]) + (two ? ` · Phase ${b.mid === 2 ? "II" : "I"}` : "") + (b.stagger > 0 ? " · STAGGERED" : ""), W / 2, 241);
   } else if (bosses.length > 1) {
     X.textAlign = "center"; X.fillStyle = "#c9a227"; X.font = "7px Cinzel,Georgia,serif";
     X.fillText(BS[ci][n / 5 - 1], W / 2, 229);
@@ -1425,7 +1761,13 @@ function draw() {
   }
 
   X.font = "8.5px Cinzel,Georgia,serif"; X.fillStyle = "#e0b030";
-  if (p.gold > 0) { X.fillStyle = "#ffe07a"; X.fillText("GOLDEN CURSE · " + Math.ceil(p.gold / 60) + "s", W / 2, 54); }
+  let sty = 54;
+  if (p.gold > 0) { X.fillStyle = "#ffe07a"; X.fillText("GOLDEN CURSE · " + Math.ceil(p.gold / 60) + "s", W / 2, sty); sty += 12; }
+  if (p.shock > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffffff" : HOM_GOLD; X.fillText("ELECTROCUTED · " + (p.shock / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
+  if (p.stun > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffffff" : "#c9b8c8"; X.fillText("STUNNED · " + (p.stun / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
+  if (p.psn > 0) { X.fillStyle = (tm >> 3) & 1 ? "#d8e070" : "#a6b03a"; X.fillText("POISONED · " + (p.psn / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
+  if (p.guilty > 0) { X.fillStyle = (tm >> 3) & 1 ? "#ffffff" : "#cdb8ee"; X.fillText("GUILTY · " + (p.guilty / 60).toFixed(1) + "s · cannot damage or parry Minos", W / 2, sty); sty += 12; }
+  drawGrabPrompt();
   if (mt > 0) X.fillText(msg, W / 2, 192);
   if (near) drawGroundComparison();
   if (vgn) X.fillText("E — Speak with Virgil (Fuse, Mend & Reforge)", W / 2, H - 14);
@@ -1439,7 +1781,7 @@ function draw() {
     X.fillText(toastCur.d, W / 2, 46);
   }
 
-  if (st === "dead") ov("THOU HAST FALLEN", "Enter — retry this trial" + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
+  if (st === "dead") ov("THOU HAST FALLEN", "Tap the screen or press Enter — retry this trial" + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
 
   if (trans > 0) {
     const a = trans > 14 ? (28 - trans) / 14 : trans / 14;
@@ -1486,4 +1828,29 @@ function dm() {
     g.drawImage(ws(w).cv, -32, -56, 64, 64);
   }
   g.restore();
+}
+
+// Dante turned to gold by Midas: draw him as usual, then recolour exactly the pixels he changed into shaded gold, with a slow glint.
+function dGoldStat() {
+  let m = null, before = null, x0 = 0, y0 = 0, w = 0, h = 0;
+  try {
+    m = X.getTransform();
+    const sx = m.a * p.x + m.e, sy = m.d * p.y + m.f;
+    x0 = Math.max(0, Math.floor(sx - 44 * m.a)); y0 = Math.max(0, Math.floor(sy - 70 * m.d));
+    w = Math.min(C.width - x0, Math.ceil(88 * m.a)); h = Math.min(C.height - y0, Math.ceil(80 * m.d));
+    before = X.getImageData(x0, y0, w, h);
+  } catch (err) { before = null; }
+  dP();
+  if (before) {
+    try {
+      const after = X.getImageData(x0, y0, w, h), a = after.data, b = before.data;
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) {
+          const l = (a[i] + a[i + 1] + a[i + 2]) / 3, g = (((i >> 2) % w) + ((i >> 2) / w | 0) * 2 + (tm >> 1)) % 60 < 3 ? 70 : 0;
+          a[i] = Math.min(255, l * 1.35 + 70 + g); a[i + 1] = Math.min(255, l * 1.1 + 40 + g); a[i + 2] = Math.min(255, l * 0.35 + 6 + g * 0.6);
+        }
+      }
+      X.putImageData(after, x0, y0);
+    } catch (err) { /* keep the normal sprite */ }
+  }
 }
