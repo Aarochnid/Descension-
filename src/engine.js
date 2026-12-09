@@ -361,7 +361,7 @@ function load(i, full, kp) {
     for (let k = 0; k < c; k++) {
       const r = R();
       const ty = i < 3 || r < 0.48 ? "imp" : r < 0.78 ? "brute" : "wraith";
-      const elite = (i >= 4 && k === Math.floor(c * 0.65) && R() < 0.65) ? 1 : 0;
+      const elite = (i >= 4 && k === Math.floor(c * 0.65) && R() < 0.65) || curseEliteRoll() ? 1 : 0;
       sp(ty, 300 + k * (LW - 480) / c + R() * 40, -1, elite);
     }
     buildHazards();
@@ -562,7 +562,7 @@ function kill(e) {
   }
 
   if (e.boss || e.elite || R() < 0.3) dr.push({ x: e.x + 10, o: 1 });
-  const coinMult = (1 + META.avarice * 0.2) * (1 + boonCount("tithe") * 0.4) * (DIFFS[diff]?.coinM || 1);
+  const coinMult = (1 + META.avarice * 0.2) * (1 + boonCount("tithe") * 0.4) * (DIFFS[diff]?.coinM || 1) * curseCoinMul();
   const coinCount = e.boss ? 12 : e.elite ? 5 : 1 + (R() < 0.4 ? 1 : 0);
   const coinVal = Math.max(1, Math.round((e.boss ? 3 + ci : 1 + (ci >> 1)) * coinMult));
   for (let k = 0; k < coinCount; k++) dr.push({ x: e.x + (R() - 0.5) * 32, g: coinVal });
@@ -2320,6 +2320,7 @@ function step() {
   stepPluDead();
   stepFurDead();
   stepVioDead();
+  stepCurseDoor();
   stepKit();
 
   if (tm % 60 === 0) STATS.playSec++;
@@ -2441,6 +2442,7 @@ function step() {
     if (!gate) {
       gate = 1;
       say("The gate opens…");
+      terrGateOpen();
       SFX.gate();
       if (hitless && !boss) {
         p.gd += 8 + ci * 2;

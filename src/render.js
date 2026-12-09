@@ -1625,6 +1625,7 @@ function draw() {
   drawPluThrone();
   drawPluDead();
   drawLedges();
+  drawCurseDoor();
   drawFurDead();
   drawVioDead();
   en.forEach(dE);
@@ -1697,7 +1698,7 @@ function draw() {
   X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - hudRX, 14);
   X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : mode === "run" ? runHudLine() : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
   X.fillStyle = "#e0b030";
-  X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}`, W - hudRX, 36);
+  X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}` + (curse ? " · Cursed" : ""), W - hudRX, 36);
   if (streak >= 2) {
     X.fillStyle = "#ffe07a";
     X.fillText(`${streak}× Streak`, W - hudRX, 47);

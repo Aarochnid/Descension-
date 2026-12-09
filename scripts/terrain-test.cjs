@@ -121,5 +121,15 @@ vm.runInContext(`{
   let up = 0; run(240, () => { p.x = 250; p.y = L.y; p.vy = 0; p.onL = L; p.inv = 999; if (imp.y === L.y) up = 1; });
   if (!up) throw new Error('an imp hops up onto the ledge after Dante');
   console.log('Enemy hops up -> ok');
+  // cursed door
+  load(12, 1, 0); en = []; portals = []; qm = 0; cerPend = null; p.hp = p.mhp = 9999; ledges = []; run(3);
+  if (!cdoor) throw new Error('a cursed door rises when the gate opens');
+  p.x = cdoor.x; p.y = G; p.vy = 0; run(2); tap('use'); run(1); for (const k in P) delete P[k];
+  for (let i = 0; i < 60 && lv === 12; i++) run(1);
+  if (lv !== 13 || !curse) throw new Error('the cursed door leads to a cursed trial 13 (lv ' + lv + ', curse ' + curse + ')');
+  if (!ledges.filter(L => L.y === G - LEDGE_HIGH).every(L => L.loot)) throw new Error('every high ledge holds a cache in a cursed trial');
+  load(14, 1, 0); if (curse) throw new Error('the curse lasts one trial');
+  en = []; portals = []; qm = 0; cerPend = null; run(3); if (cdoor) throw new Error('no cursed door before a boss trial');
+  console.log('Cursed door -> ok');
   console.log('TERRAIN TESTS PASSED');
 }`, ctx);

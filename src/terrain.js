@@ -11,6 +11,7 @@ var LEDGE_LOW = 50, LEDGE_HIGH = 98;   // heights above the floor (a jump reache
 
 function terrGen() {
   ledges = [];
+  curseOnLoad();
   if (boss || lv <= 1 || LW < 1000) return;
   let x = 240 + R() * 80;
   while (x < LW - 260) {
@@ -20,7 +21,7 @@ function terrGen() {
       const side = R() < 0.5 ? -1 : 1, hw = 78 + ((R() * 24) | 0);
       const hx = side < 0 ? low.x - hw + 34 : low.x + w - 34;
       const high = { x: Math.max(30, hx) | 0, w: hw, y: G - LEDGE_HIGH };
-      if (R() < 0.75) high.loot = { g: 6 + ci * 3 + ((R() * 5) | 0), heal: 6 + ci, taken: 0 };
+      if (curse || R() < 0.75) high.loot = { g: 6 + ci * 3 + ((R() * 5) | 0), heal: 6 + ci, taken: 0 };
       ledges.push(high);
     }
     x += 300 + R() * 180;
@@ -108,4 +109,50 @@ function drawLedges() {
       X.fillStyle = "#ffe07a"; X.fillRect(cx - 5, L.y - 12 + bob, 2, 2); X.fillRect(cx + 2, L.y - 13 + bob, 2, 2);
     }
   }
+}
+
+// ===== Cursed Door: a second exit with a risk and a reward =====
+// When a normal trial's gate opens (and the next trial is not a boss), a cursed door rises before the exit.
+// Taking it (Use) makes the next trial cursed: more elite foes, double coins, and every high ledge holds a cache.
+var curse = 0, curseNext = 0, cdoor = null;
+
+function curseOnLoad() {
+  curse = boss ? 0 : curseNext; curseNext = 0; cdoor = null;
+  if (curse) say("A cursed trial: fiercer foes, double the coins.");
+}
+
+function terrGateOpen() {
+  if (boss || lv <= 1 || mode !== "descent" || n === 4 || n === 9 || lv >= 89) return;
+  cdoor = { x: LW - 150, t: 0 };
+}
+
+function curseEliteRoll() { return curse && R() < 0.3 ? 1 : 0; }
+function curseCoinMul() { return curse ? 2 : 1; }
+
+function stepCurseDoor() {
+  if (!cdoor) return;
+  cdoor.t++;
+  cdoor.near = Math.abs(p.x - cdoor.x) < 22 && p.y >= G - 4;
+  if (cdoor.near && prAct("use") && st === "play") {
+    curseNext = 1; cdoor = null;
+    SFX.roar(); sh = Math.max(sh, 6); burst(p.x, p.y - 30, 24, "#a050ff");
+    p.x = LW - 30; // walk out through the normal exit
+  }
+}
+
+function drawCurseDoor() {
+  if (!cdoor) return;
+  const x = cdoor.x | 0, rise = Math.min(1, cdoor.t / 40), h = 64 * rise, top = G - h;
+  X.save();
+  X.globalAlpha = 0.25 + 0.12 * Math.sin(tm / 8); X.fillStyle = "#a050ff"; X.beginPath(); X.ellipse(x, G - h / 2, 30, h / 2 + 10, 0, 0, 7); X.fill();
+  X.globalAlpha = 1;
+  X.fillStyle = "#1a0a22"; X.fillRect(x - 16, top + 10, 32, h - 10); X.beginPath(); X.arc(x, top + 14, 16, Math.PI, 0); X.fill();
+  X.fillStyle = "#4a2a5a"; X.fillRect(x - 19, top + 10, 3, h - 10); X.fillRect(x + 16, top + 10, 3, h - 10);
+  X.fillStyle = (tm & 8) ? "#d080ff" : "#8040c0";
+  for (let i = 0; i < 4; i++) X.fillRect(x - 2, top + 16 + i * 11, 4, 4);
+  if (cdoor.near) {
+    X.fillStyle = "#e0b0ff"; X.font = "8px Cinzel,Georgia,serif"; X.textAlign = "center";
+    X.fillText("E · Cursed path: fiercer foes, double coins", x, top - 6);
+  }
+  X.restore();
 }
