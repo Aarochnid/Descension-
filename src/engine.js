@@ -364,6 +364,7 @@ function load(i, full, kp) {
       const elite = (i >= 4 && k === Math.floor(c * 0.65) && R() < 0.65) || curseEliteRoll() ? 1 : 0;
       sp(ty, 300 + k * (LW - 480) / c + R() * 40, -1, elite);
     }
+    terrPerch();
     buildHazards();
     // Occasional starter weapon drop on level 1
     if (i === 1 && p.w === FIST && !p.s) {
@@ -1087,7 +1088,7 @@ function stepE(e) {
       e.cd = Math.round((e.boss ? 36 : e.elite ? 36 : 42) * DIFFS[diff].attackCooldown);
       e.ak = 10;
       if (e.shoot) {
-        pj.push({ x: e.x, y: e.y - 24, vx: (Math.sign(dx) || 1) * 2.8, vy: 0, dm: e.dm * 0.85, l: 150, rw: 7, pk: e.shoot, chill: e.shoot === "ice" });
+        pj.push({ x: e.x, y: e.y - 24, vx: (Math.sign(dx) || 1) * 2.8, vy: perchAim(e, 2.8), dm: e.dm * 0.85, l: 150, rw: 7, rn: !!e.perch, pk: e.shoot, chill: e.shoot === "ice" });
         SFX.cast(e.shoot);
         e.shoot = null;
         return;
@@ -1105,7 +1106,9 @@ function stepE(e) {
   if (e.buff > 0) e.buff--;
   e.f = Math.sign(dx) || 1;
   const keepDist = (e.shoot || (e.t === "wraith" && e.vi === 1)) ? 110 : (e.r + e.w / 2 - 4);
-  if (ad > keepDist) e.x += e.f * e.sp * chillMult;
+  if (e.perch && e.y >= G) e.perch = null; // knocked off its ledge
+  if (e.perch && e.shoot == null && ad > 40) { if (e.cd <= 0 && ad < 260) { e.cd = 95; e.wu = 14; e.shoot = "flame"; } }
+  else if (ad > keepDist) e.x += e.f * e.sp * chillMult;
   else if (e.cd <= 0) e.wu = e.boss ? 16 : 18;
   e.x = Math.max(10, Math.min(LW - 10, e.x));
 }

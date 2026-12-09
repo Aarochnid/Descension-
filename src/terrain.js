@@ -156,3 +156,21 @@ function drawCurseDoor() {
   }
   X.restore();
 }
+
+// ===== Sentries: ranged imps perched on high ledges without a cache (from Circle II on) =====
+// They hold their ledge and aim their fire down at Dante; climb up or knock them off.
+function terrPerch() {
+  if (!ledges.length || ci < 1) return;
+  for (const L of ledges) {
+    if (L.y !== G - LEDGE_HIGH || L.loot || R() > 0.5) continue;
+    const e = sp("imp", L.x + L.w / 2, 3, 0);
+    e.y = L.y; e.vy = 0; e.perch = L;
+  }
+}
+
+// aim a perched shooter's bolt at Dante (vy for a bolt of speed v)
+function perchAim(e, v) {
+  if (!e.perch) return 0;
+  const dx = Math.abs(p.x - e.x) || 1, dy = (p.y - 24) - (e.y - 24);
+  return Math.max(-2.5, Math.min(2.5, dy * v / dx));
+}

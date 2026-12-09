@@ -131,5 +131,13 @@ vm.runInContext(`{
   load(14, 1, 0); if (curse) throw new Error('the curse lasts one trial');
   en = []; portals = []; qm = 0; cerPend = null; run(3); if (cdoor) throw new Error('no cursed door before a boss trial');
   console.log('Cursed door -> ok');
+  // sentries
+  let perched = 0, shotDown = 0;
+  for (let t = 0; t < 12 && !perched; t++) { load(22 + (t % 3), 1, 0); perched = en.filter(e => e.perch).length; }
+  if (!perched) throw new Error('sentry imps perch on bare high ledges');
+  const s0 = en.find(e => e.perch); en = [s0]; portals = []; qm = 0; p.x = s0.x + 120; p.y = G; p.inv = 999; p.hp = p.mhp = 9999;
+  run(200, () => { p.x = s0.x + 120; for (const o of pj) if (o.vy > 0.3) shotDown = 1; });
+  if (!shotDown || s0.y !== s0.perch.y) throw new Error('a sentry holds its ledge and fires down at Dante');
+  console.log('Sentries -> ok');
   console.log('TERRAIN TESTS PASSED');
 }`, ctx);
