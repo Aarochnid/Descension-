@@ -10727,7 +10727,7 @@ function draw() {
     X.fillText(toastCur.d, W / 2, 46);
   }
 
-  if (st === "dead") ov("THOU HAST FALLEN", "Tap the screen or press Enter — retry this trial" + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
+  if (st === "dead") ov("THOU HAST FALLEN", mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0} — tap or press Enter (Embers are kept)` : "Tap the screen or press Enter — retry this trial" + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
 
   if (trans > 0) {
     const a = trans > 14 ? (28 - trans) / 14 : trans / 14;
