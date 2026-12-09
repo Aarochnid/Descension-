@@ -1694,7 +1694,7 @@ function draw() {
   // HUD Top-Right (shifted left of #mb button at far top-right)
   X.textAlign = "right"; X.fillStyle = "#d8c9a3"; X.font = "8.5px Cinzel,Georgia,serif";
   X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - hudRX, 14);
-  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
+  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : mode === "run" ? runHudLine() : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
   X.fillStyle = "#e0b030";
   X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}`, W - hudRX, 36);
   if (streak >= 2) {

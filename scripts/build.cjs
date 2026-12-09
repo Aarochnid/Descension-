@@ -13,7 +13,7 @@ const menuDir = path.join(root, 'src', 'assets', 'menu');
 const menuFrames = fs.existsSync(menuDir) ? fs.readdirSync(menuDir).filter(f => f.endsWith('.webp')).sort()
   .map(f => 'data:image/webp;base64,' + fs.readFileSync(path.join(menuDir, f)).toString('base64')) : [];
 const menuJs = `const MENU_BG_MS = 80;\nconst MENU_BG = ${JSON.stringify(menuFrames)};\n`;
-const jsFiles = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'render.js', 'ui.js'];
+const jsFiles = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'render.js', 'ui.js'];
 const scripts = `// --- menu background frames ---\n${menuJs}` + jsFiles.map(f => `// --- ${f} ---\n${src(f)}`).join('\n');
 
 let html = src('template.html');

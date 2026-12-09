@@ -255,6 +255,7 @@ function menu(o) {
 }
 
 function toTitle() {
+  if (typeof run !== "undefined" && run) { runFinish(0); return; } // leaving a Pilgrimage ends it
   en = []; dr = []; pj = []; fx = []; props = []; portals = [];
   vg = null; st = "title"; mode = "descent";
   menu(0);
@@ -513,6 +514,7 @@ document.getElementById("playBack").onclick = () => {
 document.getElementById("settingsBtn").onclick = openTitleSettings;
 document.getElementById("exitBtn").onclick = exitGame;
 document.getElementById("continueGame").onclick = () => { SFX.unlock(); SFX.ui(); go0(); };
+document.getElementById("pilgrimBtn").onclick = () => { SFX.unlock(); SFX.ui(); openReliquary(); };
 document.getElementById("bossRushBtn").onclick = () => { SFX.unlock(); SFX.ui(); openBossRushModal(); };
 document.getElementById("forgeBtn").onclick = () => { SFX.unlock(); SFX.ui(); openForgeModal(); };
 document.getElementById("achBtn").onclick = () => { SFX.unlock(); SFX.ui(); openAchModal(); };

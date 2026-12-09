@@ -151,6 +151,7 @@ function loadSlotData(idx) {
 }
 
 function sav() {
+  if (mode === "run") return; // a Pilgrimage never writes the campaign save (src/pilgrim.js)
   sSet(slotKey("inf"), String(sv));
   sSet(slotKey("infl"), String(cl));
   sSet(slotKey("infg"), String(p.gd));
@@ -2280,11 +2281,13 @@ function step() {
 
   if (st !== "play") {
     if (st === "win") winTimer++;
+    if (st === "dead" && mode === "run" && !deadT && runDeath()) return;
     if (st === "dead") deadT++;
     if (pr("Enter") && !modalMode) {
       if (st === "title") go0();
       else if (st === "dead") {
         if (mode === "bossrush") startBossRush(bossRushIdx);
+        else if (mode === "run") runFinish(0);
         else load(lv, 1);
       } else {
         ngp++;
@@ -2440,7 +2443,9 @@ function step() {
       }
     }
     if (p.x > LW - 36) {
-      if (mode === "bossrush") {
+      if (mode === "run") {
+        runNext();
+      } else if (mode === "bossrush") {
         if (bossRushIdx >= 17) {
           st = "win"; winTimer = 0; unlockAch("win_90");
         } else {

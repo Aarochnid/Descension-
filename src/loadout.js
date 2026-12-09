@@ -38,7 +38,7 @@ function kitLoad() {
     }
   } catch (e) {}
 }
-function kitSave() { sSet(slotKey("inf_kit"), JSON.stringify({ k: kit.k, sc: kit.sc, got: kit.got })); }
+function kitSave() { if (mode === "run") return; sSet(slotKey("inf_kit"), JSON.stringify({ k: kit.k, sc: kit.sc, got: kit.got })); }
 function kitReset() { kit = kitNew(); kitFx = []; kitSave(); }
 
 function kitWeaponMul() { return 1 + kit.sc.wrath * 0.12; }
@@ -288,7 +288,9 @@ function applyScroll(s) {
 // load() hook: place this trial's scroll if it has not been taken on this save.
 function kitPlaceScroll() {
   kitFx = [];
-  if (boss || mode !== "descent" || !SCROLL_TRIALS.includes(n) || kit.got.includes(lv)) return;
+  if (boss) return;
+  if (mode === "run") { dr.push({ x: (LW * 0.55) | 0, sc: 1 }); return; } // a Pilgrimage: a scroll in every stage
+  if (mode !== "descent" || !SCROLL_TRIALS.includes(n) || kit.got.includes(lv)) return;
   dr.push({ x: (LW * 0.55) | 0, sc: 1 });
 }
 
