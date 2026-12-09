@@ -365,6 +365,7 @@ function load(i, full, kp) {
       sp(ty, 300 + k * (LW - 480) / c + R() * 40, -1, elite);
     }
     terrPerch();
+    tdoorStart(c);
     buildHazards();
     // Occasional starter weapon drop on level 1
     if (i === 1 && p.w === FIST && !p.s) {
@@ -2324,6 +2325,7 @@ function step() {
   stepFurDead();
   stepVioDead();
   stepCurseDoor();
+  stepTdoor();
   stepKit();
 
   if (tm % 60 === 0) STATS.playSec++;
@@ -2453,6 +2455,7 @@ function step() {
       }
     }
     if (p.x > LW - 36) {
+      tdoorExit();
       if (mode === "run") {
         runNext();
       } else if (mode === "bossrush") {

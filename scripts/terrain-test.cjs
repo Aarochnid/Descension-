@@ -139,5 +139,13 @@ vm.runInContext(`{
   run(200, () => { p.x = s0.x + 120; for (const o of pj) if (o.vy > 0.3) shotDown = 1; });
   if (!shotDown || s0.y !== s0.perch.y) throw new Error('a sentry holds its ledge and fires down at Dante');
   console.log('Sentries -> ok');
+  // timed door
+  load(13, 1, 0); if (!tdoor || !(tdoor.t > 600)) throw new Error('normal trials start a timed door');
+  en = []; portals = []; qm = 0; cerPend = null; ledges = []; cdoor = null; const g0 = p.gd; run(3); p.x = LW - 30; run(2);
+  if (!(p.gd > g0) || !tdoor.done) throw new Error('a fast exit pays the timed door');
+  load(14, 1, 0); tdoor.t = 0; en = []; portals = []; qm = 0; cerPend = null; const g1 = p.gd; run(3); p.x = LW - 30; run(2);
+  if (p.gd !== g1) throw new Error('a closed timed door pays nothing');
+  load(15, 1, 0); if (tdoor) throw new Error('no timed door in boss arenas');
+  console.log('Timed door -> ok');
   console.log('TERRAIN TESTS PASSED');
 }`, ctx);

@@ -117,7 +117,7 @@ function drawLedges() {
 var curse = 0, curseNext = 0, cdoor = null;
 
 function curseOnLoad() {
-  curse = boss ? 0 : curseNext; curseNext = 0; cdoor = null;
+  curse = boss ? 0 : curseNext; curseNext = 0; cdoor = null; tdoor = null;
   if (curse) say("A cursed trial: fiercer foes, double the coins.");
 }
 
@@ -173,4 +173,39 @@ function perchAim(e, v) {
   if (!e.perch) return 0;
   const dx = Math.abs(p.x - e.x) || 1, dy = (p.y - 24) - (e.y - 24);
   return Math.max(-2.5, Math.min(2.5, dy * v / dx));
+}
+
+// ===== Timed Door: clear a normal trial fast for a bonus =====
+// Every normal trial from 3 on starts a clock (longer for longer, fuller trials). Leave through the exit
+// before it runs out for coins, a heal and sometimes a weapon. The HUD shows the clock while it runs.
+var tdoor = null;
+
+function tdoorStart(foes) {
+  tdoor = null;
+  if (boss || lv < 3) return;
+  tdoor = { t: Math.round((22 + foes * 2.4 + LW / 120) * 60), done: 0 };
+}
+
+function stepTdoor() { if (tdoor && !tdoor.done && tdoor.t > 0 && st === "play" && !paused) tdoor.t--; }
+
+function tdoorExit() {
+  if (!tdoor || tdoor.done) return;
+  tdoor.done = 1;
+  if (tdoor.t <= 0) return;
+  const g = Math.round((10 + ci * 4) * (1 + META.avarice * 0.2));
+  p.gd += g; p.hp = Math.min(p.mhp, p.hp + Math.round(p.mhp * 0.15));
+  SFX.coin(); SFX.ach();
+  fx.push({ x: p.x, y: p.y - 70, vx: 0, vy: -0.6, l: 70, c: "#ffe07a", t: `TIMED DOOR +${g}` });
+  if (R() < 0.35) { const wks = Object.keys(WT); add2Drop(mw(wks[(R() * wks.length) | 0], true)); }
+  STATS.timed = (STATS.timed || 0) + 1;
+}
+function add2Drop(w) { if (p.s == null) { p.s = w; say(w.n + " (Timed Door) stored in your second slot"); } else { p.gd += 15; } }
+
+function drawTdoorHud() {
+  if (!tdoor || tdoor.done) return;
+  const s = Math.max(0, Math.ceil(tdoor.t / 60)), ok = tdoor.t > 0;
+  X.save(); X.textAlign = "center"; X.font = "9px Cinzel,Georgia,serif";
+  X.fillStyle = ok ? (s <= 10 && (tm & 16) ? "#ff7050" : "#ffd86a") : "#7a6a6a";
+  X.fillText(ok ? `Timed Door ${(s / 60) | 0}:${String(s % 60).padStart(2, "0")}` : "Timed Door closed", W / 2, 16);
+  X.restore();
 }
