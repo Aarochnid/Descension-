@@ -273,6 +273,8 @@ function spawnBoss(bi, x, hp, name, team, skin) {
   else if (bi === 4 || bi === 5) cerInit(e, bi === 4 ? 1 : 2);
   else if (bi === 6) pluInit(e);
   else if (bi === 10 || bi === 11) furInit(e, skin || 0);
+  else if (bi === 12) mntInit(e);
+  else if (bi === 13) nesInit(e);
   DISC.bosses[bi] = 1;
   return e;
 }
@@ -301,7 +303,7 @@ function buildHazards() {
 function load(i, full, kp) {
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : 1300 + i * 50;
-  en = []; dr = []; pj = []; fx = []; portals = []; decals = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = [];
+  en = []; dr = []; pj = []; fx = []; portals = []; decals = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = []; vioDead = [];
   gate = 0; cam = 0; hitstop = 0; hitless = 1; streak = 0; streakT = 0;
   windForce = 0; windTimer = 0;
   vg = !boss && va && vp[ci]?.includes(n) ? { x: (LW * 0.42) | 0 } : null;
@@ -475,6 +477,7 @@ function kill(e) {
   if (e.min) minDeath(e);
   if (e.cer) cerDeath(e);
   if (e.plu) pluDeath(e);
+  if (e.mnt || e.nes) vioDeath(e);
   if (e.fur) furDeath(e);
   if (e.hom) { // his shades and any lightning still in the air go with him
     for (const o of en) if (o.minion === "homer" && !o.dead) { o.dead = 1; burst(o.x, o.y - 20, 10, HM_C.soul); }
@@ -933,6 +936,7 @@ function cancelBossMove(e) {
   if (e.cer) cerCancel(e);
   if (e.plu) pluCancel(e);
   if (e.fur) furCancel(e);
+  if (e.mnt || e.nes) vioCancel(e);
   if ((e.mid || e.cle || e.min || e.arg) && p.grab && p.grab.e === e) p.grab = null;
 }
 
@@ -991,6 +995,7 @@ function stepE(e) {
     }
 
     if (e.bi === 13 && ci === 6 && n === 10 && e.form === 1 && e.hp <= e.mh * 0.5) {
+      if (e.nes && nesCut(e)) { e.hp = Math.max(1, e.hp); return; } // Argenti drops in and cuts Nessus down (src/violence.js)
       e.bi = 9; e.form = 3; e.ab = [...BD[9].ab]; e.ai = 0;
       e.bossName = "Filippo Argenti · Phase III"; e.c = "#541018"; e.a = "#ff5265";
       e.dm = Math.round(e.dm * 1.2); e.chg = 0; e.y = G; e.vy = 0;
@@ -1022,6 +1027,7 @@ function stepE(e) {
     if (e.cer) { stepCer(e, dx, ad); return; }
     if (e.plu) { stepPlu(e, dx, ad); return; }
     if (e.fur) { stepFur(e, dx, ad); return; }
+    if (e.mnt || e.nes) { stepVio(e, dx, ad); return; }
 
     if (e.vy || e.y < G) {
       e.vy += 0.5; e.y += e.vy;
@@ -2305,6 +2311,7 @@ function step() {
   cerTick();
   stepPluDead();
   stepFurDead();
+  stepVioDead();
   stepKit();
 
   if (tm % 60 === 0) STATS.playSec++;
@@ -2378,6 +2385,7 @@ function step() {
     if (o.pk === "cacid" && o.y > G - 2) { cerAcidLand(o); return 0; }
     if (o.pk === "pcoin" && o.y > G - 2) { pluCoinLand(o); return 0; }
     if (--o.l <= 0 || o.x < 0 || o.x > LW || (o.rn && o.y > G)) return 0;
+    if (o.harmless) return 1;
 
     if (o.ref) {
       for (const e of en) {

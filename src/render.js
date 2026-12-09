@@ -870,6 +870,7 @@ function drawProjectile(o) {
   if (o.pk === "cacid") { drawAcid(o); return; }
   if (o.pk === "pcoin") { drawPluCoin(o); return; }
   if (o.pk === "fbolt") { drawFurBolt(o); return; }
+  if (o.pk === "mspike" || o.pk === "narrow") { drawVioProj(o); return; }
   const pk = o.pk || "flame";
   const hc = SET.hcProj;
   if (o.col) {
@@ -1199,6 +1200,7 @@ function dE(e) {
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
   const fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
   if (arg && e.hid) return;
+  if (e.boss && (e.mnt || e.nes)) { vioDraw(e); return; }
   const k = fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
   const anim = e.m === "walk" ? 5 : 11;
   const fr = ((tm + (e.x | 0)) / anim | 0) & 7;
@@ -1623,6 +1625,7 @@ function draw() {
   drawPluThrone();
   drawPluDead();
   drawFurDead();
+  drawVioDead();
   en.forEach(dE);
   drawKit();
   drawShat();

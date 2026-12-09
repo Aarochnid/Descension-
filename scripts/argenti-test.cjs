@@ -73,7 +73,7 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'loadout.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
@@ -90,7 +90,7 @@ vm.runInContext(`
     load(cfg.lv, 1, 0);
     let b = en.find(e => e.boss);
     if (cfg.arg === 3) {
-      b.hp = b.mh * 0.45; stepE(b);               // trigger the Centaur -> Argenti takeover
+      b.hp = b.mh * 0.45; for (let i = 0; i <= NES_CUT; i++) stepE(b); // Nessus -> Argenti takeover (entrance first)
       if (b.arg !== 3 || b.bi !== 9 || b.form !== 3) throw new Error('Phase III takeover did not initialise Argenti AI');
     }
     if (b.arg !== cfg.arg) throw new Error(cfg.name + ': arg flag is ' + b.arg);
@@ -156,7 +156,7 @@ vm.runInContext(`
   const cb = en.find(e => e.boss);
   if (cb.bi !== 13) throw new Error('Violence 10 boss is not the Centaur');
   cb.hp = Math.floor(cb.mh * 0.49); p.hp = p.mhp = 1e6; st = 'play';
-  for (let f = 0; f < 5 && cb.form === 1; f++) step();
+  for (let f = 0; f < NES_CUT + 10 && cb.form === 1; f++) step(); // Argenti's entrance plays first
   if (cb.bi !== 9 || cb.form !== 3) throw new Error('Argenti did not take over the Centaur');
   if (cb.hp !== cb.mh) throw new Error('Argenti must take over at full health, hp=' + cb.hp + '/' + cb.mh);
 `, ctx);

@@ -21,7 +21,7 @@ const BS = [
   ["Plutus", "Midas"],
   ["Unknown Inhabitant · Phase I", "Filippo Argenti · Phase II"],
   ["Megaera", "Tisiphone & Alecto"],
-  ["The Minotaur", "The Centaur"],
+  ["The Minotaur", "Nessus"],
   ["Geryon", "Malacoda"],
   ["Antaeus", "Lucifer"]
 ];
@@ -184,8 +184,8 @@ const BIO = [
   "Phase II: Filippo Argenti, faster and crimson-cloaked. Phase III: he returns in Violence, hair loose, sword grown into a blade of thorns.",
   "First of the Furies, striking from the air.",
   "Tisiphone and Alecto attack together; slaying one enrages the survivor.",
-  "Bull-headed beast, shame of Crete.",
-  "A centaur archer whose duel is ambushed and hijacked by Argenti.",
+  "A gaunt, towering bull-man with a skull-studded morningstar. He gores, smashes spikes out of the floor and leaps to throw Dante into the air; wounded, he only grows faster.",
+  "Nessus, a skeletal centaur with a thorn bow: arrow volleys, a sky full of falling arrows, a kick from behind and a stunning bow slam. Argenti drops from above and cuts him in two.",
   "Winged guardian of fraud with a venomous scorpion tail.",
   "Malacoda leads the devils of the bolgia with triple fire and a fork.",
   "The giant Antaeus uses his great weight to shake the frozen arena.",

@@ -73,7 +73,7 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'loadout.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
@@ -84,7 +84,7 @@ vm.runInContext(`{
   const spawn = (lv, arg) => {
     diff = 'normal'; load(lv, 1, 0);
     const b = en.find(e => e.boss);
-    if (arg === 3) { b.hp = b.mh * 0.45; stepE(b); }
+    if (arg === 3) { b.hp = b.mh * 0.45; for (let i = 0; i <= NES_CUT; i++) stepE(b); }
     if (b.arg !== arg) throw new Error('expected arg ' + arg + ' got ' + b.arg);
     p.hp = p.mhp = 1e6; p.inv = 0; p.hs = 0; p.atk = 0; p.parry = 0; p.guard = 0; p.cd = 0; p.vx = 0; p.vy = 0; p.y = G; p.plunge = 0;
     b.dfc = 0; b.rec = 30; b.mv = 0; b.cmb = []; b.x = 300; b.f = -1; b.stagger = 0;

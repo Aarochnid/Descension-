@@ -73,7 +73,7 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'loadout.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
@@ -140,7 +140,7 @@ vm.runInContext(`
   load(70, 1, 0);
   let cent = en.find(e => e.boss);
   cent.hp = cent.mh * 0.4;
-  stepE(cent);
+  for (let i = 0; i <= NES_CUT; i++) stepE(cent); // Nessus: Argenti's entrance runs first (src/violence.js)
   if (cent.bi !== 9 || cent.form !== 3) throw new Error('Centaur failed Argenti takeover');
 
   load(90, 1, 0);
