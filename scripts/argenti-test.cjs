@@ -73,7 +73,7 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }

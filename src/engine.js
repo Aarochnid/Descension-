@@ -268,6 +268,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
   else if (bi === 3) minInit(e);
   else if (bi === 4 || bi === 5) cerInit(e, bi === 4 ? 1 : 2);
   else if (bi === 6) pluInit(e);
+  else if (bi === 10 || bi === 11) furInit(e, skin || 0);
   DISC.bosses[bi] = 1;
   return e;
 }
@@ -296,7 +297,7 @@ function buildHazards() {
 function load(i, full, kp) {
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : 1300 + i * 50;
-  en = []; dr = []; pj = []; fx = []; portals = []; decals = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null;
+  en = []; dr = []; pj = []; fx = []; portals = []; decals = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = [];
   gate = 0; cam = 0; hitstop = 0; hitless = 1; streak = 0; streakT = 0;
   windForce = 0; windTimer = 0;
   vg = !boss && va && vp[ci]?.includes(n) ? { x: (LW * 0.42) | 0 } : null;
@@ -305,7 +306,7 @@ function load(i, full, kp) {
   Object.assign(p, {
     x: 40, y: G, vx: 0, vy: 0, roll: 0, inv: 60, atk: 0, cd: 0, hs: 0,
     rn: 0, dc: 0, ld: 0, gold: 0, chill: 0, combo: 0, comboT: 0,
-    plunge: 0, parry: 0, guard: 0, coyote: 0, jbuf: 0, djUsed: 0, adUsed: 0, grab: null, pcd: 0, shock: 0, guilty: 0, stun: 0, stg: 0, psn: 0
+    plunge: 0, parry: 0, guard: 0, coyote: 0, jbuf: 0, djUsed: 0, adUsed: 0, grab: null, pcd: 0, shock: 0, guilty: 0, stun: 0, stg: 0, psn: 0, brn: 0
   });
 
   if (full) {
@@ -468,6 +469,7 @@ function kill(e) {
   if (e.min) minDeath(e);
   if (e.cer) cerDeath(e);
   if (e.plu) pluDeath(e);
+  if (e.fur) furDeath(e);
   if (e.hom) { // his shades and any lightning still in the air go with him
     for (const o of en) if (o.minion === "homer" && !o.dead) { o.dead = 1; burst(o.x, o.y - 20, 10, HM_C.soul); }
     pj = pj.filter(o => !o.hm);
@@ -621,6 +623,7 @@ function resolveAttack(isPlunge = false) {
     if (hitHoriz && hitVert) {
       if (e.min && p.guilty > 0) { guiltyDeny("hit"); continue; } // Guilty: Dante cannot damage Minos
       if (e.arg > 1 && argBlock(e, isPlunge)) continue; // Argenti dodged or parried this swing
+      if (e.fur && furBlock(e, isPlunge)) continue; // a Fury in the air, or Alecto's wing guard (src/furies.js)
       const cr = ps.includes("crit") && R() < 0.22;
       const pierceBoss = (e.boss && ps.includes("pierce")) ? 1.25 : 1;
       const dmg = baseD * comboMult * (cr ? 2 : 1) * (e.boss ? 1 : 1.25) * pierceBoss;
@@ -750,6 +753,7 @@ function stepP() {
   if (p.stg > 0) p.stg--;
   minStatusTick();
   cerStatusTick();
+  furStatusTick();
   if (p.cd > 0) p.cd--;
   if (p.dc > 0) p.dc--;
   if (p.ld > 0) p.ld--;
@@ -896,6 +900,7 @@ function cancelBossMove(e) {
   if (e.min && e.mv) { e.mv = 0; e.cmb = []; e.cn = 0; e.wu = 0; e.rec = 30; }
   if (e.cer) cerCancel(e);
   if (e.plu) pluCancel(e);
+  if (e.fur) furCancel(e);
   if ((e.mid || e.cle || e.min || e.arg) && p.grab && p.grab.e === e) p.grab = null;
 }
 
@@ -976,6 +981,7 @@ function stepE(e) {
     if (e.min) { stepMin(e, dx, ad); return; }
     if (e.cer) { stepCer(e, dx, ad); return; }
     if (e.plu) { stepPlu(e, dx, ad); return; }
+    if (e.fur) { stepFur(e, dx, ad); return; }
 
     if (e.vy || e.y < G) {
       e.vy += 0.5; e.y += e.vy;
@@ -1529,6 +1535,7 @@ function stepGrab() {
   g.t++;
   if (g.min) return stepMinGrab(g, e);
   if (g.cer) return stepCerGrab(g, e);
+  if (g.fur) return stepFurGrab(g, e);
   if (g.judge) return stepJudge(g, e);
   if (g.snare) return stepSnare(g, e);
   if (g.coil) return stepCoil(g, e);
@@ -2257,6 +2264,7 @@ function step() {
   stepShat();
   cerTick();
   stepPluDead();
+  stepFurDead();
 
   if (tm % 60 === 0) STATS.playSec++;
   if (streakT > 0) { streakT--; if (streakT === 0) streak = 0; }
@@ -2356,6 +2364,7 @@ function step() {
       const hp0 = p.hp;
       hurt(o.dm, Math.sign(p.x - o.x) || 1, o.np ? { np: 1 } : undefined);
       if (o.stun && p.hp < hp0 && p.hp > 0) (o.pk === "mdebris" ? minStun(o.stun) : shockPlayer(o.stun));
+      if (o.brn && o.fu && p.hp < hp0 && p.hp > 0) furBurn(o.fu);
       if (!o.col && !o.gv) return 0;
     }
     return 1;

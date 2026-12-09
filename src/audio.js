@@ -1,6 +1,7 @@
 // Procedural Web Audio API SFX & Adaptive Circle/Boss Soundscape (zero external assets)
 const SFX = (() => {
-  let ctx = null, master = null, sfxGain = null, musGain = null, noiseBuf = null;
+  let ctx = null, master = null, sfxGain = null, musGain = null, noiseBuf = null, rev = null;
+  let pad = null, musKey = "", nextBeat = 0, beatN = 0, nextBell = 0, nextChoir = 0;
   let lastStepAt = 0, lastHeartbeatAt = 0, musTick = 0, unlocked = 0;
 
   const ensure = () => {
@@ -15,7 +16,18 @@ const SFX = (() => {
         musGain = ctx.createGain();
         sfxGain.connect(master);
         musGain.connect(master);
-        master.connect(ctx.destination);
+        // a little glue and a cavern reverb (generated impulse, no files)
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -16; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22;
+        master.connect(comp);
+        comp.connect(ctx.destination);
+        rev = ctx.createConvolver();
+        const rl = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, rl, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < rl; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.2); }
+        rev.buffer = ir;
+        const wet = ctx.createGain(); wet.gain.value = 0.55; rev.connect(wet); wet.connect(master);
+        const sSend = ctx.createGain(); sSend.gain.value = 0.16; sfxGain.connect(sSend); sSend.connect(rev);
+        const mSend = ctx.createGain(); mSend.gain.value = 0.5; musGain.connect(mSend); mSend.connect(rev);
         const len = Math.floor(ctx.sampleRate * 0.5);
         noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
         const d = noiseBuf.getChannelData(0);
@@ -83,6 +95,22 @@ const SFX = (() => {
     g.connect(dest || sfxGain);
     src.start(t);
     src.stop(t + dur + 0.02);
+  };
+
+  const R0 = Math.random;
+  // an "ah" choir: detuned saws through two vowel formants, slow swell
+  const choir = (f0, dur, vol) => {
+    const c = ensure();
+    if (!c || !unlocked || c.state !== "running") return;
+    const t = c.currentTime, g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.4); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    const f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter();
+    f1.type = f2.type = "bandpass"; f1.frequency.value = 730; f2.frequency.value = 1090; f1.Q.value = f2.Q.value = 6;
+    f1.connect(g); f2.connect(g); g.connect(musGain);
+    for (const dt of [-9, 0, 8]) for (const m of [1, 1.5]) {
+      const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f0 * m; o.detune.value = dt;
+      o.connect(f1); o.connect(f2); o.start(t); o.stop(t + dur + 0.05);
+    }
   };
 
   const CIRCLE_NOTES = [110, 116.5, 98, 123.5, 103.8, 130.8, 92.5, 116.5, 87.3];
@@ -174,39 +202,75 @@ const SFX = (() => {
       else noise(0.14, "bandpass", 640, 1.6, 0.1);
     },
     ui() { osc("triangle", 520, 440, 0.045, 0.07); },
+    // The Furies (src/furies.js)
+    wing() { noise(0.22, "bandpass", 380, 0.9, 0.16); noise(0.16, "lowpass", 220, 1, 0.12, sfxGain, 0.07); },
+    hiss() { noise(0.32, "highpass", 3800, 0.8, 0.1); noise(0.22, "bandpass", 6200, 3, 0.06, sfxGain, 0.04); },
+    fire() { noise(0.45, "lowpass", 900, 0.7, 0.18); noise(0.3, "bandpass", 2200, 1.2, 0.07, sfxGain, 0.05); osc("sawtooth", 90, 60, 0.3, 0.05); },
+    ash() { noise(0.7, "lowpass", 1600, 0.6, 0.2); noise(0.5, "highpass", 2600, 0.7, 0.08, sfxGain, 0.1); osc("sine", 160, 40, 0.5, 0.12); },
+    screech(kind) {
+      const f = kind === 3 ? 520 : kind === 2 ? 760 : 660;
+      for (let i = 0; i < 3; i++) osc("sawtooth", f * (1 + i * 0.012), f * 0.62, 0.55, 0.06, sfxGain, i * 0.01);
+      osc("square", f * 1.5, f * 0.9, 0.4, 0.03);
+      noise(0.5, "bandpass", 2400, 2, 0.08);
+    },
     ach() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => osc("triangle", f, f, 0.26, 0.1, sfxGain, i * 0.07));
     },
     tickMusic(ci, boss, enraged, playing, lowHp) {
       if (!ctx || !unlocked || ctx.state !== "running") return;
       musTick++;
+      const now = ctx.currentTime;
       if (playing && lowHp && performance.now() - lastHeartbeatAt > 950) {
         lastHeartbeatAt = performance.now();
         osc("sine", 64, 38, 0.12, 0.13);
         osc("sine", 58, 34, 0.14, 0.09, sfxGain, 0.16);
       }
-      if (!playing) {
-        if (musTick % 180 === 0) osc("sine", 98, 92, 2.2, 0.045, musGain);
-        return;
-      }
       const root = CIRCLE_NOTES[ci % CIRCLE_NOTES.length];
-      if (!boss) {
-        if (musTick % 120 === 0) {
-          osc("sine", root, root * 0.99, 1.8, 0.06, musGain);
-          osc("triangle", root * 1.5, root * 1.49, 1.2, 0.025, musGain, 0.25);
-        }
-        if (ci === 1 && musTick % 90 === 0) noise(0.6, "bandpass", 520, 3.2, 0.025, musGain);
-        if ((ci === 5 || ci === 6) && musTick % 110 === 0) noise(0.45, "lowpass", 360, 2, 0.03, musGain);
-        if (ci === 8 && musTick % 140 === 0) osc("sine", root * 4, root * 3.98, 0.7, 0.02, musGain);
-      } else {
-        const beat = enraged ? 22 : 30;
-        if (musTick % beat === 0) {
-          const step = (musTick / beat) | 0;
-          const deg = [1, 1, 1.189, 1.334, 1.498, 1.189][step % 6];
-          osc("sawtooth", root * deg * 0.5, root * deg * 0.48, 0.22, 0.055, musGain);
-          if (step % 2 === 0) noise(0.08, "lowpass", 280, 1.4, 0.045, musGain);
-        }
+      const mode = !playing ? "menu" : boss ? (enraged ? "rage" : "boss") : "trial";
+      // the drone: two detuned saws and a sub through a slowly breathing low-pass
+      if (!pad) {
+        const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 380; f.Q.value = 3;
+        const g = ctx.createGain(); g.gain.value = 0.0001;
+        const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 160; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+        const os = [["sawtooth", 1, -7], ["sawtooth", 1, 7], ["sine", 0.5, 0], ["triangle", 1.5, 3]].map(([t, m, d]) => {
+          const o = ctx.createOscillator(); o.type = t; o.frequency.value = root * m; o.detune.value = d; o.connect(f); o.start(); return [o, m];
+        });
+        f.connect(g); g.connect(musGain);
+        pad = { f, g, os };
       }
+      const key = mode + ci;
+      if (key !== musKey) {
+        musKey = key; nextBeat = now + 0.1; beatN = 0; nextBell = now + 1.2; nextChoir = now + 4;
+        for (const [o, m] of pad.os) o.frequency.setTargetAtTime(root * m, now, 0.6);
+        pad.g.gain.setTargetAtTime(mode === "menu" ? 0.028 : mode === "trial" ? 0.04 : 0.05, now, 0.8);
+        pad.f.frequency.setTargetAtTime(mode === "rage" ? 900 : mode === "boss" ? 620 : 380, now, 1.2);
+      }
+      const at = t => Math.max(0, t - now);
+      const SC = [1, 1.0595, 1.189, 1.335, 1.498, 1.587, 1.782, 2]; // phrygian: the old church mode of dread
+      // a slow, sparse bell melody (all modes) and a distant choir (outside boss fights)
+      if (now >= nextBell) {
+        const n = root * 4 * SC[(R0() * SC.length) | 0];
+        osc("sine", n, n, 2.2, mode === "menu" ? 0.03 : 0.035, musGain, 0);
+        osc("triangle", n * 2.01, n * 2, 1.1, 0.012, musGain, 0);
+        if (R0() < 0.35) osc("sine", n * 1.498, n * 1.498, 1.8, 0.018, musGain, 0.18);
+        nextBell = now + (mode === "trial" || mode === "menu" ? 1.6 + R0() * 2.2 : 2.4 + R0() * 1.6);
+      }
+      if ((mode === "trial" || mode === "menu") && now >= nextChoir) {
+        choir(root * 2 * SC[[0, 2, 4][(R0() * 3) | 0]], 5.5, 0.045);
+        nextChoir = now + 7 + R0() * 6;
+      }
+      if (mode === "boss" || mode === "rage") {
+        const bpm = mode === "rage" ? 138 : 112, spb = 60 / bpm / 2; // eighth notes
+        while (nextBeat < now + 0.15) {
+          const d = at(nextBeat), b = beatN % 16;
+          if (b % 4 === 0) { osc("sine", 130, 38, 0.32, 0.2, musGain, d); noise(0.05, "lowpass", 600, 1, 0.08, musGain, d); }
+          if (b === 4 || b === 12) noise(0.16, "bandpass", 1700, 0.9, 0.09, musGain, d);
+          if (mode === "rage" || b % 2 === 0) noise(0.03, "highpass", 7000, 1, 0.025, musGain, d);
+          const deg = [0, 0, 1, 0, 3, 0, 1, 2][(beatN >> 1) % 8];
+          if (b % 2 === 0) osc("sawtooth", root * 0.5 * SC[deg], root * 0.5 * SC[deg] * 0.98, spb * 1.8, 0.05, musGain, d);
+          beatN++; nextBeat += spb;
+        }
+      } else nextBeat = now + 0.1;
     }
   };
 })();

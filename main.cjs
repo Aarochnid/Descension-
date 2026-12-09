@@ -2,6 +2,9 @@ const { app, BrowserWindow, Menu } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Let the game's sound start without waiting for a click (the AudioContext is still created on first input).
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();

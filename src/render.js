@@ -869,6 +869,7 @@ function drawProjectile(o) {
   if (o.pk === "mdebris") { drawDebris(o); return; }
   if (o.pk === "cacid") { drawAcid(o); return; }
   if (o.pk === "pcoin") { drawPluCoin(o); return; }
+  if (o.pk === "fbolt") { drawFurBolt(o); return; }
   const pk = o.pk || "flame";
   const hc = SET.hcProj;
   if (o.col) {
@@ -1196,12 +1197,13 @@ function argDraw(e, y, front) {
 function dE(e) {
   if (Math.abs(e.x - cam - W / 2) > W / 2 + 70) return;
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
-  const cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
+  const fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
   if (arg && e.hid) return;
-  const k = cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
+  const k = fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
   const anim = e.m === "walk" ? 5 : 11;
   const fr = ((tm + (e.x | 0)) / anim | 0) & 7;
-  const s = cer ? (e.stagger > 0 ? mkCer(e.cer, "stag", 0) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkCer(e.cer, "hurt", (e.hurtT >> 2) & 1) : mkCer(e.cer, e.am || "idle", e.af | 0))
+  const s = fur ? (e.stagger > 0 ? mkFur(e.fur, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkFur(e.fur, "hurt", 0) : mkFur(e.fur, e.blk > 0 ? "block" : e.am || "idle", e.af | 0))
+    : cer ? (e.stagger > 0 ? mkCer(e.cer, "stag", 0) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkCer(e.cer, "hurt", (e.hurtT >> 2) & 1) : mkCer(e.cer, e.am || "idle", e.af | 0))
     : plu ? (e.stagger > 0 ? mkPlu("hurt", 1) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkPlu("hurt", 0) : mkPlu(e.am || "idle", e.af | 0))
     : min ? (e.stagger > 0 ? mkMin("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMin("hurt", 0) : mkMin(e.am || "idle", e.af | 0))
     : arg
@@ -1248,6 +1250,7 @@ function dE(e) {
   if (min) minFx(e);
   if (cer) cerFx(e);
   if (plu) pluFx(e);
+  if (fur) furFx(e, y);
   const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : 1;
   if (va > 0.02) {
     if (va < 1) { X.save(); X.globalAlpha = va; }
@@ -1447,7 +1450,7 @@ function drawGrabPrompt() {
   X.fillStyle = "#0a0405cc"; X.fillRect(cx - 66, cy - 30, 132, 76);
   X.strokeStyle = dv ? "#a6b03a" : jd ? "#cdb8ee" : sed ? "#ff7ab8" : "#c9a227"; X.lineWidth = 1; X.strokeRect(cx - 65.5, cy - 29.5, 131, 75);
   X.textAlign = "center"; X.fillStyle = ac; X.font = "8px Cinzel,Georgia,serif";
-  X.fillText(dv ? "DEVOURED! MASH TO ESCAPE!" : g.coil ? "COILED! MASH TO ESCAPE!" : jd ? "RESIST THE JUDGEMENT!" : sed ? "RESIST HER! MASH!" : "MASH TO BREAK FREE!", cx, cy - 18);
+  X.fillText(dv ? "DEVOURED! MASH TO ESCAPE!" : g.coil ? "COILED! MASH TO ESCAPE!" : g.fur ? "CARRIED! MASH TO BREAK FREE!" : jd ? "RESIST THE JUDGEMENT!" : sed ? "RESIST HER! MASH!" : "MASH TO BREAK FREE!", cx, cy - 18);
   X.translate(cx, cy + 3); X.scale(pulse, pulse);
   X.fillStyle = g.pop > 0 ? (jd ? "#7a5ab8" : sed ? "#b83c78" : "#b8821c") : (jd ? "#35244f" : sed ? "#5a1038" : "#5a1a10"); X.beginPath(); X.arc(0, 0, 13, 0, 7); X.fill();
   X.strokeStyle = ac; X.lineWidth = 2; X.beginPath(); X.arc(0, 0, 13, 0, 7); X.stroke();
@@ -1618,6 +1621,7 @@ function draw() {
   drawCerDead();
   drawPluThrone();
   drawPluDead();
+  drawFurDead();
   en.forEach(dE);
   drawShat();
   for (const o of pj) drawProjectile(o);
@@ -1765,6 +1769,7 @@ function draw() {
   if (p.gold > 0) { X.fillStyle = "#ffe07a"; X.fillText("GOLDEN CURSE · " + Math.ceil(p.gold / 60) + "s", W / 2, sty); sty += 12; }
   if (p.shock > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffffff" : HOM_GOLD; X.fillText("ELECTROCUTED · " + (p.shock / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
   if (p.stun > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffffff" : "#c9b8c8"; X.fillText("STUNNED · " + (p.stun / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
+  if (p.brn > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffd36a" : "#ff7a26"; X.fillText("BURNING · " + (p.brn / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
   if (p.psn > 0) { X.fillStyle = (tm >> 3) & 1 ? "#d8e070" : "#a6b03a"; X.fillText("POISONED · " + (p.psn / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
   if (p.guilty > 0) { X.fillStyle = (tm >> 3) & 1 ? "#ffffff" : "#cdb8ee"; X.fillText("GUILTY · " + (p.guilty / 60).toFixed(1) + "s · cannot damage or parry Minos", W / 2, sty); sty += 12; }
   drawGrabPrompt();
