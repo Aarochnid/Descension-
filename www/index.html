@@ -2686,6 +2686,7 @@ function load(i, full, kp) {
   windForce = 0; windTimer = 0;
   vg = !boss && va && vp[ci]?.includes(n) ? { x: (LW * 0.42) | 0 } : null;
   if (typeof kitPlaceScroll === "function") kitPlaceScroll();
+  terrGen();
 
   p.mhp = 100 + 10 * (((i - 1) / 5) | 0) + META.vit * 15 + boonCount("grace") * 20 + kitMaxHp();
   Object.assign(p, {
@@ -2952,8 +2953,8 @@ function atk() {
   p.aid = (p.aid | 0) + 1; // one id per swing (Argenti reads it so he reacts once per attack)
   p.atk = 12;
   p.hitDone = 0;
-  p.atkDir = keyAct("up") ? "up" : (p.y < G && keyAct("down")) ? "down" : "fwd";
-  if (p.atkDir === "down" && p.y < G) {
+  p.atkDir = keyAct("up") ? "up" : (p.y < pFloor() && keyAct("down")) ? "down" : "fwd";
+  if (p.atkDir === "down" && p.y < pFloor()) {
     p.plunge = 1;
     p.vy = 9.8;
   } else {
@@ -3152,7 +3153,7 @@ function pollGamepad() {
 }
 
 function stepP() {
-  const l = keyAct("left"), r = keyAct("right"), on = p.y >= G;
+  const l = keyAct("left"), r = keyAct("right"), on = p.y >= G || !!p.onL;
   const pace = (p.gold > 0 ? 0.58 : 1) * (p.chill > 0 ? 0.65 : 1) * (1 + boonCount("fleet") * 0.15);
   if (p.gold > 0) p.gold--;
   if (p.chill > 0) p.chill--;
@@ -3232,7 +3233,9 @@ function stepP() {
       p.vx = p.vx * (inIce ? 0.94 : 0.6) + windForce;
     }
 
-    if (p.jbuf > 0 && p.coyote > 0) {
+    if (terrDrop()) {
+      // dropped through a ledge
+    } else if (p.jbuf > 0 && p.coyote > 0) {
       p.vy = -8.7; p.coyote = 0; p.jbuf = 0;
       SFX.jump();
       burst(p.x, G - 2, 4, "#9a8a7a");
@@ -3257,8 +3260,10 @@ function stepP() {
     if (prAct("sk2")) useSkill(1);
   }
 
+  const py0 = p.y;
   p.vy += 0.5;
   p.y += p.vy;
+  terrStepP(py0);
   if (p.y >= G) {
     if (p.plunge) {
       p.plunge = 0;
@@ -3425,7 +3430,7 @@ function stepE(e) {
     if (e.t === "imp" && e.vi === 2 && e.y >= G && ad > 65 && ad < 130 && e.cd <= 0 && R() < 0.04) {
       e.vy = -5.8; e.vx = e.f * 3.2; e.cd = 55;
     }
-    if (e.vy || e.y < G) {
+    if (!terrStepE(e, ad) && (e.vy || e.y < G)) {
       e.vy += 0.45; e.y += e.vy; e.x += (e.vx || 0);
       if (e.y >= G) { e.y = G; e.vy = 0; e.vx = 0; }
     }
@@ -8702,6 +8707,119 @@ function runHudLine() { return `Pilgrimage ${run ? run.i + 1 : 0} / ${RUN_STAGES
 
 relqLoad();
 
+// --- terrain.js ---
+// ===== Terrain (Dead Cells pass 4, first step): one-way ledges in the normal trials =====
+// Stone ledges hang over the floor in every normal trial (not boss arenas, not trial 1).
+//   low ledges (one jump up) and high ledges above them; a high ledge often holds a relic cache
+//   (coins and a little health) for whoever climbs to it.
+//   Dante lands on a ledge from above, walks off its edge, or drops through with Down + Jump.
+//   Common enemies land on ledges too, and hop up after Dante when he stands above them.
+// Ledges are one-way: Dante jumps up through them from below.
+
+var ledges = [];
+var LEDGE_LOW = 50, LEDGE_HIGH = 98;   // heights above the floor (a jump reaches about 75)
+
+function terrGen() {
+  ledges = [];
+  if (boss || lv <= 1 || LW < 1000) return;
+  let x = 240 + R() * 80;
+  while (x < LW - 260) {
+    const w = 96 + ((R() * 40) | 0), low = { x: x | 0, w, y: G - LEDGE_LOW };
+    ledges.push(low);
+    if (R() < 0.6) {
+      const side = R() < 0.5 ? -1 : 1, hw = 78 + ((R() * 24) | 0);
+      const hx = side < 0 ? low.x - hw + 34 : low.x + w - 34;
+      const high = { x: Math.max(30, hx) | 0, w: hw, y: G - LEDGE_HIGH };
+      if (R() < 0.75) high.loot = { g: 6 + ci * 3 + ((R() * 5) | 0), heal: 6 + ci, taken: 0 };
+      ledges.push(high);
+    }
+    x += 300 + R() * 180;
+  }
+}
+
+// The ledge a body falling from y0 to y1 at x lands on (the highest one crossed), or null.
+function terrLedgeAt(x, y0, y1) {
+  let best = null;
+  for (const L of ledges) if (x >= L.x && x <= L.x + L.w && y0 <= L.y && y1 >= L.y && (!best || L.y < best.y)) best = L;
+  return best;
+}
+
+function pFloor() { return p.onL ? p.onL.y : G; }
+
+// Player: drop-through and landing. Called after gravity moved p.y, with the previous y.
+function terrStepP(y0) {
+  if (p.dropT > 0) p.dropT--;
+  const was = p.onL;
+  p.onL = null;
+  if (p.vy < 0 || p.dropT > 0 || p.grab || !ledges.length) return;
+  const L = terrLedgeAt(p.x, y0, p.y);
+  if (!L) return;
+  if (!was) {
+    if (p.plunge) { p.plunge = 0; sh = 7; SFX.land(); burst(p.x, L.y - 4, 14, "#e0b030"); resolveAttack(true); }
+    else if (p.vy > 3) { p.ld = 6; SFX.land(); }
+  }
+  p.y = L.y; p.vy = 0; p.onL = L;
+  if (L.loot && !L.loot.taken && Math.abs(p.x - (L.x + L.w / 2)) < 18) terrLoot(L);
+}
+
+// Down + Jump on a ledge drops through it. Returns 1 if it did (the jump is used up).
+function terrDrop() {
+  if (!p.onL || !keyAct("down") || !(p.jbuf > 0)) return 0;
+  p.dropT = 14; p.onL = null; p.jbuf = 0; p.coyote = 0; p.y += 1; p.vy = 1;
+  return 1;
+}
+
+function terrLoot(L) {
+  L.loot.taken = 1;
+  const g = Math.round(L.loot.g * (1 + META.avarice * 0.2));
+  p.gd += g; p.hp = Math.min(p.mhp, p.hp + L.loot.heal);
+  SFX.coin(); SFX.heal();
+  burst(L.x + L.w / 2, L.y - 8, 16, "#ffd86a");
+  fx.push({ x: L.x + L.w / 2, y: L.y - 30, vx: 0, vy: -0.7, l: 60, c: "#ffe07a", t: `RELIC CACHE +${g}` });
+  STATS.caches = (STATS.caches || 0) + 1;
+}
+
+// Common enemies: gravity with ledge landing, and a hop up after Dante. Returns 1 if it handled the fall.
+function terrStepE(e, ad) {
+  if (!ledges.length || e.boss) return 0;
+  if (e.hopCd > 0) e.hopCd--;
+  // Dante is out of reach above: hop up after him (a short wind-up first, so it can be punished)
+  if (p.onL && e.y >= G && ad < 80 && !(e.hopCd > 0) && !e.chg && e.t !== "wraith") {
+    e.wu = 0; e.vy = -8.6; e.vx = Math.sign(p.x - e.x) * 1.2; e.hopCd = 70 + ((R() * 40) | 0);
+  }
+  if (!(e.vy || e.y < G)) return 0;
+  const y0 = e.y;
+  e.vy += 0.45; e.y += e.vy; e.x += (e.vx || 0);
+  const L = e.vy >= 0 ? terrLedgeAt(e.x, y0, e.y) : null;
+  if (L) { e.y = L.y; e.vy = 0; e.vx = 0; }
+  else if (e.y >= G) { e.y = G; e.vy = 0; e.vx = 0; }
+  return 1;
+}
+
+function drawLedges() {
+  for (const L of ledges) {
+    if (L.x + L.w < cam - 20 || L.x > cam + W + 20) continue;
+    // hanging chains
+    X.fillStyle = "#3a2a26";
+    for (const cx of [L.x + 8, L.x + L.w - 9]) for (let y = (L.y - 150) | 0; y < L.y - 2; y += 6) X.fillRect(cx, y, 2, 4);
+    // slab
+    X.save(); X.globalAlpha = 0.35; X.fillStyle = "#000"; X.fillRect(L.x + 3, L.y + 10, L.w - 6, 5); X.restore(); // shadow
+    X.fillStyle = "#3a2622"; X.fillRect(L.x, L.y, L.w, 10);
+    X.fillStyle = "#b08a6a"; X.fillRect(L.x, L.y, L.w, 2);
+    X.fillStyle = "#6e5044"; X.fillRect(L.x, L.y + 2, L.w, 2);
+    X.fillStyle = "#1e1214"; for (let i = 6; i < L.w - 4; i += 14) X.fillRect(L.x + i, L.y + 4, 1, 6);
+    X.fillStyle = "#1a1012"; for (let i = 3; i < L.w; i += 9) X.fillRect(L.x + i, L.y + 10, 4, 2 + (i % 3));
+    X.fillStyle = "#c9a227"; X.fillRect(L.x, L.y - 1, 3, 3); X.fillRect(L.x + L.w - 3, L.y - 1, 3, 3);
+    if (L.loot && !L.loot.taken) {
+      const cx = L.x + L.w / 2, bob = Math.sin(tm / 14) * 1.5;
+      X.save(); X.globalAlpha = 0.25 + 0.1 * Math.sin(tm / 9); X.fillStyle = "#ffd86a"; X.beginPath(); X.arc(cx, L.y - 8, 14, 0, 7); X.fill(); X.restore();
+      X.fillStyle = "#4a2e1e"; X.fillRect(cx - 7, L.y - 10 + bob, 14, 10);
+      X.fillStyle = "#c9a227"; X.fillRect(cx - 7, L.y - 10 + bob, 14, 2); X.fillRect(cx - 1, L.y - 8 + bob, 2, 4);
+      X.fillStyle = "#ffe07a"; X.fillRect(cx - 5, L.y - 12 + bob, 2, 2); X.fillRect(cx + 2, L.y - 13 + bob, 2, 2);
+    }
+  }
+}
+
 // --- render.js ---
 let hudRX = 30;   // how far the top-right HUD text sits from the right edge (ui.js keeps it clear of the pause button)
 // Rendering pipeline: parallax circles, hazards, glow, sprites, passive slashes, HUD, epilogue, Bestiary preview
@@ -10078,14 +10196,14 @@ function dPa() {
   let i, sx = 1, sy = 1, dx = 0, dy = 0;
   if (p.roll > 0) i = DSH[Math.min(4, (14 - p.roll) / 14 * 5 | 0)];
   else if (p.atk > 0) i = PUN[Math.min(5, (12 - p.atk) / 12 * 6 | 0)];
-  else if (p.y < G) i = p.vy < -6 ? JMP[0] : p.vy < -1.5 ? JMP[1] : p.vy < 1.5 ? JMP[2] : JMP[3];
+  else if (p.y < pFloor()) i = p.vy < -6 ? JMP[0] : p.vy < -1.5 ? JMP[1] : p.vy < 1.5 ? JMP[2] : JMP[3];
   else if (p.ld > 0) i = JMP[4];
   else if (Math.abs(p.vx) > 0.8) i = RUN[(tm / (p.rn > 25 ? 3 : 5) | 0) & 7];
   else i = IDL[(tm / 14 | 0) & 3];
 
   if (p.roll > 0) { sx = 1.1; sy = 0.84; dx = f * 2.5; dy = 1; }
   else if (p.atk > 0) { const a = (12 - p.atk) / 12, pulse = Math.sin(a * Math.PI); sx = 1 + 0.045 * pulse; sy = 1 - 0.035 * pulse; dx = f * (2.6 * pulse - (a < 0.2 ? 2 : 0)); dy = -1.2 * pulse; }
-  else if (p.y < G) { sx = 0.96; sy = 1.05; }
+  else if (p.y < pFloor()) { sx = 0.96; sy = 1.05; }
   else if (p.ld > 0) { sx = 1.08; sy = 0.9; }
 
   if (p.atk > 0 || p.plunge) slash(w);
@@ -10128,7 +10246,7 @@ function dPa() {
 
 function dP() {
   if (atlOK === 1) { dPa(); dShock(); return; }
-  const air = p.y < G, m = p.roll > 0 ? "dash" : p.atk > 0 ? "atk" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
+  const air = p.y < pFloor(), m = p.roll > 0 ? "dash" : p.atk > 0 ? "atk" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
   const fr = m === "dash" ? 0 : m === "atk" ? Math.min(7, (12 - p.atk) / 12 * 8 | 0) : air ? 2 : (tm / (m === "run" ? 4 : m === "walk" ? 6 : 12) | 0) & 7;
   if (p.atk > 0) slash(p.w);
   const s = mkP(m, fr);
@@ -10329,6 +10447,7 @@ function draw() {
   drawCerDead();
   drawPluThrone();
   drawPluDead();
+  drawLedges();
   drawFurDead();
   drawVioDead();
   en.forEach(dE);

@@ -309,6 +309,7 @@ function load(i, full, kp) {
   windForce = 0; windTimer = 0;
   vg = !boss && va && vp[ci]?.includes(n) ? { x: (LW * 0.42) | 0 } : null;
   if (typeof kitPlaceScroll === "function") kitPlaceScroll();
+  terrGen();
 
   p.mhp = 100 + 10 * (((i - 1) / 5) | 0) + META.vit * 15 + boonCount("grace") * 20 + kitMaxHp();
   Object.assign(p, {
@@ -575,8 +576,8 @@ function atk() {
   p.aid = (p.aid | 0) + 1; // one id per swing (Argenti reads it so he reacts once per attack)
   p.atk = 12;
   p.hitDone = 0;
-  p.atkDir = keyAct("up") ? "up" : (p.y < G && keyAct("down")) ? "down" : "fwd";
-  if (p.atkDir === "down" && p.y < G) {
+  p.atkDir = keyAct("up") ? "up" : (p.y < pFloor() && keyAct("down")) ? "down" : "fwd";
+  if (p.atkDir === "down" && p.y < pFloor()) {
     p.plunge = 1;
     p.vy = 9.8;
   } else {
@@ -775,7 +776,7 @@ function pollGamepad() {
 }
 
 function stepP() {
-  const l = keyAct("left"), r = keyAct("right"), on = p.y >= G;
+  const l = keyAct("left"), r = keyAct("right"), on = p.y >= G || !!p.onL;
   const pace = (p.gold > 0 ? 0.58 : 1) * (p.chill > 0 ? 0.65 : 1) * (1 + boonCount("fleet") * 0.15);
   if (p.gold > 0) p.gold--;
   if (p.chill > 0) p.chill--;
@@ -855,7 +856,9 @@ function stepP() {
       p.vx = p.vx * (inIce ? 0.94 : 0.6) + windForce;
     }
 
-    if (p.jbuf > 0 && p.coyote > 0) {
+    if (terrDrop()) {
+      // dropped through a ledge
+    } else if (p.jbuf > 0 && p.coyote > 0) {
       p.vy = -8.7; p.coyote = 0; p.jbuf = 0;
       SFX.jump();
       burst(p.x, G - 2, 4, "#9a8a7a");
@@ -880,8 +883,10 @@ function stepP() {
     if (prAct("sk2")) useSkill(1);
   }
 
+  const py0 = p.y;
   p.vy += 0.5;
   p.y += p.vy;
+  terrStepP(py0);
   if (p.y >= G) {
     if (p.plunge) {
       p.plunge = 0;
@@ -1048,7 +1053,7 @@ function stepE(e) {
     if (e.t === "imp" && e.vi === 2 && e.y >= G && ad > 65 && ad < 130 && e.cd <= 0 && R() < 0.04) {
       e.vy = -5.8; e.vx = e.f * 3.2; e.cd = 55;
     }
-    if (e.vy || e.y < G) {
+    if (!terrStepE(e, ad) && (e.vy || e.y < G)) {
       e.vy += 0.45; e.y += e.vy; e.x += (e.vx || 0);
       if (e.y >= G) { e.y = G; e.vy = 0; e.vx = 0; }
     }

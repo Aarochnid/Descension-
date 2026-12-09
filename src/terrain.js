@@ -1,0 +1,111 @@
+// ===== Terrain (Dead Cells pass 4, first step): one-way ledges in the normal trials =====
+// Stone ledges hang over the floor in every normal trial (not boss arenas, not trial 1).
+//   low ledges (one jump up) and high ledges above them; a high ledge often holds a relic cache
+//   (coins and a little health) for whoever climbs to it.
+//   Dante lands on a ledge from above, walks off its edge, or drops through with Down + Jump.
+//   Common enemies land on ledges too, and hop up after Dante when he stands above them.
+// Ledges are one-way: Dante jumps up through them from below.
+
+var ledges = [];
+var LEDGE_LOW = 50, LEDGE_HIGH = 98;   // heights above the floor (a jump reaches about 75)
+
+function terrGen() {
+  ledges = [];
+  if (boss || lv <= 1 || LW < 1000) return;
+  let x = 240 + R() * 80;
+  while (x < LW - 260) {
+    const w = 96 + ((R() * 40) | 0), low = { x: x | 0, w, y: G - LEDGE_LOW };
+    ledges.push(low);
+    if (R() < 0.6) {
+      const side = R() < 0.5 ? -1 : 1, hw = 78 + ((R() * 24) | 0);
+      const hx = side < 0 ? low.x - hw + 34 : low.x + w - 34;
+      const high = { x: Math.max(30, hx) | 0, w: hw, y: G - LEDGE_HIGH };
+      if (R() < 0.75) high.loot = { g: 6 + ci * 3 + ((R() * 5) | 0), heal: 6 + ci, taken: 0 };
+      ledges.push(high);
+    }
+    x += 300 + R() * 180;
+  }
+}
+
+// The ledge a body falling from y0 to y1 at x lands on (the highest one crossed), or null.
+function terrLedgeAt(x, y0, y1) {
+  let best = null;
+  for (const L of ledges) if (x >= L.x && x <= L.x + L.w && y0 <= L.y && y1 >= L.y && (!best || L.y < best.y)) best = L;
+  return best;
+}
+
+function pFloor() { return p.onL ? p.onL.y : G; }
+
+// Player: drop-through and landing. Called after gravity moved p.y, with the previous y.
+function terrStepP(y0) {
+  if (p.dropT > 0) p.dropT--;
+  const was = p.onL;
+  p.onL = null;
+  if (p.vy < 0 || p.dropT > 0 || p.grab || !ledges.length) return;
+  const L = terrLedgeAt(p.x, y0, p.y);
+  if (!L) return;
+  if (!was) {
+    if (p.plunge) { p.plunge = 0; sh = 7; SFX.land(); burst(p.x, L.y - 4, 14, "#e0b030"); resolveAttack(true); }
+    else if (p.vy > 3) { p.ld = 6; SFX.land(); }
+  }
+  p.y = L.y; p.vy = 0; p.onL = L;
+  if (L.loot && !L.loot.taken && Math.abs(p.x - (L.x + L.w / 2)) < 18) terrLoot(L);
+}
+
+// Down + Jump on a ledge drops through it. Returns 1 if it did (the jump is used up).
+function terrDrop() {
+  if (!p.onL || !keyAct("down") || !(p.jbuf > 0)) return 0;
+  p.dropT = 14; p.onL = null; p.jbuf = 0; p.coyote = 0; p.y += 1; p.vy = 1;
+  return 1;
+}
+
+function terrLoot(L) {
+  L.loot.taken = 1;
+  const g = Math.round(L.loot.g * (1 + META.avarice * 0.2));
+  p.gd += g; p.hp = Math.min(p.mhp, p.hp + L.loot.heal);
+  SFX.coin(); SFX.heal();
+  burst(L.x + L.w / 2, L.y - 8, 16, "#ffd86a");
+  fx.push({ x: L.x + L.w / 2, y: L.y - 30, vx: 0, vy: -0.7, l: 60, c: "#ffe07a", t: `RELIC CACHE +${g}` });
+  STATS.caches = (STATS.caches || 0) + 1;
+}
+
+// Common enemies: gravity with ledge landing, and a hop up after Dante. Returns 1 if it handled the fall.
+function terrStepE(e, ad) {
+  if (!ledges.length || e.boss) return 0;
+  if (e.hopCd > 0) e.hopCd--;
+  // Dante is out of reach above: hop up after him (a short wind-up first, so it can be punished)
+  if (p.onL && e.y >= G && ad < 80 && !(e.hopCd > 0) && !e.chg && e.t !== "wraith") {
+    e.wu = 0; e.vy = -8.6; e.vx = Math.sign(p.x - e.x) * 1.2; e.hopCd = 70 + ((R() * 40) | 0);
+  }
+  if (!(e.vy || e.y < G)) return 0;
+  const y0 = e.y;
+  e.vy += 0.45; e.y += e.vy; e.x += (e.vx || 0);
+  const L = e.vy >= 0 ? terrLedgeAt(e.x, y0, e.y) : null;
+  if (L) { e.y = L.y; e.vy = 0; e.vx = 0; }
+  else if (e.y >= G) { e.y = G; e.vy = 0; e.vx = 0; }
+  return 1;
+}
+
+function drawLedges() {
+  for (const L of ledges) {
+    if (L.x + L.w < cam - 20 || L.x > cam + W + 20) continue;
+    // hanging chains
+    X.fillStyle = "#3a2a26";
+    for (const cx of [L.x + 8, L.x + L.w - 9]) for (let y = (L.y - 150) | 0; y < L.y - 2; y += 6) X.fillRect(cx, y, 2, 4);
+    // slab
+    X.save(); X.globalAlpha = 0.35; X.fillStyle = "#000"; X.fillRect(L.x + 3, L.y + 10, L.w - 6, 5); X.restore(); // shadow
+    X.fillStyle = "#3a2622"; X.fillRect(L.x, L.y, L.w, 10);
+    X.fillStyle = "#b08a6a"; X.fillRect(L.x, L.y, L.w, 2);
+    X.fillStyle = "#6e5044"; X.fillRect(L.x, L.y + 2, L.w, 2);
+    X.fillStyle = "#1e1214"; for (let i = 6; i < L.w - 4; i += 14) X.fillRect(L.x + i, L.y + 4, 1, 6);
+    X.fillStyle = "#1a1012"; for (let i = 3; i < L.w; i += 9) X.fillRect(L.x + i, L.y + 10, 4, 2 + (i % 3));
+    X.fillStyle = "#c9a227"; X.fillRect(L.x, L.y - 1, 3, 3); X.fillRect(L.x + L.w - 3, L.y - 1, 3, 3);
+    if (L.loot && !L.loot.taken) {
+      const cx = L.x + L.w / 2, bob = Math.sin(tm / 14) * 1.5;
+      X.save(); X.globalAlpha = 0.25 + 0.1 * Math.sin(tm / 9); X.fillStyle = "#ffd86a"; X.beginPath(); X.arc(cx, L.y - 8, 14, 0, 7); X.fill(); X.restore();
+      X.fillStyle = "#4a2e1e"; X.fillRect(cx - 7, L.y - 10 + bob, 14, 10);
+      X.fillStyle = "#c9a227"; X.fillRect(cx - 7, L.y - 10 + bob, 14, 2); X.fillRect(cx - 1, L.y - 8 + bob, 2, 4);
+      X.fillStyle = "#ffe07a"; X.fillRect(cx - 5, L.y - 12 + bob, 2, 2); X.fillRect(cx + 2, L.y - 13 + bob, 2, 2);
+    }
+  }
+}

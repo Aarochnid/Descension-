@@ -1373,14 +1373,14 @@ function dPa() {
   let i, sx = 1, sy = 1, dx = 0, dy = 0;
   if (p.roll > 0) i = DSH[Math.min(4, (14 - p.roll) / 14 * 5 | 0)];
   else if (p.atk > 0) i = PUN[Math.min(5, (12 - p.atk) / 12 * 6 | 0)];
-  else if (p.y < G) i = p.vy < -6 ? JMP[0] : p.vy < -1.5 ? JMP[1] : p.vy < 1.5 ? JMP[2] : JMP[3];
+  else if (p.y < pFloor()) i = p.vy < -6 ? JMP[0] : p.vy < -1.5 ? JMP[1] : p.vy < 1.5 ? JMP[2] : JMP[3];
   else if (p.ld > 0) i = JMP[4];
   else if (Math.abs(p.vx) > 0.8) i = RUN[(tm / (p.rn > 25 ? 3 : 5) | 0) & 7];
   else i = IDL[(tm / 14 | 0) & 3];
 
   if (p.roll > 0) { sx = 1.1; sy = 0.84; dx = f * 2.5; dy = 1; }
   else if (p.atk > 0) { const a = (12 - p.atk) / 12, pulse = Math.sin(a * Math.PI); sx = 1 + 0.045 * pulse; sy = 1 - 0.035 * pulse; dx = f * (2.6 * pulse - (a < 0.2 ? 2 : 0)); dy = -1.2 * pulse; }
-  else if (p.y < G) { sx = 0.96; sy = 1.05; }
+  else if (p.y < pFloor()) { sx = 0.96; sy = 1.05; }
   else if (p.ld > 0) { sx = 1.08; sy = 0.9; }
 
   if (p.atk > 0 || p.plunge) slash(w);
@@ -1423,7 +1423,7 @@ function dPa() {
 
 function dP() {
   if (atlOK === 1) { dPa(); dShock(); return; }
-  const air = p.y < G, m = p.roll > 0 ? "dash" : p.atk > 0 ? "atk" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
+  const air = p.y < pFloor(), m = p.roll > 0 ? "dash" : p.atk > 0 ? "atk" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
   const fr = m === "dash" ? 0 : m === "atk" ? Math.min(7, (12 - p.atk) / 12 * 8 | 0) : air ? 2 : (tm / (m === "run" ? 4 : m === "walk" ? 6 : 12) | 0) & 7;
   if (p.atk > 0) slash(p.w);
   const s = mkP(m, fr);
@@ -1624,6 +1624,7 @@ function draw() {
   drawCerDead();
   drawPluThrone();
   drawPluDead();
+  drawLedges();
   drawFurDead();
   drawVioDead();
   en.forEach(dE);
