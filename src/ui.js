@@ -315,7 +315,7 @@ MC.onclick = e => {
     if (raw) { try { importSave(raw); tab(0); showTitle(); } catch (err) { alert("Invalid save JSON"); } }
   } else if (d.s === "rs") {
     if (d.c) {
-      sv = cl = 1; va = 0; adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = FIST; p.s = null; boons = []; fragments = []; ngp = 0; diff = "normal";
+      sv = cl = 1; va = 0; adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = FIST; p.s = null; boons = []; fragments = []; ngp = 0; kitReset(); diff = "normal";
       sav(); toTitle();
     } else { d.c = 1; b.textContent = "Tap again to erase Slot " + (slotIdx + 1); }
   } else if (d.s) {
@@ -496,7 +496,7 @@ function pro() {
 document.getElementById("newGame").onclick = () => {
   SFX.unlock(); SFX.ui();
   document.body.classList.remove("title-screen");
-  cl = 1; boons = []; mode = "descent"; TITLE.hidden = true;
+  cl = 1; boons = []; kitReset(); mode = "descent"; TITLE.hidden = true;
   if (seen) load(1, 1, 0);
   else { paused = 1; PR.hidden = false; }
 };

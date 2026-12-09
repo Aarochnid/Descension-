@@ -280,6 +280,8 @@ const DEF_KEYS = {
   use: "KeyE",
   swap: "KeyQ",
   salvage: "KeyR",
+  sk1: "KeyU",
+  sk2: "KeyI",
   pause: "Escape"
 };
 

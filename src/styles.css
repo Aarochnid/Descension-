@@ -286,6 +286,11 @@ body.tc-left #t .ib { left: auto; right: calc(var(--x) * 1px * var(--tc-scale));
 #t .ib-parry  { --s: 68; --x: 84;  --y: 70; }
 #t .ib-pickup { --s: 46; --x: 28;  --y: 84; }
 #t .ib-switch { --s: 46; --x: 104; --y: 8; }
+#t .ib-sk1    { --s: 42; --x: 22;  --y: 30; }
+#t .ib-sk2    { --s: 42; --x: 0;   --y: 140; }
+#t .ib-sk { background: radial-gradient(circle, #2a1622 0%, #120810 100%); border: calc(2px * var(--tc-scale)) solid #8d6a80; color: #e8d2e0; font: bold calc(14px * var(--tc-scale)) Cinzel, Georgia, serif; }
+.skc { display: inline-block; vertical-align: top; width: 30%; min-width: 150px; margin: 4px; text-align: center; }
+.skc button { margin-top: 4px; }
 @media (pointer: coarse) {
   #t { display: flex; }
   #mb { width: 60px; height: 60px; }

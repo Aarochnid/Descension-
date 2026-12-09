@@ -24,6 +24,8 @@ function actCodes(act) {
     atk: ["KeyZ"],
     parry: ["KeyC"],
     use: ["KeyF"],
+    sk1: ["Digit1"],
+    sk2: ["Digit2"],
     pause: ["KeyP"]
   }[act] || [];
   return k ? [k, ...extra] : extra;
@@ -138,6 +140,7 @@ function loadSlotData(idx) {
     p.w = (o && o.w) ? o.w : FIST;
     p.s = (o && o.s) ? o.s : null;
   } catch (e) { p.w = FIST; p.s = null; }
+  if (typeof kitLoad === "function") kitLoad();
   try { boons = JSON.parse(sGet(slotKey("inf_boons"), "[]")) || []; } catch (e) { boons = []; }
   try { fragments = JSON.parse(sGet(slotKey("inf_frags"), "[]")) || []; } catch (e) { fragments = []; }
   try { vp = JSON.parse(sGet(slotKey("infvp"), "null")) || []; } catch (e) { vp = []; }
@@ -159,6 +162,7 @@ function sav() {
   sSet(slotKey("inf_ngp"), String(ngp));
   sSet(slotKey("inf_boons"), JSON.stringify(boons));
   sSet(slotKey("inf_frags"), JSON.stringify(fragments));
+  if (typeof kitSave === "function") kitSave();
   saveMeta();
 }
 
@@ -301,8 +305,9 @@ function load(i, full, kp) {
   gate = 0; cam = 0; hitstop = 0; hitless = 1; streak = 0; streakT = 0;
   windForce = 0; windTimer = 0;
   vg = !boss && va && vp[ci]?.includes(n) ? { x: (LW * 0.42) | 0 } : null;
+  if (typeof kitPlaceScroll === "function") kitPlaceScroll();
 
-  p.mhp = 100 + 10 * (((i - 1) / 5) | 0) + META.vit * 15 + boonCount("grace") * 20;
+  p.mhp = 100 + 10 * (((i - 1) / 5) | 0) + META.vit * 15 + boonCount("grace") * 20 + kitMaxHp();
   Object.assign(p, {
     x: 40, y: G, vx: 0, vy: 0, roll: 0, inv: 60, atk: 0, cd: 0, hs: 0,
     rn: 0, dc: 0, ld: 0, gold: 0, chill: 0, combo: 0, comboT: 0,
@@ -424,7 +429,7 @@ function hit(e, d, cr, kbMult = 1, stunBonus = 1) {
     say("You interrupt Cerberus feeding!");
     unlockAch("cerberus_int");
   }
-  const dmgOut = d * (DIFFS[diff]?.dmgOut || 1) * (1 + boonCount("fury") * 0.18) * (e.stagger > 0 ? 1.5 : 1);
+  const dmgOut = d * (DIFFS[diff]?.dmgOut || 1) * (1 + boonCount("fury") * 0.18) * (kitHit ? 1 : kitWeaponMul()) * (e.stagger > 0 ? 1.5 : 1);
   const finalD = Math.max(1, Math.round(dmgOut));
   e.hp -= finalD;
   if (e.mid === 1 && e.hp < e.mh * 0.5) e.hp = Math.floor(e.mh * 0.5); // layer 1 ends exactly at the phase change
@@ -703,6 +708,7 @@ function hurt(d, s, o) {
     return;
   }
 
+  if (kitWardBlock()) return;
   let dmg = d * (1 - boonCount("iron") * 0.18);
   if (p.guard > 0) {
     dmg *= 0.3;
@@ -750,6 +756,8 @@ function pollGamepad() {
     [gp.buttons[4]?.pressed || gp.buttons[6]?.value > 0.4, SET.keys.parry],
     [gp.buttons[3]?.pressed, SET.keys.use],
     [gp.buttons[8]?.pressed, SET.keys.swap],
+    [gp.buttons[10]?.pressed, SET.keys.sk1 || DEF_KEYS.sk1],
+    [gp.buttons[11]?.pressed, SET.keys.sk2 || DEF_KEYS.sk2],
     [gp.buttons[9]?.pressed, SET.keys.pause]
   ];
   for (const [down, code] of map) {
@@ -864,6 +872,8 @@ function stepP() {
       say(p.w.n + " in hand");
     }
     if (prAct("salvage")) salvageWeapon();
+    if (prAct("sk1")) useSkill(0);
+    if (prAct("sk2")) useSkill(1);
   }
 
   p.vy += 0.5;
@@ -894,6 +904,7 @@ function stepP() {
       return 1;
     }
     if (Math.abs(d.x - p.x) > 16) return 1;
+    if (d.sc) { takeScroll(); return 0; }
     if (d.o) { heal(25); SFX.heal(); return 0; }
     if (p.w === FIST) { p.w = d.w; SFX.ui(); say("Wielding " + d.w.n); return 0; }
     if (!p.s) { p.s = d.w; SFX.ui(); say(d.w.n + " stored"); return 0; }
@@ -2294,6 +2305,7 @@ function step() {
   cerTick();
   stepPluDead();
   stepFurDead();
+  stepKit();
 
   if (tm % 60 === 0) STATS.playSec++;
   if (streakT > 0) { streakT--; if (streakT === 0) streak = 0; }
@@ -2436,6 +2448,9 @@ function step() {
           unlockAch("win_90");
           st = "win";
           winTimer = 0;
+        } else if (boss && n === 5 && typeof openSkillModal === "function") {
+          p.hp = p.mhp;
+          openSkillModal(nx);
         } else if (boss && n === 10 && typeof openBoonModal === "function") {
           p.hp = p.mhp;
           openBoonModal(nx);

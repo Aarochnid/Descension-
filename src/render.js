@@ -1598,6 +1598,7 @@ function draw() {
     const y = G - 14 + Math.sin(tm / 10 + d.x) * 2;
     if (d.g) ds(coin(), d.x, y + 14, 1);
     else if (d.o) ds(orb(), d.x, y + 14, 1);
+    else if (d.sc) drawScrollDrop(d, y);
     else {
       X.save();
       X.globalCompositeOperation = "lighter";
@@ -1623,6 +1624,7 @@ function draw() {
   drawPluDead();
   drawFurDead();
   en.forEach(dE);
+  drawKit();
   drawShat();
   for (const o of pj) drawProjectile(o);
   if (st !== "title") { if (goldStat) dGoldStat(); else dP(); }
@@ -1684,6 +1686,7 @@ function draw() {
 
   slot(6, 21, p.w, "Hand");
   slot(6, 47, p.s, "Q");
+  drawKitHud(6, 73);
 
   // HUD Top-Right (shifted left of #mb button at far top-right)
   X.textAlign = "right"; X.fillStyle = "#d8c9a3"; X.font = "8.5px Cinzel,Georgia,serif";
