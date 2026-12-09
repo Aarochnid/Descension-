@@ -612,3 +612,12 @@ requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 })();
+
+// soft tick when the pointer moves onto a menu button
+let lastHoverBtn = null;
+document.addEventListener("pointerover", ev => {
+  const b = ev.target.closest && ev.target.closest("#title button, #mp button, .mbox button");
+  if (!b || b === lastHoverBtn || b.disabled || ev.pointerType === "touch") return;
+  lastHoverBtn = b; SFX.hover();
+});
+document.addEventListener("pointerout", ev => { if (ev.target.closest && ev.target.closest("button") === lastHoverBtn && !lastHoverBtn.contains(ev.relatedTarget)) lastHoverBtn = null; });

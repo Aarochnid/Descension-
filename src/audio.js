@@ -202,6 +202,7 @@ const SFX = (() => {
       else noise(0.14, "bandpass", 640, 1.6, 0.1);
     },
     ui() { osc("triangle", 520, 440, 0.045, 0.07); },
+    hover() { osc("sine", 980, 1240, 0.035, 0.025); },
     // The Furies (src/furies.js)
     wing() { noise(0.22, "bandpass", 380, 0.9, 0.16); noise(0.16, "lowpass", 220, 1, 0.12, sfxGain, 0.07); },
     hiss() { noise(0.32, "highpass", 3800, 0.8, 0.1); noise(0.22, "bandpass", 6200, 3, 0.06, sfxGain, 0.04); },

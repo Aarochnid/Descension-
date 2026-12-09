@@ -458,7 +458,8 @@ function hit(e, d, cr, kbMult = 1, stunBonus = 1) {
   }
 
   SFX.hit(p.w.k === "cleaver" || p.w.k === "greatsword" || p.combo === 2, cr);
-  hitstop = Math.max(hitstop, cr ? 4 : p.combo === 2 ? 3 : 2);
+  hitstop = Math.max(hitstop, cr ? 6 : p.combo === 2 ? 4 : 2);
+  if (cr || p.combo === 2) sh = Math.max(sh, cr ? 5 : 3);
   if (cr) haptic(22);
 
   if (e.hp <= 0) kill(e, cr);
@@ -600,6 +601,21 @@ function hitProps(reach) {
   });
 }
 
+// Juggling: a finisher or an up-attack throws light foes (imps, wraiths, and any foe whose poise just broke) into the air;
+// hitting them again while they are up keeps them there. They cannot act until they land.
+function juggle(e) {
+  if (e.boss) return;
+  const air = e.y < G - 2, light = e.t !== "brute" || e.st > 0;
+  let vy = 0;
+  if (air) vy = -3.4;
+  else if (light && p.atkDir === "up") vy = -7;
+  else if (light && p.combo === 2) vy = -5.6;
+  if (!vy) return;
+  e.vy = Math.min(e.vy || 0, vy); e.y = Math.min(e.y, G - 1);
+  e.st = Math.max(e.st || 0, 24); e.wu = 0; e.ak = 0;
+  if (!air) { sh = Math.max(sh, 3); burst(e.x, G - 4, 6, "#6b5a55"); }
+}
+
 function resolveAttack(isPlunge = false) {
   if (!isPlunge && p.hitDone) return;
   if (!isPlunge) p.hitDone = 1;
@@ -624,11 +640,13 @@ function resolveAttack(isPlunge = false) {
       if (e.min && p.guilty > 0) { guiltyDeny("hit"); continue; } // Guilty: Dante cannot damage Minos
       if (e.arg > 1 && argBlock(e, isPlunge)) continue; // Argenti dodged or parried this swing
       if (e.fur && furBlock(e, isPlunge)) continue; // a Fury in the air, or Alecto's wing guard (src/furies.js)
-      const cr = ps.includes("crit") && R() < 0.22;
+      // crits: 6% base (22% with the crit trait); a combo finisher always crits a stunned, staggered or burning foe
+      const cr = R() < (ps.includes("crit") ? 0.22 : 0.06) || (!isPlunge && p.combo === 2 && (e.st > 0 || e.stagger > 0 || e.bn > 0));
       const pierceBoss = (e.boss && ps.includes("pierce")) ? 1.25 : 1;
       const dmg = baseD * comboMult * (cr ? 2 : 1) * (e.boss ? 1 : 1.25) * pierceBoss;
       hit(e, dmg, cr, p.combo === 2 ? 1.5 : 1, ps.includes("pierce") ? 2 : 1);
       h++;
+      if (!e.dead && !isPlunge) juggle(e);
 
       if (!e.dead && ps.includes("echo") && R() < 0.30) {
         hit(e, dmg * 0.5, false, 0.5, 0.5);
@@ -814,7 +832,7 @@ function stepP() {
     if (l || r) {
       p.rn = (p.rn || 0) + 1;
       p.f = l ? -1 : 1;
-      p.vx = p.f * (p.rn > 25 ? 2.85 : 1.75) * pace * spdMult + windForce;
+      p.vx = p.f * (p.rn > 9 ? 3 : 2.1) * pace * spdMult + windForce;
       if (on && p.rn % 14 === 1) {
         SFX.step();
         fx.push({ x: p.x - p.f * 4, y: G - 2, vx: -p.f * 0.4, vy: -0.3, l: 12, c: "#6b5a55" });
@@ -835,7 +853,10 @@ function stepP() {
       burst(p.x, p.y - 4, 7, "#c9a227");
     }
 
-    if (prAct("atk") && p.cd <= 0) atk();
+    // a press during the end of a swing is buffered, so combos chain without frame-perfect timing
+    if (prAct("atk")) { if (p.cd <= 0) atk(); else if (p.cd <= 10) p.abuf = 12; }
+    else if (p.abuf > 0 && p.cd <= 0 && p.roll <= 0 && p.hs <= 0) { p.abuf = 0; atk(); }
+    if (p.abuf > 0) p.abuf--;
     if (prAct("swap")) {
       const a = p.w === FIST ? null : p.w;
       p.w = p.s || FIST; p.s = a;
@@ -925,7 +946,15 @@ function stepE(e) {
       if (e.hp <= 0) { kill(e); return; }
     }
   }
-  if (e.st > 0) { e.st--; e.m = "hurt"; return; }
+  if (e.st > 0) {
+    e.m = "hurt";
+    if (!e.boss && (e.vy || e.y < G)) { // juggled: fall, land with a thud
+      e.vy = (e.vy || 0) + 0.42; e.y += e.vy; e.st = Math.max(e.st, 2);
+      if (e.y >= G) { e.y = G; e.vy = 0; e.st = Math.min(e.st, 14); burst(e.x, G - 3, 5, "#6b5a55"); sh = Math.max(sh, 2); }
+      return;
+    }
+    e.st--; return;
+  }
   if (e.stagger > 0) {
     e.m = "hurt";
     cancelBossMove(e);
