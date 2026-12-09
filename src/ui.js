@@ -358,16 +358,20 @@ const ptrMap = new Map();
 const tpad = document.getElementById("tpad");
 if (tpad) {
   let padPid = null;
-  const updatePad = x => {
+  const updatePad = (x, y) => {
     const rect = tpad.getBoundingClientRect();
     const rel = (x - rect.left) / Math.max(1, rect.width);
+    // slide the thumb to the bottom of the pad (or below it) to hold Down: drop through ledges, down-air
+    const down = y != null && (y - rect.top) / Math.max(1, rect.height) > 0.74;
+    tk(SET.keys.down || DEF_KEYS.down, down ? 1 : 0);
+    tpad.dataset.down = down ? "1" : "";
     tk(SET.keys.left, rel < 0.45 ? 1 : 0);
     tk(SET.keys.right, rel > 0.55 ? 1 : 0);
     tpad.dataset.dir = rel < 0.45 ? "L" : rel > 0.55 ? "R" : "";
   };
-  tpad.onpointerdown = e => { e.preventDefault(); SFX.unlock(); padPid = e.pointerId; tpad.setPointerCapture?.(e.pointerId); updatePad(e.clientX); };
-  tpad.onpointermove = e => { if (e.pointerId === padPid) updatePad(e.clientX); };
-  const stopPad = e => { if (e.pointerId === padPid) { padPid = null; tk(SET.keys.left, 0); tk(SET.keys.right, 0); tpad.dataset.dir = ""; } };
+  tpad.onpointerdown = e => { e.preventDefault(); SFX.unlock(); padPid = e.pointerId; tpad.setPointerCapture?.(e.pointerId); updatePad(e.clientX, e.clientY); };
+  tpad.onpointermove = e => { if (e.pointerId === padPid) updatePad(e.clientX, e.clientY); };
+  const stopPad = e => { if (e.pointerId === padPid) { padPid = null; tk(SET.keys.left, 0); tk(SET.keys.right, 0); tk(SET.keys.down || DEF_KEYS.down, 0); tpad.dataset.dir = ""; tpad.dataset.down = ""; } };
   tpad.onpointerup = tpad.onpointercancel = stopPad;
 }
 

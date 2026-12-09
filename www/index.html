@@ -271,6 +271,7 @@ body.notc #t { display: none !important; }
   font-size: calc(26px * var(--tc-scale)); color: #9c7a8e;
   touch-action: none; -webkit-tap-highlight-color: transparent;
 }
+#tpad[data-down="1"] { box-shadow: inset 0 calc(-10px * var(--tc-scale)) 0 0 #5a3a50, 0 0 0 calc(1px * var(--tc-scale)) #120810; }
 #tpad[data-dir="L"] span:first-child, #tpad[data-dir="R"] span:last-child { color: #e8d2e0; transform: scale(1.2); text-shadow: 0 0 8px #cdb8ee; }
 /* Action cluster: a fan of ornate round buttons around the thumb. Sizes and positions are in px at touch scale 1 (--s size, --x/--y offsets). */
 #t .r {
@@ -375,7 +376,7 @@ body.grabbed #t .ib-attack { animation: grab-pulse 0.28s ease-in-out infinite; }
 </head>
 <body>
   <canvas id="c" width="960" height="540"></canvas>
-  <small class="kbhint">A/D move · W/Space jump · J attack (Up/Down aerial) · K roll · L parry · E use/Virgil · Q swap · R salvage · U / I skills · F11 fullscreen</small>
+  <small class="kbhint">A/D move · W/Space jump · S+Jump drop through · J attack (Up/Down aerial) · K roll · L parry · E use/Virgil · Q swap · R salvage · U / I skills · F11 fullscreen</small>
   <div id="t">
     <div id="tpad" aria-label="Directional pad"><span>◀</span><span>▶</span></div>
     <div class="r">
@@ -11051,16 +11052,20 @@ const ptrMap = new Map();
 const tpad = document.getElementById("tpad");
 if (tpad) {
   let padPid = null;
-  const updatePad = x => {
+  const updatePad = (x, y) => {
     const rect = tpad.getBoundingClientRect();
     const rel = (x - rect.left) / Math.max(1, rect.width);
+    // slide the thumb to the bottom of the pad (or below it) to hold Down: drop through ledges, down-air
+    const down = y != null && (y - rect.top) / Math.max(1, rect.height) > 0.74;
+    tk(SET.keys.down || DEF_KEYS.down, down ? 1 : 0);
+    tpad.dataset.down = down ? "1" : "";
     tk(SET.keys.left, rel < 0.45 ? 1 : 0);
     tk(SET.keys.right, rel > 0.55 ? 1 : 0);
     tpad.dataset.dir = rel < 0.45 ? "L" : rel > 0.55 ? "R" : "";
   };
-  tpad.onpointerdown = e => { e.preventDefault(); SFX.unlock(); padPid = e.pointerId; tpad.setPointerCapture?.(e.pointerId); updatePad(e.clientX); };
-  tpad.onpointermove = e => { if (e.pointerId === padPid) updatePad(e.clientX); };
-  const stopPad = e => { if (e.pointerId === padPid) { padPid = null; tk(SET.keys.left, 0); tk(SET.keys.right, 0); tpad.dataset.dir = ""; } };
+  tpad.onpointerdown = e => { e.preventDefault(); SFX.unlock(); padPid = e.pointerId; tpad.setPointerCapture?.(e.pointerId); updatePad(e.clientX, e.clientY); };
+  tpad.onpointermove = e => { if (e.pointerId === padPid) updatePad(e.clientX, e.clientY); };
+  const stopPad = e => { if (e.pointerId === padPid) { padPid = null; tk(SET.keys.left, 0); tk(SET.keys.right, 0); tk(SET.keys.down || DEF_KEYS.down, 0); tpad.dataset.dir = ""; tpad.dataset.down = ""; } };
   tpad.onpointerup = tpad.onpointercancel = stopPad;
 }
 
