@@ -1,7 +1,7 @@
 // Procedural Web Audio API SFX & Adaptive Circle/Boss Soundscape (zero external assets)
 const SFX = (() => {
   let ctx = null, master = null, sfxGain = null, musGain = null, noiseBuf = null, rev = null;
-  let pad = null, musKey = "", nextBeat = 0, beatN = 0, nextBell = 0, nextChoir = 0;
+  let pad = null, musKey = "", nextBeat = 0, beatN = 0, bellN = 0, nextBell = 0, nextChoir = 0;
   let lastStepAt = 0, lastHeartbeatAt = 0, musTick = 0, unlocked = 0;
 
   const ensure = () => {
@@ -114,6 +114,12 @@ const SFX = (() => {
   };
 
   const CIRCLE_NOTES = [110, 116.5, 98, 123.5, 103.8, 130.8, 92.5, 116.5, 87.3];
+  // Four-note shapes keep the shared sound palette while giving each circle a recognizable identity.
+  const CIRCLE_MOTIFS = [
+    [0, 1, 4, 2], [0, 3, 1, 5], [0, 2, 0, 4],
+    [0, 4, 5, 3], [0, 1, 3, 6], [0, 5, 2, 6],
+    [0, 1, 0, 4], [0, 3, 6, 2], [0, 2, 5, 1]
+  ];
 
   return {
     unlock,
@@ -146,6 +152,13 @@ const SFX = (() => {
         osc("sine", 1040, 620, 0.14, 0.12, sfxGain, 0.02);
       }
     },
+    bossStagger() {
+      // A bright ringing tail over a low impact separates a boss parry from ordinary weapon hits.
+      osc("triangle", 1320, 760, 0.12, 0.17);
+      osc("sine", 880, 660, 0.3, 0.1, sfxGain, 0.045);
+      osc("triangle", 118, 46, 0.17, 0.13);
+      noise(0.1, "highpass", 2100, 1.6, 0.07);
+    },
     parry() {
       osc("triangle", 980, 1420, 0.14, 0.22);
       osc("sine", 1680, 1240, 0.24, 0.16, sfxGain, 0.01);
@@ -176,7 +189,12 @@ const SFX = (() => {
       osc("sine", 440, 660, 0.16, 0.1);
       osc("sine", 554, 880, 0.22, 0.09, sfxGain, 0.06);
     },
-    telegraph() { osc("triangle", 620, 420, 0.09, 0.09); },
+    telegraph() {
+      // Two rising notes and a bright edge read clearly through the ambience.
+      osc("triangle", 520, 760, 0.11, 0.12);
+      osc("sine", 1040, 800, 0.08, 0.045, sfxGain, 0.1);
+      noise(0.06, "highpass", 2200, 1.4, 0.035, sfxGain, 0.02);
+    },
     roar() {
       osc("sawtooth", 96, 44, 0.45, 0.22);
       osc("triangle", 144, 58, 0.4, 0.16);
@@ -241,7 +259,7 @@ const SFX = (() => {
       }
       const key = mode + ci;
       if (key !== musKey) {
-        musKey = key; nextBeat = now + 0.1; beatN = 0; nextBell = now + 1.2; nextChoir = now + 4;
+        musKey = key; nextBeat = now + 0.1; beatN = 0; bellN = 0; nextBell = now + 1.2; nextChoir = now + 4;
         for (const [o, m] of pad.os) o.frequency.setTargetAtTime(root * m, now, 0.6);
         pad.g.gain.setTargetAtTime(mode === "menu" ? 0.028 : mode === "trial" ? 0.04 : 0.05, now, 0.8);
         pad.f.frequency.setTargetAtTime(mode === "rage" ? 900 : mode === "boss" ? 620 : 380, now, 1.2);
@@ -250,7 +268,10 @@ const SFX = (() => {
       const SC = [1, 1.0595, 1.189, 1.335, 1.498, 1.587, 1.782, 2]; // phrygian: the old church mode of dread
       // a slow, sparse bell melody (all modes) and a distant choir (outside boss fights)
       if (now >= nextBell) {
-        const n = root * 4 * SC[(R0() * SC.length) | 0];
+        const motif = CIRCLE_MOTIFS[ci % CIRCLE_MOTIFS.length];
+        const offset = mode === "rage" ? 3 : mode === "boss" ? 2 : 0;
+        const degree = motif[(bellN++ + offset) % motif.length];
+        const n = root * 4 * SC[degree];
         osc("sine", n, n, 2.2, mode === "menu" ? 0.03 : 0.035, musGain, 0);
         osc("triangle", n * 2.01, n * 2, 1.1, 0.012, musGain, 0);
         if (R0() < 0.35) osc("sine", n * 1.498, n * 1.498, 1.8, 0.018, musGain, 0.18);

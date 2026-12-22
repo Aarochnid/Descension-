@@ -411,7 +411,10 @@ function staggerBoss(e, d) {
     if (e.ent || e.stgCd > 0 || e.stagger > 0) { fx.push({ x: e.x, y: e.y - e.h - 14, vx: 0, vy: -0.7, l: 30, c: "#9ad8ff", t: "RESISTED" }); return; }
     frames = Math.round(frames * ANT_STAG); e.stgCd = frames + ANT_STAG_CD;
   }
-  if (!(e.stagger > 0)) fx.push({ x: e.x, y: e.y - e.h - 14, vx: 0, vy: -0.7, l: 45, c: "#ffd86a", t: "STAGGERED!" });
+  if (!(e.stagger > 0)) {
+    fx.push({ x: e.x, y: e.y - e.h - 14, vx: 0, vy: -0.7, l: 45, c: "#ffd86a", t: "STAGGERED!" });
+    SFX.bossStagger();
+  }
   e.stagger = Math.max(e.stagger || 0, frames);
   e.wu = 0; e.chg = 0;
   cancelBossMove(e);

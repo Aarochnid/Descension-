@@ -1214,6 +1214,19 @@ function dE(e) {
   const k = luc ? LC_K : ant ? AN_K : mal ? MAL_K : ger ? GER_K : fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
   const anim = e.m === "walk" ? 5 : 11;
   const fr = ((tm + (e.x | 0)) / anim | 0) & 7;
+  if (e.boss && e.wu > 0 && !(e.stagger > 0)) {
+    // Shape-based warning under every boss reinforces the guardian's existing bespoke wind-up.
+    const radius = Math.max(13, e.w * 0.78), fade = SET.flashRed ? 0.62 : 0.68 + Math.sin(tm * 0.7) * 0.12;
+    const warning = SET.hcProj ? "#ffffff" : "#ff7048";
+    X.save(); X.globalAlpha = fade; X.lineWidth = 1.5; X.strokeStyle = warning;
+    X.setLineDash([4, 3]); X.beginPath(); X.ellipse(e.x, G - 3, radius, 4, 0, 0, Math.PI * 2); X.stroke();
+    X.setLineDash([]); X.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      const a = tm * 0.045 + i * Math.PI * 2 / 3, x0 = e.x + Math.cos(a) * (radius - 3), y0 = G - 3 + Math.sin(a) * 2.5;
+      X.beginPath(); X.moveTo(x0, y0); X.lineTo(x0 + Math.cos(a) * 4, y0 + Math.sin(a) * 2); X.stroke();
+    }
+    X.restore();
+  }
   const s = luc ? lucSprite(e) : ant ? (e.stagger > 0 ? mkAnt("hurt", 1) : mkAnt(e.am || "idle", e.af | 0))
     : mal ? mkMal(e.stagger > 0 ? "stag" : e.am || "idle", e.af | 0)
     : ger ? mkGer(e.am || "idle", e.af | 0)
