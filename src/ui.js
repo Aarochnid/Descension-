@@ -10,47 +10,8 @@ function closeModal() {
   for (const k in P) delete P[k];
 }
 
-function openVirgilModal() {
-  if (!MODAL) return;
-  paused = 1; modalMode = "virgil"; MODAL.hidden = false;
-  renderVirgilModal();
-}
-
-function renderVirgilModal() {
-  const canFuse = p.w !== FIST && !!p.s;
-  const fuseCost = fc();
-  const healCost = 15 + ci * 5;
-  const repCost = 12 + ci * 4;
-  const refCost = 20 + ci * 10;
-  let fusePreview = "Equip one weapon and store another with Q to fuse.";
-  if (canFuse) {
-    const a = p.w, b = p.s;
-    const dmg = Math.round(Math.max(a.d, b.d) + Math.min(a.d, b.d) * 0.28);
-    const dur = Math.max(a.mu, b.mu) * 2;
-    const pss = [...new Set([...(a.ps || []), ...(b.ps || [])])].slice(0, 3).map(q => PS[q]).join(" · ");
-    fusePreview = `Result: <b>${a.n.replace(/ \+\d+$/, "")} +${Math.max(a.fu || 0, b.fu || 0) + 1}</b> · DMG ${dmg} · DUR ${dur} · ${pss || "None"}`;
-  }
-  MODAL.innerHTML = `<div class="mbox">
-    <h2>Virgil’s Guidance</h2>
-    <p class="muted">Coins: <b>${p.gd}</b> · Hand: <b>${p.w.n}</b>${p.s ? ` · Stored: <b>${p.s.n}</b>` : ""}</p>
-    <p>${fusePreview}</p>
-    <div class="macts">
-      <button data-v="fuse" ${!canFuse || p.gd < fuseCost ? "disabled" : ""}>Fuse Weapons (${fuseCost} coins)</button>
-      <button data-v="heal" ${p.hp >= p.mhp || p.gd < healCost ? "disabled" : ""}>Stygian Draught (+50% HP · ${healCost} coins)</button>
-      <button data-v="repair" ${p.w === FIST || p.gd < repCost ? "disabled" : ""}>Temper Hand Weapon (${repCost} coins)</button>
-      <button data-v="reforge" ${p.w === FIST || p.gd < refCost ? "disabled" : ""}>Reforge Passives (${refCost} coins)</button>
-      <button data-v="close">Continue Descent</button>
-    </div>
-  </div>`;
-  MODAL.querySelectorAll("button").forEach(b => b.onclick = () => {
-    SFX.unlock(); SFX.ui();
-    const a = b.dataset.v;
-    if (a === "close") closeModal();
-    else { virgilBuy(a); renderVirgilModal(); }
-  });
-}
-
 function openBoonModal(nx) {
+  triggerTransition(() => load(nx, 1, mode === "run" ? 1 : 0)); return;   // boons (stat upgrades) were removed
   if (!MODAL) { triggerTransition(() => load(nx)); return; }
   paused = 1; modalMode = "boon"; pendingNextLv = nx;
   boonChoices = [...BOONS].sort(() => R() - 0.5).slice(0, 3);
@@ -144,21 +105,21 @@ function openBossRushModal() {
 // Pause menu tabs
 const prog = () => {
   const hrs = Math.floor(STATS.playSec / 3600), mins = Math.floor((STATS.playSec % 3600) / 60);
-  return `<p>Deepest depth: <b>${sv}</b> / 90 · Coins: <b>${p.gd}</b> · Fragments: <b>${fragments.length}/9</b> · ${DIFFS[diff].n}${ngp ? " · NG+" + ngp : ""}<br>Hand: ${p.w.n}${p.s ? " · Stored: " + p.s.n : ""}</p>
+  return `<p>Deepest depth: <b>${sv}</b> / 90 · Coins: <b>${p.gd}</b> · Fragments: <b>${fragments.length}/9</b> · ${DIFFS[diff].n}${ngp ? " · NG+" + ngp : ""}<br>Sword: ${p.w.n}</p>
   <p class="muted">Slain: ${STATS.kills} · Bosses: ${STATS.bosses} · Parries: ${STATS.parries} · Fusions: ${STATS.fusions} · Time: ${hrs}h ${mins}m</p>
   ${boons.length ? `<p><b>Active Boons:</b> ${boons.map(id => BOONS.find(b => b.id === id)?.n || id).join(", ")}</p>` : ""}
   <p class="muted">Pick any unlocked trial to jump there. <b>V</b> marks Virgil’s planned visits.</p>` +
   CI.map((c, k) => `<div class='row'><span style='color:${c[2]}'>${RM[k]} ${c[0]}</span>` +
     [...Array(10)].map((_, j) => {
       const i = k * 10 + j + 1;
-      const isV = va && vp[k]?.includes(j + 1) && j % 5 !== 4;
+      const isV = false;
       return `<button data-l='${i}' class='${i === lv ? "cur" : ""}'${i > sv ? " disabled" : ""}>${j % 5 === 4 ? "☠" : (j + 1) + (isV ? "ᵛ" : "")}</button>`;
     }).join("") + "</div>").join("");
 };
 
 const best = () => {
   const eHtml = EN.map(e => {
-    const k = e[0].toLowerCase(), seenE = DISC.enemies[k];
+    const k = e[2] || e[0].toLowerCase(), seenE = DISC.enemies[k];
     return `<p class='bitem' data-bs='${k}'><b>${seenE ? e[0] : "???"}</b> (${STATS.byEnemy[k] || 0} slain) — ${seenE ? e[1] : "Encounter this demon in Hell to reveal its entry."}</p>`;
   }).join("");
   const bHtml = BD.map((d, i) => {
@@ -203,10 +164,7 @@ const sett = () => {
   </div>`;
 };
 
-const lore = () => `<h3>Book of Life Fragments (${fragments.length} / 9)</h3>
-  <p>${CI.map((c, k) => fragments.includes(k) ? `<b style='color:${c[2]}'>[${RM[k]} ${c[0]}]</b>` : `[${RM[k]} ?]`).join(" · ")}</p>
-  <h3>The Descent</h3>` + PRO.map(t => `<p>${t}</p>`).join("") +
-  `<h3>The Nine Circles</h3>` + CI.map((c, k) => `<p><b style='color:${c[2]}'>${RM[k]} · ${c[0]}</b><br>${CL[k]}<br><i>Guarded by ${BS[k][0]} and ${BS[k][1]}.</i></p>`).join("");
+const lore = () => { loreReload(); return loreHTML(); };
 
 function saveSet() {
   sSet("infs", JSON.stringify(SET));
@@ -316,7 +274,7 @@ MC.onclick = e => {
     if (raw) { try { importSave(raw); tab(0); showTitle(); } catch (err) { alert("Invalid save JSON"); } }
   } else if (d.s === "rs") {
     if (d.c) {
-      sv = cl = 1; va = 0; adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = FIST; p.s = null; boons = []; fragments = []; ngp = 0; kitReset(); diff = "normal";
+      sv = cl = 1; va = 0; lootReset(); lootSave(); adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = SWD; p.s = null; boons = []; fragments = []; ngp = 0; kitReset(); diff = "normal";
       sav(); toTitle();
     } else { d.c = 1; b.textContent = "Tap again to erase Slot " + (slotIdx + 1); }
   } else if (d.s) {
@@ -520,7 +478,7 @@ document.getElementById("exitBtn").onclick = exitGame;
 document.getElementById("continueGame").onclick = () => { SFX.unlock(); SFX.ui(); go0(); };
 document.getElementById("pilgrimBtn").onclick = () => { SFX.unlock(); SFX.ui(); openReliquary(); };
 document.getElementById("bossRushBtn").onclick = () => { SFX.unlock(); SFX.ui(); openBossRushModal(); };
-document.getElementById("forgeBtn").onclick = () => { SFX.unlock(); SFX.ui(); openForgeModal(); };
+{ const fb = document.getElementById("forgeBtn"); if (fb) fb.remove(); }
 document.getElementById("achBtn").onclick = () => { SFX.unlock(); SFX.ui(); openAchModal(); };
 document.getElementById("introGame").onclick = () => { SFX.unlock(); SFX.ui(); paused = 1; PR.hidden = false; };
 document.getElementById("menuHelp").onclick = () => {
@@ -626,4 +584,4 @@ document.addEventListener("pointerover", ev => {
   if (!b || b === lastHoverBtn || b.disabled || ev.pointerType === "touch") return;
   lastHoverBtn = b; SFX.hover();
 });
-document.addEventListener("pointerout", ev => { if (ev.target.closest && ev.target.closest("button") === lastHoverBtn && !lastHoverBtn.contains(ev.relatedTarget)) lastHoverBtn = null; });
+document.addEventListener("pointerout", ev => { if (ev.target.closest && ev.target.closest("button") === lastHoverBtn && lastHoverBtn && !lastHoverBtn.contains(ev.relatedTarget)) lastHoverBtn = null; });

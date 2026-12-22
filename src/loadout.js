@@ -41,10 +41,10 @@ function kitLoad() {
 function kitSave() { if (mode === "run") return; sSet(slotKey("inf_kit"), JSON.stringify({ k: kit.k, sc: kit.sc, got: kit.got })); }
 function kitReset() { kit = kitNew(); kitFx = []; kitSave(); }
 
-function kitWeaponMul() { return 1 + kit.sc.wrath * 0.12; }
-function kitMaxHp() { return kit.sc.faith * 15; }
-function kitCdMul() { return 1 - Math.min(0.4, kit.sc.cunning * 0.08); }
-function kitDmg(base) { return base * (1 + ci * 0.25 + ngp * 0.15) * (1 + kit.sc.cunning * 0.2); }
+function kitWeaponMul() { return 1; }   // scrolls (stat upgrades) were removed
+function kitMaxHp() { return 0; }
+function kitCdMul() { return 1; }
+function kitDmg(base) { return base * (1 + ci * 0.25 + ngp * 0.15) ; }
 
 function kitStrike(e, d, kb = 0.4) {
   if (!e || e.dead || e.ghost) return;
@@ -220,10 +220,6 @@ function drawKitHud(x, y) {
     X.fillStyle = "#9b8c76"; X.font = "6px Cinzel,Georgia,serif"; X.textAlign = "left";
     X.fillText(keys[i], bx + 2, y + 7);
   }
-  X.textAlign = "left"; X.font = "6.5px Cinzel,Georgia,serif";
-  ["wrath", "cunning", "faith"].forEach((s, i) => {
-    X.fillStyle = SCROLLS[s].c; X.fillText(s[0].toUpperCase() + s.slice(1) + " " + kit.sc[s], x + 60, y + 6 + i * 8);
-  });
 }
 
 // ----- modals -----
@@ -259,6 +255,7 @@ function openSkillModal(nx) {
 }
 
 function takeScroll() {
+  return;   // scrolls were removed
   if (!kit.got.includes(lv)) kit.got.push(lv);
   if (!MODAL) { kit.sc.wrath++; kitSave(); return; }
   paused = 1; modalMode = "scroll";
@@ -288,7 +285,7 @@ function applyScroll(s) {
 // load() hook: place this trial's scroll if it has not been taken on this save.
 function kitPlaceScroll() {
   kitFx = [];
-  if (boss) return;
+  if (boss || 1) return;
   if (mode === "run") { dr.push({ x: (LW * 0.55) | 0, sc: 1 }); return; } // a Pilgrimage: a scroll in every stage
   if (mode !== "descent" || !SCROLL_TRIALS.includes(n) || kit.got.includes(lv)) return;
   dr.push({ x: (LW * 0.55) | 0, sc: 1 });

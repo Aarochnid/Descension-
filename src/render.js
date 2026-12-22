@@ -23,10 +23,10 @@ function slot(x, y, w, l) {
     X.fillStyle = "#b8a890";
     X.font = "6.5px Cinzel,Georgia,serif";
     X.fillText(w.ps.map(q => PS[q] + (q === "leech" ? "+" + Math.round((w.lc || 0) * 100) + "%" : "")).join(" · "), x + 9, y + 17.5);
-  } else if (w === FIST) {
-    X.fillStyle = "#9b8c76";
+  } else if (w && w.k === "sword") {
+    X.fillStyle = "#b8a890";
     X.font = "6.5px Cinzel,Georgia,serif";
-    X.fillText(`DMG ${Math.round(FIST.d + ci * 1.5)} · Unbreakable`, x + 9, y + 17.5);
+    X.fillText(`DMG ${w.d.toFixed(1)} · Hit ${swHitRatePct()}% · LS ${swLsPct()[0]}%`, x + 9, y + 17.5);
   }
   if (w && w.mu && isFinite(w.mu)) {
     X.fillStyle = "#000";
@@ -866,10 +866,18 @@ function drawTitleStorm() {
 }
 
 function drawProjectile(o) {
+  if (o.lc) { drawLucProj(o); return; }
+  if (o.pk === "npk") { npProjDraw(o); return; }
   if (o.pk === "mdebris") { drawDebris(o); return; }
   if (o.pk === "cacid") { drawAcid(o); return; }
   if (o.pk === "pcoin") { drawPluCoin(o); return; }
   if (o.pk === "fbolt") { drawFurBolt(o); return; }
+  if (o.pk === "gwave") { drawGerWave(o); return; }
+  if (o.pk === "mfire") { malDrawFire(o); return; }
+  if (o.pk === "adebris") { drawIceDebris(o); return; }
+  if (o.pk === "ispike") { drawIceSpike(o); return; }
+  if (o.pk === "awave") { drawIceWave(o); return; }
+  if (o.pk === "aboulder") { drawIceBoulder(o); return; }
   if (o.pk === "mspike" || o.pk === "narrow") { drawVioProj(o); return; }
   const pk = o.pk || "flame";
   const hc = SET.hcProj;
@@ -1197,14 +1205,19 @@ function argDraw(e, y, front) {
 
 function dE(e) {
   if (Math.abs(e.x - cam - W / 2) > W / 2 + 70) return;
+  if (e.lcl) { lucCloneDraw(e); return; }
+  if (e.nx && !e.boss) { npcDraw(e); return; }
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
-  const fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
+  const luc = e.boss && e.luc, ant = e.boss && e.ant, mal = e.boss && e.mal, ger = e.boss && e.ger, fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
   if (arg && e.hid) return;
   if (e.boss && (e.mnt || e.nes)) { vioDraw(e); return; }
-  const k = fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
+  const k = luc ? LC_K : ant ? AN_K : mal ? MAL_K : ger ? GER_K : fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
   const anim = e.m === "walk" ? 5 : 11;
   const fr = ((tm + (e.x | 0)) / anim | 0) & 7;
-  const s = fur ? (e.stagger > 0 ? mkFur(e.fur, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkFur(e.fur, "hurt", 0) : mkFur(e.fur, e.blk > 0 ? "block" : e.am || "idle", e.af | 0))
+  const s = luc ? lucSprite(e) : ant ? (e.stagger > 0 ? mkAnt("hurt", 1) : mkAnt(e.am || "idle", e.af | 0))
+    : mal ? mkMal(e.stagger > 0 ? "stag" : e.am || "idle", e.af | 0)
+    : ger ? mkGer(e.am || "idle", e.af | 0)
+    : fur ? (e.stagger > 0 ? mkFur(e.fur, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkFur(e.fur, "hurt", 0) : mkFur(e.fur, e.blk > 0 ? "block" : e.am || "idle", e.af | 0))
     : cer ? (e.stagger > 0 ? mkCer(e.cer, "stag", 0) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkCer(e.cer, "hurt", (e.hurtT >> 2) & 1) : mkCer(e.cer, e.am || "idle", e.af | 0))
     : plu ? (e.stagger > 0 ? mkPlu("hurt", 1) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkPlu("hurt", 0) : mkPlu(e.am || "idle", e.af | 0))
     : min ? (e.stagger > 0 ? mkMin("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMin("hurt", 0) : mkMin(e.am || "idle", e.af | 0))
@@ -1224,7 +1237,7 @@ function dE(e) {
     X.restore();
   }
 
-  if (e.boss && !cer && (arg ? (e.rg || e.arg === 3 || e.am === "dash") : (e.rg || e.form >= 2 || e.chg > 0))) {
+  if (e.boss && !cer && !ger && !mal && !ant && !luc && (arg ? (e.rg || e.arg === 3 || e.am === "dash") : (e.rg || e.form >= 2 || e.chg > 0))) {
     X.save();
     X.globalAlpha = 0.22 + 0.1 * Math.sin(tm / 5);
     X.fillStyle = e.a || "#c22";
@@ -1253,12 +1266,20 @@ function dE(e) {
   if (cer) cerFx(e);
   if (plu) pluFx(e);
   if (fur) furFx(e, y);
+  if (ger) gerFx(e, y);
+  if (mal) malFx(e, y);
+  if (ant) antFx(e);
+  if (luc) { lucFx(e); lucTrail(e); }
   const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : 1;
   if (va > 0.02) {
     if (va < 1) { X.save(); X.globalAlpha = va; }
-    if (min) dsMin(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    if (luc) { dsLuc(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed, e.al == null ? 1 : e.al); lucFg(e); }
+    else if (ant) { dsAnt(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed); antFg(e); }
+    else if (min) dsMin(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
     else if (cer) dsCer(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
     else if (plu) dsPlu(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    else if (ger) dsGer(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    else if (mal) dsMal(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
     else ds(s, e.x + ox, y, e.f, k, e.fl > 0 && !SET.flashRed);
     if (va < 1) X.restore();
   }
@@ -1290,6 +1311,8 @@ function dE(e) {
   }
   if (e.chill > 0) { X.fillStyle = "#8be6f0"; X.fillRect(e.x - 4, y - e.h - 12, 3, 3); }
   if (e.bn > 0) { X.fillStyle = "#f80"; X.fillRect(e.x + 1, y - e.h - 12, 3, 3); }
+  if (e.bld > 0) { X.fillStyle = "#c01830"; X.fillRect(e.x - 4, y - e.h - 12, 3, 3); }
+  if (e.acd > 0) { X.fillStyle = "#8ee020"; X.fillRect(e.x + 6, y - e.h - 12, 3, 3); }
 }
 
 const SW = { claw: [-1.05, 1.65], cleaver: [-2.65, 1.05], scythe: [-2.45, 2.35], spear: [-0.25, 0.25], whip: [-2.8, 2.2], greatsword: [-2.8, 1.15], relic: [-1.6, 2.15] };
@@ -1308,14 +1331,17 @@ function slash(w) {
   const ps = w.ps || [];
   const weaponGlow = { claw: "#c33b4c", cleaver: "#c9aeb0", scythe: "#b9a2c6", spear: "#8bb4c2", whip: "#db6780", greatsword: "#e78546" };
   let pale = "#f4e3cd", crimson = weaponGlow[w.k] || "#b52e45", deep = "#32131d";
+  if (w.k === "sword") { const F = w.fx || ["#2a2630", "#9a90a0", "#f4eef8"]; deep = F[0]; crimson = F[1]; pale = F[2]; }
   if (ps.includes("burn")) { crimson = "#ff5a2a"; pale = "#ffd86a"; }
   else if (ps.includes("frost")) { crimson = "#4aa8d8"; pale = "#d6f5ff"; }
   else if (ps.includes("crit") || p.combo === 2) { crimson = "#d89a28"; pale = "#fff2b2"; }
 
   X.save();
-  X.translate(p.x + p.f * 4, p.y - 28);
+  const sv = dtVariant(w);   // h = horizontal cut, v = vertical cut, u = rising cut, p = pierce, d = plunge
+  X.translate(p.x + p.f * 4, p.y - 25);
   X.scale(p.f * DANTE_SCALE, DANTE_SCALE);
   if (p.atkDir === "up") X.rotate(-0.85);
+  else if (sv === "v" && (w.k === "claw" || w.k === "whip")) X.rotate(0.85);
   X.lineCap = "square"; X.lineJoin = "miter";
 
   if (w.k === "claw") {
@@ -1340,7 +1366,15 @@ function slash(w) {
     X.beginPath(); X.moveTo(4, -4); X.bezierCurveTo(reach * 0.45, -reach * 0.8, reach * 0.68, reach * 0.65, reach, -reach * 0.18); X.stroke();
     X.fillStyle = pale; X.globalAlpha = fade;
     X.beginPath(); X.arc(reach, -reach * 0.18, 2, 0, Math.PI * 2); X.fill();
-  } else if (w.k === "cleaver" || w.k === "greatsword" || w.k === "scythe") {
+  } else if (sv === "h" && (w.k === "sword" || w.k === "cleaver" || w.k === "greatsword" || w.k === "scythe")) {
+    // horizontal cut: a flat crescent that sweeps from behind Dante across the front
+    const reachH = r * (0.2 + 0.8 * swing), sw2 = Math.max(0.15, swing);
+    for (const [lw, col, al] of [[7, deep, 0.25], [3.4, crimson, 0.82], [1.2, pale, 0.95]]) {
+      X.globalAlpha = al * fade; X.strokeStyle = col; X.lineWidth = lw * (0.5 + sw2 * 0.6);
+      X.beginPath(); X.moveTo(-r * 0.32 * sw2, -6 + 4 * sw2); X.quadraticCurveTo(reachH * 0.35, -13 * sw2 - 2, reachH, 3 + 2 * sw2); X.stroke();
+    }
+    if (swing > 0.72) { X.globalAlpha = fade * (swing - 0.5) * 1.7; X.strokeStyle = pale; X.lineWidth = 1.2; X.beginPath(); X.moveTo(reachH - 3, -1); X.lineTo(reachH + 4, 5); X.moveTo(reachH - 2, 6); X.lineTo(reachH + 3, 0); X.stroke(); }
+  } else if (w.k === "sword" || w.k === "cleaver" || w.k === "greatsword" || w.k === "scythe") {
     const start = w.k === "scythe" ? -2.9 : -2.5;
     const span = w.k === "scythe" ? 4.5 : w.k === "greatsword" ? 3.6 : 3.1;
     const end = start + span * swing;
@@ -1369,30 +1403,33 @@ function af(i, x, y, f, sx = 1, sy = 1) {
 }
 
 function dPa() {
-  const w = p.w, f = p.f;
-  let i, sx = 1, sy = 1, dx = 0, dy = 0;
-  if (p.roll > 0) i = DSH[Math.min(4, (14 - p.roll) / 14 * 5 | 0)];
-  else if (p.atk > 0) i = PUN[Math.min(5, (12 - p.atk) / 12 * 6 | 0)];
-  else if (p.y < pFloor()) i = p.vy < -6 ? JMP[0] : p.vy < -1.5 ? JMP[1] : p.vy < 1.5 ? JMP[2] : JMP[3];
-  else if (p.ld > 0) i = JMP[4];
-  else if (Math.abs(p.vx) > 0.8) i = RUN[(tm / (p.rn > 25 ? 3 : 5) | 0) & 7];
-  else i = IDL[(tm / 14 | 0) & 3];
+  const w = p.w, f = p.f, two = DT_TWO[w.k] ? 1 : 0;
+  let st, fr = 0, v = "", t = 0, sx = 1, sy = 1, dx = 0, dy = 0;
+  if (p.roll > 0) { st = "dash"; fr = Math.min(4, (14 - p.roll) / 14 * 5 | 0); }
+  else if (p.atk > 0) { st = "atk"; v = dtVariant(w); t = Math.max(0, Math.min(0.999, (12 - p.atk) / 12)); fr = t * 8 | 0; }
+  else if (p.plunge) { st = "plunge"; v = dtVariant(w); fr = (tm / 4 | 0) & 1; }
+  else if (p.parry > 0) { st = "parry"; fr = p.parry > 5 ? 0 : 1; }
+  else if (p.guard > 0) { st = "guard"; fr = (tm / 20 | 0) & 1; }
+  else if (p.y < pFloor()) { st = "jump"; fr = p.vy < -6 ? 0 : p.vy < -1.5 ? 1 : p.vy < 1.5 ? 2 : 3; }
+  else if (p.ld > 0) st = "land";
+  else if (Math.abs(p.vx) > 0.8) { st = p.rn > 25 ? "run" : "walk"; fr = (tm / (p.rn > 25 ? 4 : 6) | 0) & 7; }
+  else { st = "idle"; fr = (tm / 14 | 0) & 3; }
+  const sp = dtSprite(st, fr, v, two);
 
-  if (p.roll > 0) { sx = 1.1; sy = 0.84; dx = f * 2.5; dy = 1; }
-  else if (p.atk > 0) { const a = (12 - p.atk) / 12, pulse = Math.sin(a * Math.PI); sx = 1 + 0.045 * pulse; sy = 1 - 0.035 * pulse; dx = f * (2.6 * pulse - (a < 0.2 ? 2 : 0)); dy = -1.2 * pulse; }
-  else if (p.y < pFloor()) { sx = 0.96; sy = 1.05; }
-  else if (p.ld > 0) { sx = 1.08; sy = 0.9; }
+  if (p.roll > 0) { sx = 1.04; sy = 0.96; }
+  else if (p.atk > 0) { const pulse = Math.sin(t * Math.PI); sx = 1 + 0.03 * pulse; sy = 1 - 0.02 * pulse; }
+  else if (p.ld > 0) { sx = 1.06; sy = 0.92; }
 
-  if (p.atk > 0 || p.plunge) slash(w);
+  if (p.atk > 0 || p.plunge) slash(p.atk > 0 && p.extM > 1 ? Object.assign({}, w, { r: w.r * p.extM }) : w);
   X.save();
   if (p.inv > 0 && p.inv % 8 < 3) X.globalAlpha = 0.72;
   if (p.roll > 0) {
-    X.globalAlpha *= 0.16; af(i, p.x - f * 12, p.y, f, sx, sy);
-    X.globalAlpha *= 0.55; af(i, p.x - f * 6, p.y, f, sx, sy);
+    X.globalAlpha *= 0.16; dtBlit(X, sp, p.x - f * 14, p.y, f, sx, sy);
+    X.globalAlpha *= 0.55; dtBlit(X, sp, p.x - f * 7, p.y, f, sx, sy);
     X.globalAlpha = 1;
     if (p.inv > 0 && p.inv % 8 < 3) X.globalAlpha = 0.72;
   }
-  af(i, p.x + dx, p.y + dy, f, sx, sy);
+  dtBlit(X, sp, p.x, p.y, f, sx, sy);
 
   // Golden curse shackles & guard/parry arc
   if (p.gold > 0) {
@@ -1406,23 +1443,30 @@ function dPa() {
   if (p.parry > 0 || p.guard > 0) {
     X.strokeStyle = p.parry > 0 ? "#ffe07a" : "#b8a890";
     X.lineWidth = p.parry > 0 ? 2.5 : 1.5;
-    X.beginPath(); X.arc(p.x + f * 6, p.y - 24, 18, f > 0 ? -1.1 : Math.PI - 1.1, f > 0 ? 1.1 : Math.PI + 1.1); X.stroke();
+    X.beginPath(); X.arc(p.x + f * 8, p.y - 24, 19, f > 0 ? -1.1 : Math.PI - 1.1, f > 0 ? 1.1 : Math.PI + 1.1); X.stroke();
   }
 
   if (w !== FIST) {
+    let ang;
+    if (st === "atk") ang = dtWAng(w, v, (fr + 0.5) / 8);
+    else if (st === "plunge") ang = dtWAng(w, v, 0.45);
+    else ang = (dtRestAng[st] != null ? dtRestAng[st] : 0.42) + (st === "idle" ? Math.sin(tm / 16 + p.x) * 0.035 : 0);
     X.save();
-    X.translate(p.x + dx + f * (HND[i][0] - AXC) / 2 * DANTE_SCALE * sx, p.y + dy + (HND[i][1] - CH + 1) / 2 * DANTE_SCALE * sy);
+    const back = st === "idle" || st === "walk" || st === "land" ? 3 : 0;   // the held sword sits a little further behind Dante
+    X.translate(p.x + f * (sp.hand[0] * DT_SC * sx - back), p.y + sp.hand[1] * DT_SC * sy);
     X.scale(f * DANTE_SCALE * sx, DANTE_SCALE * sy);
-    X.rotate(p.atk > 0 ? sa(w) : 0.42 + Math.sin(tm / 16 + p.x) * 0.035);
+    X.rotate(ang);
     X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w));
     X.drawImage(ws(w).cv, -32, -56, 64, 64);
+    if (w.k === "sword" && SWS.rel) { try { swAura(X, SWS.rel, tm); } catch (e) {} }
     X.restore();
   }
   X.restore();
 }
 
 function dP() {
-  if (atlOK === 1) { dPa(); dShock(); return; }
+  if (p.hidden) return;
+  { dPa(); dShock(); return; }
   const air = p.y < pFloor(), m = p.roll > 0 ? "dash" : p.atk > 0 ? "atk" : air ? "walk" : p.rn > 25 ? "run" : Math.abs(p.vx) > 0.8 ? "walk" : "idle";
   const fr = m === "dash" ? 0 : m === "atk" ? Math.min(7, (12 - p.atk) / 12 * 8 | 0) : air ? 2 : (tm / (m === "run" ? 4 : m === "walk" ? 6 : 12) | 0) & 7;
   if (p.atk > 0) slash(p.w);
@@ -1444,15 +1488,15 @@ function dP() {
 // Midas's grab: a big button prompt, an escape meter that fills with taps, and a crush timer.
 function drawGrabPrompt() {
   const g = p.grab;
-  if (!g || g.snare || g.min || g.drag) return;
-  const dv = !!g.dev, jd = !!g.judge, sed = !!g.sed || jd, ac = dv ? "#d8e070" : jd ? "#e8dcf6" : sed ? "#ff7ab8" : "#ffe07a", ac2 = dv ? "#8a9a2a" : jd ? "#a58ad8" : sed ? "#ff3a8c" : "#e0b030";
+  if (!g || g.snare || g.min || g.drag || g.mal) return;
+  const dv = !!g.dev, jd = !!g.judge, an = !!g.ant, sed = !!g.sed || jd, ac = dv ? "#d8e070" : jd ? "#e8dcf6" : sed ? "#ff7ab8" : "#ffe07a", ac2 = dv ? "#8a9a2a" : jd ? "#a58ad8" : sed ? "#ff3a8c" : "#e0b030";
   const lab = (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, ""), cx = W / 2, cy = 64;
   const pulse = g.pop > 0 ? 1.22 : 1 + Math.sin(tm / 6) * 0.05;
   X.save();
   X.fillStyle = "#0a0405cc"; X.fillRect(cx - 66, cy - 30, 132, 76);
   X.strokeStyle = dv ? "#a6b03a" : jd ? "#cdb8ee" : sed ? "#ff7ab8" : "#c9a227"; X.lineWidth = 1; X.strokeRect(cx - 65.5, cy - 29.5, 131, 75);
   X.textAlign = "center"; X.fillStyle = ac; X.font = "8px Cinzel,Georgia,serif";
-  X.fillText(dv ? "DEVOURED! MASH TO ESCAPE!" : g.coil ? "COILED! MASH TO ESCAPE!" : g.fur ? "CARRIED! MASH TO BREAK FREE!" : jd ? "RESIST THE JUDGEMENT!" : sed ? "RESIST HER! MASH!" : "MASH TO BREAK FREE!", cx, cy - 18);
+  X.fillText(g.lab ? g.lab : dv ? "DEVOURED! MASH TO ESCAPE!" : an ? "CRUSHED! MASH TO ESCAPE!" : g.coil ? "COILED! MASH TO ESCAPE!" : g.fur ? "CARRIED! MASH TO BREAK FREE!" : jd ? "RESIST THE JUDGEMENT!" : sed ? "RESIST HER! MASH!" : "MASH TO BREAK FREE!", cx, cy - 18);
   X.translate(cx, cy + 3); X.scale(pulse, pulse);
   X.fillStyle = g.pop > 0 ? (jd ? "#7a5ab8" : sed ? "#b83c78" : "#b8821c") : (jd ? "#35244f" : sed ? "#5a1038" : "#5a1a10"); X.beginPath(); X.arc(0, 0, 13, 0, 7); X.fill();
   X.strokeStyle = ac; X.lineWidth = 2; X.beginPath(); X.arc(0, 0, 13, 0, 7); X.stroke();
@@ -1462,6 +1506,7 @@ function drawGrabPrompt() {
   X.fillStyle = "#000"; X.fillRect(cx - 55, cy + 21, 110, 7);
   X.fillStyle = ac2; X.fillRect(cx - 54, cy + 22, 108 * Math.min(1, g.prog / 100), 5);
   if (g.coil) return;
+  if (an) { const k = Math.min(1, g.ticks / 12); X.fillStyle = "#000"; X.fillRect(cx - 55, cy + 31, 110, 3); X.fillStyle = k > 0.6 ? "#ff4040" : "#9ad8ff"; X.fillRect(cx - 54, cy + 31.5, 108 * k, 2); return; }
   X.fillStyle = "#000"; X.fillRect(cx - 55, cy + 31, 110, 3);
   X.fillStyle = g.t / g.max > 0.7 ? "#ff4040" : "#a11"; X.fillRect(cx - 54, cy + 31.5, 108 * Math.max(0, 1 - g.t / g.max), 2);
 }
@@ -1499,7 +1544,7 @@ function drawWinEpilogue() {
   X.fillText("Lucifer’s ledger lies shattered on the ice of Cocytus.", W / 2, 76);
   X.fillText(`Book of Life Fragments Reclaimed: ${fragments.length} / 9`, W / 2, 92);
   X.fillStyle = "#f2d68a";
-  X.fillText(fragments.length >= 9 ? "Beatrice’s name shines whole again. Together you ascend toward the stars." : "Beatrice’s name is torn free from the dark—yet fragments still echo below.", W / 2, 110);
+  X.fillText(fragments.length >= 9 ? "Past Lucifer the way down becomes the way up. Dante climbs toward the living world." : "Lucifer has fallen—yet fragments of the Ledger still echo below.", W / 2, 110);
 
   // Draw Dante & radiant Beatrice sprite
   dP();
@@ -1600,6 +1645,8 @@ function draw() {
     const y = G - 14 + Math.sin(tm / 10 + d.x) * 2;
     if (d.g) ds(coin(), d.x, y + 14, 1);
     else if (d.o) ds(orb(), d.x, y + 14, 1);
+    else if (d.rel) { const ic = relicIcon(d.rel, 1), cc = RELIC[d.rel].c; X.save(); X.globalCompositeOperation = "lighter"; X.globalAlpha = 0.3 + 0.15 * Math.sin(tm / 7); X.fillStyle = cc; X.beginPath(); X.arc(d.x, y + 2, 13, 0, 7); X.fill(); X.restore(); X.drawImage(ic, d.x - 12, y - 8 + Math.sin(tm / 10) * 2); }
+    else if (d.it) { const ic = itemIcon(d.it, 1), cc = itemDef(d.it).c; X.save(); X.globalCompositeOperation = "lighter"; X.globalAlpha = 0.22 + 0.1 * Math.sin(tm / 8); X.fillStyle = cc; X.beginPath(); X.arc(d.x, y + 8, 7, 0, 7); X.fill(); X.restore(); X.drawImage(ic, d.x - 8, y + Math.sin(tm / 9 + d.x) * 1.2); }
     else if (d.sc) drawScrollDrop(d, y);
     else {
       X.save();
@@ -1621,17 +1668,27 @@ function draw() {
   }
 
   if (vg) dV();
+  for (let i = acidRings.length - 1; i >= 0; i--) { const a = acidRings[i]; if (++a.t > 30) { acidRings.splice(i, 1); continue; }
+    X.save(); X.globalAlpha = 1 - a.t / 30; X.strokeStyle = "#8ee020"; X.lineWidth = 1.5; X.beginPath(); X.ellipse(a.x, G - 4, 6 + a.t * 2, 2 + a.t * 0.5, 0, 0, 7); X.stroke(); X.restore(); }
   drawCerDead();
   drawPluThrone();
   drawPluDead();
   drawLedges();
   drawCurseDoor();
   drawFurDead();
+  drawGerDead();
+  drawMalDead();
+  antMound();
+  drawAntDead();
+  lucThrone();
+  lucDeadDraw();
   drawVioDead();
-  en.forEach(dE);
+  portalDraw();
+  en.forEach(e => { if (e.echo) { X.save(); X.filter = "hue-rotate(170deg) saturate(1.3) brightness(1.1)"; dE(e); X.restore(); } else if (e.gld > 0) { X.save(); X.filter = "sepia(1) saturate(6) brightness(1.25) hue-rotate(-8deg)"; dE(e); X.restore(); } else dE(e); });
   drawKit();
   drawShat();
   for (const o of pj) drawProjectile(o);
+  lucBoomDraw();
   if (st !== "title") { if (goldStat) dGoldStat(); else dP(); }
 
   for (const f of fx) {
@@ -1641,6 +1698,7 @@ function draw() {
   }
   X.restore();
   { const fa = shatFlash(); if (fa) { X.save(); X.globalAlpha = fa; X.fillStyle = "#fff4ff"; X.fillRect(0, 0, W, H); X.restore(); } }
+  lucOverlay();
 
   // Foreground drifting embers & vignette
   for (let i = 0; i < 44; i++) {
@@ -1689,21 +1747,17 @@ function draw() {
   X.fillRect(129, 9, 34 * (1 - Math.min(1, p.dc / 40)), 6);
   X.strokeStyle = "#7a5e20"; X.strokeRect(128.5, 8.5, 35, 7);
 
-  slot(6, 21, p.w, "Hand");
-  slot(6, 47, p.s, "Q");
-  drawKitHud(6, 73);
+  slot(6, 21, p.w, "");
+  drawKitHud(6, 47);
 
   // HUD Top-Right (shifted left of #mb button at far top-right)
   X.textAlign = "right"; X.fillStyle = "#d8c9a3"; X.font = "8.5px Cinzel,Georgia,serif";
   X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - hudRX, 14);
-  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : mode === "run" ? runHudLine() : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
+  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : mode === "run" ? runHudLine() : mode === "endless" && endless ? `Endless · Wave ${endless.wave}` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
   X.fillStyle = "#e0b030";
   X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}` + (curse ? " · Cursed" : ""), W - hudRX, 36);
   drawTdoorHud();
-  if (streak >= 2) {
-    X.fillStyle = "#ffe07a";
-    X.fillText(`${streak}× Streak`, W - hudRX, 47);
-  }
+  if (streak >= 1 && mkShow) drawMultiKill();
 
   if (p.comboT > 0 && p.combo > 0) {
     X.textAlign = "left";
@@ -1733,23 +1787,30 @@ function draw() {
   const bosses = en.filter(e => e.boss);
   if (bosses.length === 1) {
     const b = bosses[0];
-    const two = !!b.mid; // Midas: two stacked health layers, one per phase
+    const two = !!b.mid || !!b.luc; // Midas: ONE bar with two layers, one per phase. Gold layer on top (phase I), red layer beneath (phase II)
     const half = b.mh / 2;
-    const f1 = two ? Math.max(0, Math.min(1, (b.hp - half) / half)) : Math.max(0, b.hp) / b.mh;
     X.fillStyle = "#000b"; X.fillRect(130, 245, 220, 9);
-    X.fillStyle = two ? "#d9a520" : "#a11"; X.fillRect(131, 246, 218 * f1, 7);
-    X.strokeStyle = "#c9a227"; X.strokeRect(130.5, 245.5, 219, 8);
     if (two) {
       const f2 = Math.max(0, Math.min(1, b.hp / half));
-      X.fillStyle = "#000b"; X.fillRect(130, 255, 220, 9);
-      X.fillStyle = "#a11"; X.fillRect(131, 256, 218 * f2, 7);
-      X.strokeStyle = b.mid === 2 ? "#ff5265" : "#6b5a2a"; X.strokeRect(130.5, 255.5, 219, 8);
-      X.font = "5.5px Cinzel,Georgia,serif"; X.textAlign = "left";
-      X.fillStyle = "#ffe07a"; X.fillText("I", 122, 252);
-      X.fillStyle = "#ff8a8a"; X.fillText("II", 120, 262);
+      const f1 = Math.max(0, Math.min(1, (b.hp - half) / half));
+      if (f1 > 0) {                                           // phase I: the gold layer drains, revealing the red layer under it
+        X.fillStyle = b.luc ? "#2a78d8" : "#a11"; X.fillRect(131, 246, 218, 7);
+        X.fillStyle = b.luc ? "#16407e" : "#6b1010"; X.fillRect(131, 251, 218, 2);
+        X.fillStyle = "#d9a520"; X.fillRect(131, 246, 218 * f1, 7);
+        X.fillStyle = "#f2cf62"; X.fillRect(131, 246, 218 * f1, 2);
+        X.fillStyle = "#8a6a14"; X.fillRect(131, 251, 218 * f1, 2);
+      } else {                                                // phase II: the red layer drains
+        X.fillStyle = b.luc ? "#2a78d8" : "#a11"; X.fillRect(131, 246, 218 * f2, 7);
+        X.fillStyle = b.luc ? "#8fd4ff" : "#d33"; X.fillRect(131, 246, 218 * f2, 2);
+      }
+    } else {
+      X.fillStyle = "#a11"; X.fillRect(131, 246, 218 * Math.max(0, b.hp) / b.mh, 7);
     }
+    const ph2 = b.mid === 2 || b.ph === 2;
+    X.strokeStyle = two && ph2 ? (b.luc ? "#6bd2ff" : "#ff5265") : "#c9a227"; X.strokeRect(130.5, 245.5, 219, 8);
+    if (two) { X.font = "5.5px Cinzel,Georgia,serif"; X.textAlign = "right"; X.fillStyle = ph2 ? (b.luc ? "#8fd4ff" : "#ff8a8a") : "#ffe07a"; X.fillText(ph2 ? "II" : "I", 127, 252); }
     X.fillStyle = "#c9a227"; X.textAlign = "center"; X.font = "8px Cinzel,Georgia,serif";
-    X.fillText((b.bossName || BS[ci][n / 5 - 1]) + (two ? ` · Phase ${b.mid === 2 ? "II" : "I"}` : "") + (b.stagger > 0 ? " · STAGGERED" : ""), W / 2, 241);
+    X.fillText((b.bossName || BS[ci][n / 5 - 1]) + (two && !b.luc ? ` · Phase ${ph2 ? "II" : "I"}` : "") + (b.stagger > 0 ? " · STAGGERED" : ""), W / 2, 241);
   } else if (bosses.length > 1) {
     X.textAlign = "center"; X.fillStyle = "#c9a227"; X.font = "7px Cinzel,Georgia,serif";
     X.fillText(BS[ci][n / 5 - 1], W / 2, 229);
@@ -1779,12 +1840,15 @@ function draw() {
   if (p.shock > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffffff" : HOM_GOLD; X.fillText("ELECTROCUTED · " + (p.shock / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
   if (p.stun > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffffff" : "#c9b8c8"; X.fillText("STUNNED · " + (p.stun / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
   if (p.brn > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ffd36a" : "#ff7a26"; X.fillText("BURNING · " + (p.brn / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
+  if (p.bld > 0) { X.fillStyle = (tm >> 2) & 1 ? "#ff6070" : "#b01828"; X.fillText("BLEEDING · " + (p.bld / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
   if (p.psn > 0) { X.fillStyle = (tm >> 3) & 1 ? "#d8e070" : "#a6b03a"; X.fillText("POISONED · " + (p.psn / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
+  { const bl = Object.keys(p.buff || {}).filter(k => p.buff[k] > 0); for (const k of bl) { X.fillStyle = "#ffe9a8"; X.fillText(BUFF_N[k] + " · " + Math.ceil(p.buff[k] / 60) + "s", W / 2, sty); sty += 12; } }
+  if (p.acid > 0) { X.fillStyle = (tm >> 3) & 1 ? "#c8f060" : "#7ab030"; X.fillText("ACID · " + (p.acid / 60).toFixed(1) + "s", W / 2, sty); sty += 12; }
   if (p.guilty > 0) { X.fillStyle = (tm >> 3) & 1 ? "#ffffff" : "#cdb8ee"; X.fillText("GUILTY · " + (p.guilty / 60).toFixed(1) + "s · cannot damage or parry Minos", W / 2, sty); sty += 12; }
   drawGrabPrompt();
   if (mt > 0) X.fillText(msg, W / 2, 192);
   if (near) drawGroundComparison();
-  if (vgn) X.fillText("E — Speak with Virgil (Fuse, Mend & Reforge)", W / 2, H - 14);
+  if (lootNear) X.fillText(lootNear === 2 ? "E — Speak with Virgil’s Echo" : "E — Enter the Endless portal", W / 2, H - 14);
 
   if (toastCur) {
     X.fillStyle = "#12080ae6"; X.fillRect(W / 2 - 96, 26, 192, 24);
@@ -1795,7 +1859,7 @@ function draw() {
     X.fillText(toastCur.d, W / 2, 46);
   }
 
-  if (st === "dead") ov("THOU HAST FALLEN", mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0} — tap or press Enter (Embers are kept)` : "Tap the screen or press Enter — retry this trial" + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
+  if (st === "dead") ov("THOU HAST FALLEN", mode === "endless" ? "The Grinding ends — tap or press Enter (coins are kept)" : mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0} — tap or press Enter (Embers are kept)` : "Tap the screen or press Enter — retry this trial" + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
 
   if (trans > 0) {
     const a = trans > 14 ? (28 - trans) / 14 : trans / 14;
@@ -1815,10 +1879,13 @@ function dm() {
 
   if (tb === 1 && bestSel !== null) {
     if (typeof bestSel === "string") {
+      if (NP[bestSel]) { const q = npSprite(bestSel, 0, (T / 30 | 0) % 2 ? "walk" : "idle", (T / 6 | 0) & 7); g.drawImage(q.cv, 0, 0, q.cv.width, q.cv.height, -30, 16, 316, 260); return; }
       const s = mkE(bestSel, (T / 30 | 0) % 2 ? "walk" : "idle", (T / 6 | 0) & 7, 0, 0);
       g.drawImage(s.cv, 0, 0, 128, 128, 42, 44, 176, 176);
       return;
     } else if (typeof bestSel === "number" && DISC.bosses[bestSel]) {
+      if (bestSel === 17) { const a = mkLuc(0, "idle", (T / 12 | 0) % 6); g.drawImage(a.cv, 0, 0, a.cv.width, a.cv.height, 8, 28, 240, 208); return; }
+      if (bestSel === 16) { const a = mkAnt("idle", (T / 12 | 0) % 6); g.drawImage(a.cv, 0, 0, a.cv.width, a.cv.height, 8, 28, 240, 191); return; }
       const s = mkB(bestSel, (T / 30 | 0) % 2 ? "walk" : "idle", (T / 7 | 0) & 7, 1, 0);
       g.drawImage(s.cv, 0, 0, 128, 128, 28, 30, 200, 200);
       return;
@@ -1826,18 +1893,18 @@ function dm() {
   }
 
   const w = tb === 2 && p.w === FIST ? { k: "relic", c: "#e0b030", r: 48 } : p.w;
-  if (atlOK !== 1) return;
-  const fi = tb === 1 ? RUN[(T / 7 | 0) & 7] : tb === 2 ? PUN[Math.min(5, (T % 44) / 44 * 6 | 0)] : tb === 3 ? DSH[2] : IDL[(T / 14 | 0) & 3];
+  const pt = (T % 44) / 44, dv = w.k === "spear" ? "p" : "h", psc = 3;
+  const dsp = tb === 1 ? dtSprite("run", (T / 7 | 0) & 7, "", 0) : tb === 2 ? dtSprite("atk", Math.min(7, pt * 8 | 0), dv, DT_TWO[w.k] ? 1 : 0) : tb === 3 ? dtSprite("dash", 2, "", 0) : dtSprite("idle", (T / 14 | 0) & 3, "", 0);
   g.globalAlpha = 1;
-  g.drawImage(ATL, (fi % 7) * CW, (fi / 7 | 0) * CH, CW, CH, 18, 46, CW * 1.45, CH * 1.45);
-  const hx = 18 + HND[fi][0] * 1.45, hy = 46 + HND[fi][1] * 1.45, t = (T % 44) / 44, e = t * t * (3 - 2 * t);
+  dtBlit(g, dsp, 112, 212, 1, 1, 1, psc);
+  const hx = 112 + dsp.hand[0] * psc, hy = 212 + dsp.hand[1] * psc, t = pt, e = t * t * (3 - 2 * t);
   if (tb === 2) {
     g.save(); g.strokeStyle = w.c; g.lineWidth = 4; g.globalAlpha = Math.max(0, 1 - t * 1.1) * 0.65;
     g.beginPath(); g.arc(hx - 8, hy, (w.r || 20) * 2.5, -1.9, -1.9 + 3.8 * t); g.stroke(); g.restore();
   }
   g.save(); g.translate(hx, hy);
   if (w !== FIST) {
-    g.rotate(tb === 1 ? -0.6 + Math.sin(T / 18) * 0.15 : tb === 2 ? -1.7 + 4.4 * e : 0.5);
+    g.rotate(tb === 1 ? -0.6 + Math.sin(T / 18) * 0.15 : tb === 2 ? -1.7 + 4.4 * e : -2.2);
     g.scale(2.25 * weaponScale(w), 2.25 * weaponScale(w));
     g.drawImage(ws(w).cv, -32, -56, 64, 64);
   }
@@ -1867,4 +1934,25 @@ function dGoldStat() {
       X.putImageData(after, x0, y0);
     } catch (err) { /* keep the normal sprite */ }
   }
+}
+
+
+// Multi-kill banner: the chain's name pops in at the top-centre, with a 5 s countdown bar under it.
+function drawMultiKill() {
+  const n = streak, c = mkColor(n), t = mkShow.t, name = mkName(n);
+  const pop = t < 10 ? 1.5 - t * 0.05 : 1, cx = W / 2, cy = 40;
+  X.save();
+  X.textAlign = "center";
+  X.translate(cx, cy); X.scale(pop, pop);
+  X.globalAlpha = Math.min(1, (streakT + 20) / 40);
+  X.shadowColor = c; X.shadowBlur = n >= 3 ? 10 : 4;
+  X.font = `bold ${n >= 7 ? 17 : n >= 3 ? 14 : 11}px Cinzel,Georgia,serif`;
+  X.fillStyle = "#000"; X.fillText(name, 1, 1);
+  X.fillStyle = c; X.fillText(name, 0, 0);
+  X.shadowBlur = 0;
+  if (n >= 2) { X.font = "8px Cinzel,Georgia,serif"; X.fillStyle = "#d8c9a3"; X.fillText(`${n} kills`, 0, 11); }
+  const bw = 60, f = Math.max(0, streakT / MK_WINDOW);
+  X.fillStyle = "#0008"; X.fillRect(-bw / 2, 15, bw, 2);
+  X.fillStyle = c; X.fillRect(-bw / 2, 15, bw * f, 2);
+  X.restore();
 }

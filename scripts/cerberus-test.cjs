@@ -73,10 +73,11 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
+vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Cerberus: Gluttony 5 (Phase I) and Gluttony 10 (Phase II). Checks the entrances, every attack's parry / dodge rules, poison, imps, acid pools,
 // the devour mash, the 20% feed and its interrupt, the trial 10 mid-arena arrival, both rotting deaths, and that every pose frame builds.

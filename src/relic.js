@@ -1,0 +1,396 @@
+// ===== Dante's permanent sword and the six Boss Relics =====
+// The sword is always in hand, never drops, never breaks. Its damage is upgraded at Virgil's Echo; a Boss Relic (one at a time)
+// changes how it looks and fights. Every modifier is ADDITIVE on top of the base value (Hit Rate 80%, lifesteal 25% / 4% max HP).
+// Hit Rate is the chance a swing connects with a foe. A swing that misses does nothing: no damage, no on-hit effects, no lifesteal.
+
+var SWS = { lv: 0, rel: null, own: [] };         // upgrade level, active relic, relics ever acquired (never lost)
+const SW_BASE = { d: 13, r: 44, cd: 22, kb: 4.5, hr: 80, lsc: 25, lsh: 4 };
+const SW_MAX = 20, SW_STEP = 10;                  // +10% base damage per upgrade level
+const SW_EXT = { med: 0.30, high: 0.50 };         // slash extension tiers: reach bonus
+const SW_SWITCH = { gold: 100, blood: 3 };        // price of switching to / reactivating a relic (Imp's Blood is an Imp drop)
+
+// mod values are percentage points added to the base. dmg = % of base damage, dmgx = a final multiplier.
+const RELIC = {
+  midas: {
+    n: "Midas Palm", boss: "Midas", how: "Defeat Midas", c: "#e8b020", fx: ["#5a3a04", "#e0a010", "#fff0a0"],
+    mod: { dmg: 4, as: 2, hr: -11, lsc: -1, lsh: -1 },
+    lines: ["Slightly higher base damage (+4%)", "Attack speed +2%", "+30% gold drops", "Every 5 hits: 10% chance to turn the foe to gold (2 s, bosses 1 s)", "Lifesteal chance -1%, healing -1%", "Hit Rate -11%"]
+  },
+  cerberus: {
+    n: "Cerberus Tooth", boss: "Cerberus (Phase 2)", how: "Defeat Cerberus, Phase 2", c: "#8ee020", fx: ["#143a06", "#7ad020", "#e4ff90"],
+    mod: { dmg: -1.2, hr: 0, lsc: 4, lsh: 12 },
+    lines: ["25% on hit: Acidic damage for 3 s", "5% on hit: Acid Spray around the foe", "Lifesteal chance +4%, healing +12%", "Base damage -1.2%"]
+  },
+  tisiphone: {
+    n: "Venom of the Flaming Viper", boss: "Tisiphone", how: "Defeat Tisiphone", c: "#ff7a1c", fx: ["#5a1004", "#ff5a1a", "#ffe08a"],
+    mod: { as: 1.5, hr: -12.3 },
+    lines: ["5 hits on one foe ignite it for 5 s", "20% per slash: medium-range extension", "Attack speed +1.5%", "Hit Rate -12.3%", "Cannot burn foes that are immune to fire"]
+  },
+  argenti: {
+    n: "Crimson Thorned Flesh", boss: "Filippo Argenti (Phase 3)", how: "Defeat Filippo Argenti, Phase 3", c: "#c02038", fx: ["#3a0610", "#b01a30", "#ff8a94"],
+    mod: { dmg: 5, as: -1.5, hr: -7.5, lsc: 10, lsh: 16 },
+    lines: ["Base damage +5%", "10% on hit: Bleeding for 7 s", "25.7% per slash: high-medium-range extension", "Lifesteal chance +10%, healing +16%", "Attack speed -1.5%", "Hit Rate -7.5%"]
+  },
+  malacoda: {
+    n: "Chained Blade", boss: "Malacoda", how: "Defeat the last Malacoda", c: "#9a9088", fx: ["#26221e", "#8a8078", "#d8d0c4"],
+    mod: { dmg: -6.5, as: 1.3, hr: -10 },
+    ext: { chance: 30, bonus: 15 },
+    lines: ["30% per slash: extended slash, medium and high extensions +15%", "10% on hit: Bleeding", "10% on hit: Burning", "Attack speed +1.3%", "Base damage -6.5%", "Hit Rate -10%"]
+  },
+  lucifer: {
+    n: "Fallen Angel's Light", boss: "Lucifer", how: "Defeat Lucifer", c: "#ffe58a", fx: ["#7a5a10", "#ffd860", "#ffffff"],
+    mod: { dmgx: 1.5, as: 3, hr: 10, lsc: 20, lsh: 20 },
+    lines: ["Base damage ×1.5", "15% on hit: Burning for 7 s", "Hit Rate +10% (90%)", "Lifesteal 45% chance, 24% max HP", "Attack speed +3%"]
+  }
+};
+const RELIC_IDS = ["midas", "cerberus", "tisiphone", "argenti", "malacoda", "lucifer"];
+const pct1 = x => Math.round(x * 10) / 10;
+
+function swRelic() { return SWS.rel ? RELIC[SWS.rel] : null; }
+// Recompute the sword's live statistics from the upgrade level and the active relic.
+function swRecalc() {
+  const R0 = swRelic(), m = R0 ? R0.mod : {}, lv = Math.min(SW_MAX, SWS.lv | 0);
+  let dm = (1 + lv * SW_STEP / 100) * (1 + (m.dmg || 0) / 100);
+  if (m.dmgx) dm *= m.dmgx;
+  SWD.d = SW_BASE.d * dm;
+  SWD.hr = Math.max(0, Math.min(100, pct1(SW_BASE.hr + (m.hr || 0)))) / 100;
+  SWD.lsc = Math.max(0, Math.min(100, pct1(SW_BASE.lsc + (m.lsc || 0)))) / 100;
+  SWD.lsh = Math.max(0, pct1(SW_BASE.lsh + (m.lsh || 0))) / 100;
+  SWD.as = (m.as || 0) / 100;
+  SWD.cd = SW_BASE.cd; SWD.r = SW_BASE.r; SWD.kb = SW_BASE.kb;
+  SWD.rel = SWS.rel; SWD.rk = "sword_" + (SWS.rel || "base"); SWD.c = R0 ? R0.c : "#a99eaa";
+  SWD.n = R0 ? R0.n : "Dante's Sword"; SWD.fx = R0 ? R0.fx : null;
+}
+const swHitRatePct = () => pct1(SWD.hr * 100);
+const swLsPct = () => [pct1(SWD.lsc * 100), pct1(SWD.lsh * 100)];
+const swUpCost = () => SWS.lv >= SW_MAX ? 0 : 25 + 16 * SWS.lv + SWS.lv * SWS.lv;
+
+function swSave() { try { sSet(slotKey("inf_sw"), JSON.stringify(SWS)); } catch (e) {} }
+function swLoad() {
+  let o = null; try { o = JSON.parse(sGet(slotKey("inf_sw"), "null")); } catch (e) {}
+  SWS = { lv: 0, rel: null, own: [] };
+  if (o && typeof o === "object") {
+    SWS.lv = Math.max(0, Math.min(SW_MAX, o.lv | 0));
+    SWS.own = Array.isArray(o.own) ? o.own.filter(k => RELIC[k]) : [];
+    SWS.used = Array.isArray(o.used) ? o.used.filter(k => SWS.own.includes(k)) : [];
+    SWS.rel = o.rel && RELIC[o.rel] && SWS.own.includes(o.rel) ? o.rel : null;
+  }
+  swRecalc();
+}
+function swReset() { SWS = { lv: 0, rel: null, own: [] }; swRecalc(); swSave(); }
+
+// ---------- relics: acquiring, switching, upgrading ----------
+function swGrant(k) {   // the relic goes into the Special inventory; it is NOT activated: Dante must do that at Virgil's Echo
+  if (!RELIC[k] || SWS.own.includes(k)) return 0;
+  SWS.own.push(k); swSave(); lootSave();
+  say(`${RELIC[k].n} added to your Special inventory — summon Virgil to awaken it`);
+  fx.push({ x: p.x, y: p.y - 70, vx: 0, vy: -0.5, l: 120, c: RELIC[k].c, t: RELIC[k].n.toUpperCase() });
+  burst(p.x, p.y - 26, 26, RELIC[k].c); SFX.fuse && SFX.fuse();
+  return 1;
+}
+function swDropRelic(e, k) { if (!SWS.own.includes(k) && !dr.some(d => d.rel === k)) { dr.push({ x: e.x, rel: k }); say(`${RELIC[k].n} falls from the guardian`); } }
+function swCanSwitch() { return p.gd >= SW_SWITCH.gold && invCount("s_blood") >= SW_SWITCH.blood; }
+function swSwitch(k) {   // k = relic id, or null for the plain sword (free)
+  if (k === SWS.rel) return 0;
+  if (k) {
+    if (!SWS.own.includes(k)) return 0;
+    if (SWS.used && SWS.used.includes(k) && !swCanSwitch()) { say(`Needs ${SW_SWITCH.gold} coins and ${SW_SWITCH.blood} Imp’s Blood`); return 0; }
+    if (SWS.used && SWS.used.includes(k)) { p.gd -= SW_SWITCH.gold; invTake("s_blood", SW_SWITCH.blood); }   // the first awakening of a new relic is free
+    SWS.used = SWS.used || []; if (!SWS.used.includes(k)) SWS.used.push(k);
+  }
+  SWS.rel = k; swRecalc(); swSave(); lootSave();
+  burst(p.x, p.y - 26, 18, k ? RELIC[k].c : "#a99eaa"); SFX.fuse && SFX.fuse();
+  say(k ? `${RELIC[k].n} awakened` : "The sword returns to plain steel");
+  return 1;
+}
+function swUpgrade() {
+  const c = swUpCost();
+  if (!c || p.gd < c) return 0;
+  p.gd -= c; SWS.lv++; swRecalc(); swSave();
+  burst(p.x, p.y - 26, 14, "#e0b030"); SFX.fuse && SFX.fuse();
+  say(`Sword upgraded: damage ${SWD.d.toFixed(1)}`);
+  return 1;
+}
+// Which boss death hands over which relic (campaign only; Boss Rush and Endless echoes do not award relics).
+function relicOnKill(e) {
+  if (!e.boss || e.echo || e.lcl || mode !== "descent") return;
+  if (e.mid === 2) swDropRelic(e, "midas");
+  else if (e.cer === 2) swDropRelic(e, "cerberus");
+  else if (e.fur === 2) swDropRelic(e, "tisiphone");
+  else if (e.arg === 3) swDropRelic(e, "argenti");
+  else if (e.mal && !en.some(o => o !== e && o.mal && !o.dead)) swDropRelic(e, "malacoda");
+  else if (e.luc) swDropRelic(e, "lucifer");
+}
+
+// ---------- the swing: reach extension, Hit Rate, status effects, lifesteal ----------
+// Chooses this swing's reach multiplier (1 = normal). Tiers: medium +30%, high-medium +50%; the Chained Blade adds +15% to each.
+function swExt() {
+  const k = SWS.rel, R0 = swRelic(); if (!R0) return 1;
+  const add = k === "malacoda" ? R0.ext.bonus / 100 : 0;
+  if (k === "tisiphone" && R() < 0.20) return 1 + SW_EXT.med;
+  if (k === "argenti" && R() < 0.257) return 1 + SW_EXT.high;
+  if (k === "malacoda" && R() < R0.ext.chance / 100) return 1 + (R() < 0.5 ? SW_EXT.med : SW_EXT.high) + add;
+  return 1;
+}
+const SW_IMM = {
+  burn: e => e.t === "hound" || e.t === "wrath" || e.t === "lesser" || !!e.mal || e.fur === 2 || e.fur === 3,
+  acid: e => e.t === "fatdemon" || !!e.cer,
+  bleed: e => e.t === "wraith" || !!e.luc,
+};
+function swStatus(e, kind, frames) {
+  if (e.dead || e.lcl) return 0;
+  if (SW_IMM[kind] && SW_IMM[kind](e)) {
+    if (!(e.immT > 0)) { e.immT = 70; fx.push({ x: e.x, y: e.y - e.h - 8, vx: 0, vy: -0.5, l: 30, c: "#9a9aa8", t: "IMMUNE" }); }
+    return 0;
+  }
+  if (kind === "burn") { e.bn = Math.max(e.bn || 0, frames); e.bnx = e.boss ? Math.max(1, Math.round(e.mh * 0.003)) : Math.max(1, Math.round(e.mh * 0.02)); }
+  else if (kind === "bleed") e.bld = Math.max(e.bld || 0, frames);
+  else if (kind === "acid") e.acd = Math.max(e.acd || 0, frames);
+  return 1;
+}
+function swDot(e, frac, min, col) {
+  const d = Math.max(min, Math.round(e.mh * frac));
+  e.hp -= d; e.fl = 3;
+  burst(e.x, e.y - e.h * 0.5, 2, col);
+  return e.hp <= 0;
+}
+// per-frame ticking of the sword's damage-over-time statuses and the gold touch; returns 1 when the foe died
+function swTick(e) {
+  if (e.immT > 0) e.immT--;
+  if (e.bld > 0) {
+    e.bld--;
+    if (e.bt % 12 === 0) fx.push({ x: e.x + (R() - 0.5) * 8, y: e.y - R() * e.h * 0.6, vx: 0, vy: 0.6, l: 16, c: "#b01428" });
+    if (e.bld % 30 === 0 && swDot(e, e.boss ? 0.004 : 0.02, 2, "#b01428")) { kill(e); return 1; }
+  }
+  if (e.acd > 0) {
+    e.acd--;
+    if (e.bt % 9 === 0) fx.push({ x: e.x + (R() - 0.5) * 10, y: e.y - R() * e.h, vx: 0, vy: -0.3, l: 14, c: "#8ee020" });
+    if (e.acd % 30 === 0 && swDot(e, e.boss ? 0.004 : 0.025, 2, "#8ee020")) { kill(e); return 1; }
+  }
+  return 0;
+}
+function swGold(e) {   // the Midas touch: a short, never permanent, golden stillness
+  if (e.lcl || e.dead || e.gld > 0 || e.ent) return;
+  if (p.grab && p.grab.e === e) return;
+  e.gld = e.boss ? 60 : 120;
+  e.wu = 0; e.chg = 0;
+  burst(e.x, e.y - e.h / 2, 12, "#ffd04a");
+  fx.push({ x: e.x, y: e.y - e.h - 10, vx: 0, vy: -0.6, l: 40, c: "#ffd04a", t: "GOLD" });
+}
+function swAcidSpray(src) {
+  burst(src.x, src.y - src.h / 2, 16, "#8ee020");
+  fx.push({ x: src.x, y: src.y - src.h - 12, vx: 0, vy: -0.6, l: 36, c: "#8ee020", t: "ACID SPRAY" });
+  acidRings.push({ x: src.x, t: 0 });
+  for (const o of en) {
+    if (o === src || o.dead || o.ghost || Math.abs(o.x - src.x) > 64 || Math.abs(o.y - src.y) > 44) continue;
+    if (swStatus(o, "acid", 180)) { o.hp -= Math.max(1, Math.round(SWD.d * 0.4)); o.fl = 4; if (o.hp <= 0) kill(o); }
+  }
+}
+var acidRings = [];
+
+// A successful hit landed on e (damage dealt = d): the active relic's on-hit effects
+function swOnHit(e, d) {
+  const k = SWS.rel; p.shc = (p.shc | 0) + 1;
+  if (!k) return;
+  if (k === "midas") { if (p.shc % 5 === 0 && R() < 0.10) swGold(e); }
+  else if (k === "cerberus") { if (R() < 0.25) swStatus(e, "acid", 180); if (R() < 0.05) swAcidSpray(e); }
+  else if (k === "tisiphone") { e.bks = (e.bks | 0) + 1; if (e.bks >= 5) { e.bks = 0; if (swStatus(e, "burn", 300)) fx.push({ x: e.x, y: e.y - e.h - 8, vx: 0, vy: -0.6, l: 30, c: "#ff7a1c", t: "IGNITED" }); } }
+  else if (k === "argenti") { if (R() < 0.10) swStatus(e, "bleed", 420); }
+  else if (k === "malacoda") { if (R() < 0.10) swStatus(e, "bleed", 300); if (R() < 0.10) swStatus(e, "burn", 300); }
+  else if (k === "lucifer") { if (R() < 0.15) swStatus(e, "burn", 420); }
+}
+// Lifesteal, rolled on a successful hit; at most one activation per swing
+function swLifesteal() {
+  if (p.lsDone || R() >= SWD.lsc) return;
+  p.lsDone = 1;
+  const a = p.mhp * SWD.lsh;
+  heal(a);
+  fx.push({ x: p.x, y: p.y - 62, vx: 0, vy: -0.8, l: 34, c: "#e05a6a", t: "LIFESTEAL" });
+}
+
+// ---------- the sword's picture ----------
+// Painted at the weapon-sprite scale used by ws() (64 x 64 canvas units; the hand holds the grip near (32, 50), the blade points up).
+function swPaint(c, key) {
+  const PAL = {
+    base:      { b: ["#463e44", "#7c727a", "#a99eaa"], g: "#6e646c", gr: "#1b1318", gl: "#4a3640", po: "#7a7078" },
+    midas:     { b: ["#85560a", "#d49a18", "#ffe170"], g: "#e6b422", gr: "#33220a", gl: "#8a6418", po: "#f0c030" },
+    cerberus:  { b: ["#403c40", "#767078", "#a8a2a8"], g: "#66605a", gr: "#18140f", gl: "#3a4a24", po: "#7a7a70" },
+    tisiphone: { b: ["#3e363a", "#6e6068", "#9c8a90"], g: "#6a5658", gr: "#1b1214", gl: "#5a2a1e", po: "#80605a" },
+    argenti:   { b: ["#463e44", "#7c727a", "#a99eaa"], g: "#6e646c", gr: "#1b1318", gl: "#4a3640", po: "#7a7078" },
+    malacoda:  { b: ["#403a40", "#767078", "#aaa4aa"], g: "#6a645e", gr: "#1c1814", gl: "#3a3430", po: "#8a8278" },
+    lucifer:   { b: ["#e0b848", "#ffe9a0", "#fffdf0"], g: "#ffd860", gr: "#e8d49a", gl: "#fff2c0", po: "#fff0b0" },
+  }[key] || null;
+  const P = PAL || { b: ["#463e44", "#7c727a", "#a99eaa"], g: "#6e646c", gr: "#1b1318", gl: "#4a3640", po: "#7a7078" };
+  const out = "#120c10";
+  // outline
+  rc(c, out, 27.5, 4, 9, 38);
+  rc(c, out, 20, 41, 24, 5); rc(c, out, 29, 44, 6, 14); c.fillStyle = out; c.beginPath(); c.arc(32, 57.5, 3.4, 0, 7); c.fill();
+  // grip with a braided wrap
+  rc(c, P.gr, 30, 45, 4, 11);
+  for (let y = 46; y < 56; y += 2) { rc(c, P.gl, 30 + ((y >> 1) & 1), y, 3, 1); }
+  // pommel
+  c.fillStyle = P.po; c.beginPath(); c.arc(32, 57.5, 2.6, 0, 7); c.fill(); rc(c, P.b[0], 30.6, 58.4, 2.8, 1);
+  // crossguard: a plain bar with capped ends
+  rc(c, P.g, 21, 42.5, 22, 2.6); rc(c, P.g, 21, 41.6, 2, 4.4); rc(c, P.g, 41, 41.6, 2, 4.4); rc(c, P.b[2], 22, 42.5, 20, 0.8); rc(c, P.b[0], 29, 41.8, 6, 4);
+  // blade
+  rc(c, P.b[1], 28.5, 5.5, 7, 36.1);
+  rc(c, P.b[0], 28.5, 5.5, 3.5, 36.1);
+  rc(c, P.b[2], 32.6, 5.5, 2.9, 36.1);
+  ln(c, 32, 40, 32, 9, 1.1, P.b[0]);                         // the fuller
+  if (key === "base" || key === "cerberus" || key === "tisiphone" || key === "argenti" || key === "malacoda") {   // weathered steel
+    for (const [x, y, w, h] of [[29, 34, 1.4, 4], [33.4, 26, 1.4, 5], [30, 20, 1.2, 3], [34, 36, 1.2, 3], [29.6, 12, 1.2, 2]]) rc(c, P.b[0], x, y, w, h);
+    rc(c, P.b[2], 34, 14, 1.2, 4); rc(c, P.b[2], 29.6, 28, 1.2, 3);
+  }
+  if (key === "midas") {
+    for (const [x, y, w, h] of [[29.4, 36, 1.6, 4], [33.6, 28, 1.4, 6], [30, 18, 1.4, 5]]) rc(c, "#fff6b0", x, y, w, h);
+    for (const [x, y] of [[32, 8], [34, 24], [29, 30]]) rc(c, "#ffffff", x, y, 1.4, 1.4);
+  } else if (key === "cerberus") {
+    for (const [x1, y1, x2, y2] of [[29, 40, 34, 32], [34, 30, 29, 22], [30, 20, 35, 12]]) ln(c, x1, y1, x2, y2, 1.9, "#8ee020");
+    for (const [x, y, l] of [[22, 46, 4], [29, 46, 6], [36, 46, 5], [41, 46, 3]]) { rc(c, "#7ad020", x, y, 1.4, l); rc(c, "#d4ff70", x, y + l, 1.4, 1.6); }
+    rc(c, "#8ee020", 28.6, 38, 1.2, 6); rc(c, "#b8f850", 34.6, 24, 1.2, 8); rc(c, "#8ee020", 32.4, 18, 1.2, 4);
+  } else if (key === "tisiphone") {
+    for (let y = 40, i = 0; y > 12; y -= 5.5, i++) {
+      const w = 1.6 + (i % 3) * 0.9;
+      pg(c, "#ff5a1a", 28.4, y, 26.2 - w, y - 4, 28.8, y - 7 - (i % 2) * 2);
+      pg(c, "#ff5a1a", 35.6, y - 2, 37.8 + w, y - 6, 35.2, y - 9 - ((i + 1) % 2) * 2);
+      pg(c, "#ffc040", 28.8, y - 1, 27.4, y - 3.4, 29, y - 5);
+      pg(c, "#ffe890", 35.2, y - 3, 36.4, y - 5.6, 35, y - 7);
+    }
+    pg(c, "#ff5a1a", 28.6, 8, 29.6, 3, 31, 8); pg(c, "#ff5a1a", 31.4, 8, 33, 2, 34.4, 8); pg(c, "#ffd060", 29.6, 8, 30.4, 5, 31, 8);
+  } else if (key === "argenti") {
+    for (let y = 40; y > 12; y -= 5) {
+      ln(c, 27.6, y, 36.4, y - 5, 1.5, "#8a1424"); ln(c, 36.4, y, 27.6, y - 5, 1.5, "#b01a30");
+      pg(c, "#c82a40", 27, y - 1, 24.8, y - 3, 27.6, y - 3); pg(c, "#c82a40", 37, y - 1, 39.2, y - 3, 36.4, y - 3);
+      rc(c, "#ff8a94", 31.4, y - 3.4, 1.2, 1.2);
+    }
+    rc(c, "#7a1020", 28, 41, 8, 1.4);
+  } else if (key === "malacoda") {
+    // a chain wound round the grip and a loop hanging beside the blade
+    for (let i = 0; i < 4; i++) { c.strokeStyle = "#1c1814"; c.lineWidth = 2.2; c.strokeRect(29.4, 46 + i * 2.6, 5.2, 2.2); c.strokeStyle = "#aaa298"; c.lineWidth = 1; c.strokeRect(29.4, 46 + i * 2.6, 5.2, 2.2); }
+    const pts = [[35, 44], [40, 42], [44, 38], [46, 32], [45, 26], [42, 21], [39, 22], [38, 27], [39, 33], [41, 38]];
+    pts.forEach(([x, y], i) => { c.strokeStyle = "#16120f"; c.lineWidth = 2.6; c.strokeRect(x - 1.7, y - 1.2 + (i % 2) * 0.6, 3.6, i % 2 ? 2.4 : 3.4); c.strokeStyle = i % 2 ? "#8e867c" : "#c4bcb0"; c.lineWidth = 1.1; c.strokeRect(x - 1.7, y - 1.2 + (i % 2) * 0.6, 3.6, i % 2 ? 2.4 : 3.4); });
+  } else if (key === "lucifer") {
+    for (let y = 38, i = 0; y > 10; y -= 6, i++) { ln(c, 29, y, 35, y - 4, 1.2, "#ffc840"); ln(c, 35, y, 29, y - 4, 1.2, "#ffe070"); }
+    rc(c, "#ffffff", 32.2, 7, 1.2, 33);
+    rc(c, "#ffffff", 22, 43, 20, 0.9);
+  }
+}
+const swIconCache = {};
+function swIcon(key, z) {   // a small picture of the sword (or of one relic's sword) for the menus
+  const k = (key || "base") + z; if (swIconCache[k]) return swIconCache[k];
+  const o = { k: "sword", rk: "sword_" + (key || "base"), c: key ? RELIC[key].c : "#a99eaa" };
+  const cv = document.createElement("canvas"); cv.width = cv.height = 16 * z;
+  const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+  g.translate(8 * z, 8 * z); g.rotate(0.785); g.drawImage(ws(o).cv, 0, 0, 128, 128, -9.2 * z, -10.6 * z, 18.4 * z, 18.4 * z);
+  return swIconCache[k] = cv;
+}
+
+// ---------- relic icons: the relic items themselves (not the swords) — drops, Special inventory, Echo ----------
+const relicIconCache = {};
+function relicPaint(c, k) {   // 24 x 24 units
+  const f = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  const ell = (col, x, y, rx, ry, rot, a0, a1) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, a0 || 0, a1 == null ? 7 : a1); c.fill(); };
+  const stroke = (col, w, fn) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = "butt"; c.beginPath(); fn(); c.stroke(); };
+  if (k === "midas") {   // a golden hand, melting at the wrist
+    f("#6a4308", 8, 11, 9, 8); f("#d49a18", 9, 11, 7, 7); f("#f0c030", 10, 12, 5, 4);
+    [[8, 4, 2, 8], [11, 2, 2, 10], [14, 3, 2, 9], [17, 6, 2, 7]].forEach(([x, y, w, h]) => { f("#6a4308", x - 0.7, y - 0.7, w + 1.4, h + 1.4); f("#e6b422", x, y, w, h); f("#fff0a0", x, y, 0.8, h - 1); });
+    f("#6a4308", 4.6, 11.6, 5, 3); ell("#e6b422", 6, 13, 3, 1.5, -0.6); f("#fff0a0", 5.5, 12.4, 2, 0.8);
+    f("#5a4a42", 8, 19, 9, 2); f("#a08878", 8.5, 19.2, 8, 0.8);
+    f("#d49a18", 9, 21, 2, 3); f("#d49a18", 13, 21, 2, 2); f("#f0c030", 16, 20, 1.5, 4); f("#e6b422", 11.5, 20, 1.5, 2);
+    f("#fff6b0", 12, 13, 1.2, 1.2);
+  } else if (k === "cerberus") {   // a curved fang slick with acid
+    stroke("#3a2a20", 7, () => c.arc(18, 5, 13, 1.35, 3.1)); stroke("#d8c8a8", 5, () => c.arc(18, 5, 13, 1.4, 3.05)); stroke("#f4ecd4", 1.6, () => c.arc(18, 5, 12, 1.5, 2.9));
+    f("#3a2a20", 12, 2, 10, 8); f("#c8b490", 13, 3, 8, 6); f("#8a7258", 15, 4, 5, 3);
+    for (const [x, y, w, h] of [[8, 8, 1.4, 9], [10, 13, 3, 1.4], [14, 6, 1.4, 5], [17, 8, 1.4, 6], [18, 12, 2, 8], [13, 9, 6, 1.4]]) f("#8ee020", x, y, w, h);
+    f("#d4ff70", 9, 17, 1.6, 1.6); f("#8ee020", 19, 19, 1.6, 4); f("#d4ff70", 11, 11, 2, 2);
+  } else if (k === "tisiphone") {   // the flaming viper
+    stroke("#ff5a1a", 7, () => { c.moveTo(8, 7); c.bezierCurveTo(18, 7, 18, 13, 11, 14); c.bezierCurveTo(4, 15, 6, 22, 16, 21); });
+    stroke("#2e2220", 5, () => { c.moveTo(8, 7); c.bezierCurveTo(18, 7, 18, 13, 11, 14); c.bezierCurveTo(4, 15, 6, 22, 16, 21); });
+    stroke("#6a5048", 1.4, () => { c.moveTo(9, 6); c.bezierCurveTo(17, 6, 17, 12, 11, 13); });
+    f("#ff5a1a", 3, 3, 9, 8); f("#3a2a28", 4, 4, 7, 6); f("#ff9a30", 4, 4, 2, 2); f("#ffe890", 4.4, 4.4, 1, 1); f("#8a1020", 4, 8, 5, 1.6); f("#fff0d0", 4.6, 8, 1, 1); f("#fff0d0", 7.6, 8, 1, 1);
+    for (const [x, y] of [[5, 1], [8, 0], [11, 2], [18, 16], [3, 17], [19, 10], [14, 23]]) { f("#ff6a1a", x, y, 1.6, 2.6); f("#ffd060", x + 0.3, y + 1, 0.9, 1.4); }
+  } else if (k === "argenti") {   // crimson flesh bound in thorns
+    ell("#5a0c18", 12, 12, 6.4, 9.4, 0.15); ell("#b01a30", 12, 12, 5, 8, 0.15); ell("#e84860", 10.6, 9, 1.8, 3.4, 0.2); f("#ff8a94", 10, 8, 1, 2);
+    stroke("#7a5a44", 1.8, () => { c.moveTo(4, 5); c.bezierCurveTo(18, 7, 6, 12, 19, 15); }); stroke("#a88868", 1, () => { c.moveTo(4, 5); c.bezierCurveTo(18, 7, 6, 12, 19, 15); });
+    stroke("#7a5a44", 1.8, () => { c.moveTo(19, 4); c.bezierCurveTo(5, 8, 18, 13, 6, 20); }); stroke("#a88868", 1, () => { c.moveTo(19, 4); c.bezierCurveTo(5, 8, 18, 13, 6, 20); });
+    for (const [x, y, a] of [[5, 5, 0], [19, 5, 1], [16, 10, 1], [8, 11, 0], [19, 15, 1], [7, 19, 0], [14, 16, 1], [11, 3, 0], [12, 22, 0]]) { f("#d02840", x - 1, y - 1, 2, 2); f("#ff6a7a", a ? x + 1 : x - 3, y - 2, 2, 1); f("#ff6a7a", a ? x : x - 1, y - 3.5, 1, 2); }
+  } else if (k === "malacoda") {   // a broken blade shard bound in chains
+    c.save(); c.translate(12, 12); c.rotate(0.6); f("#3a2e24", -3, -10.5, 6, 21); f("#8a6a48", -2.2, -9.5, 4.4, 19); f("#d0a878", 0.6, -9.5, 1.4, 19); f("#4a3a2e", -2.6, -10.5, 5.2, 2); c.restore();
+    const links = [[5, 4, 0], [10, 2, 1], [16, 4, 0], [20, 9, 1], [19, 16, 0], [14, 20, 1], [8, 20, 0], [4, 15, 1], [6, 9, 0]];
+    links.forEach(([x, y, o]) => { const w = o ? 3 : 4.4, h = o ? 4.4 : 3; c.lineWidth = 2.2; c.strokeStyle = "#1c1814"; c.strokeRect(x - w / 2, y - h / 2, w, h); c.lineWidth = 1; c.strokeStyle = o ? "#8e867c" : "#cfc6b8"; c.strokeRect(x - w / 2, y - h / 2, w, h); });
+    for (const [x, y] of [[8, 6], [13, 12], [11, 18]]) { c.lineWidth = 2.2; c.strokeStyle = "#1c1814"; c.strokeRect(x - 1.5, y - 2.2, 3, 4.4); c.lineWidth = 1; c.strokeStyle = "#cfc6b8"; c.strokeRect(x - 1.5, y - 2.2, 3, 4.4); }
+  } else if (k === "lucifer") {   // a halo, a blade and spread wings
+    c.globalCompositeOperation = "source-over";
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { c.save(); c.translate(12 + s * 3, 11 + i * 0.6); c.rotate(s * (-0.9 + i * 0.5)); ell("#fff2c8", s * 5, 0, 6.2 - i * 0.5, 1.5, 0); ell("#d8b070", s * 5, 0.6, 5.2 - i * 0.5, 0.7, 0); c.restore(); }
+    for (const s of [-1, 1]) { c.save(); c.translate(12 + s * 4, 4); c.rotate(s * 0.5); ell("#ffe9a0", 0, 0, 1.2, 4, 0); c.restore(); }
+    stroke("#ffd860", 1.6, () => c.arc(12, 9, 3.6, 0, 7)); stroke("#fffbe0", 0.6, () => c.arc(12, 9, 3.6, 0, 7));
+    f("#ffe9a0", 11.2, 1, 1.6, 22); f("#ffffff", 11.7, 2, 0.6, 20); f("#ffe9a0", 9, 3, 6, 1); f("#ffd860", 10.4, 16, 3.2, 6); f("#fff6c8", 11.4, 14, 1.2, 8);
+    for (const [x, y] of [[3, 7], [21, 8], [6, 19], [19, 20], [12, 0.5]]) { f("#fffbe0", x - 0.4, y - 1.6, 0.8, 3.2); f("#fffbe0", x - 1.6, y - 0.4, 3.2, 0.8); }
+  }
+}
+function relicIcon(key, z) {
+  const ck = key + z; if (relicIconCache[ck]) return relicIconCache[ck];
+  const cv = document.createElement("canvas"); cv.width = cv.height = 24 * z;
+  const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.scale(z, z); relicPaint(g, key);
+  return relicIconCache[ck] = cv;
+}
+// live glow on the blade, drawn in the weapon's own coordinates (sprite pixel (sx, sy) sits at (sx - 32, sy - 50))
+function swAura(g, key, t) {
+  if (!key) return;
+  const h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const pix = (sx, sy, w, col, al) => { g.globalAlpha = al; g.fillStyle = col; g.fillRect(sx - 32 - w / 2, sy - 56 - w / 2, w, w); };
+  if (key === "lucifer") {
+    for (let i = 0; i < 9; i++) {
+      const ph = (t * 0.045 + i * 0.77) % 1, sy = 6 + ((i * 11 + t * 0.35) % 40), sx = 32 + Math.sin(i * 2.3 + t * 0.03) * 7 * (0.4 + ph);
+      const a = Math.sin(ph * 3.1416);
+      pix(sx, sy, 1.6, "#fffbe0", a); if (a > 0.6) { pix(sx - 2, sy, 1, "#ffe070", a * 0.8); pix(sx + 2, sy, 1, "#ffe070", a * 0.8); pix(sx, sy - 2, 1, "#ffe070", a * 0.8); pix(sx, sy + 2, 1, "#ffe070", a * 0.8); }
+    }
+    pix(32, 22, 9, "#ffe58a", 0.1 + 0.05 * Math.sin(t * 0.1));
+  } else if (key === "tisiphone") {
+    for (let i = 0; i < 10; i++) {
+      const up = ((t * 0.7 + i * 7) % 18), sy = 40 - (i * 3.7) % 34 - up * 0.5, sx = 32 + (h(i, Math.floor(t / 5)) - 0.5) * 9;
+      pix(sx, sy, 1.6 + h(i, 3) * 1.4, up < 8 ? "#ffd060" : "#ff6a1a", 1 - up / 20);
+    }
+  } else if (key === "cerberus") {
+    for (let i = 0; i < 5; i++) { const sy = 14 + ((t * 0.55 + i * 17) % 46), sx = 28 + (i * 5) % 9; pix(sx, sy, 1.4, "#a8f040", 0.9 - (sy - 14) / 60); }
+  } else if (key === "argenti") {
+    for (let i = 0; i < 4; i++) { const sy = 38 - ((t * 0.3 + i * 11) % 30); pix(29 + (i * 4) % 8, sy, 1.2, "#ff7a8a", 0.8 - (38 - sy) / 50); }
+  } else if (key === "midas") {
+    const sy = 40 - ((t * 0.6) % 46); pix(32, sy, 2, "#ffffff", 0.9); pix(32, sy + 3, 1, "#fff0a0", 0.6);
+  } else if (key === "malacoda") {
+    if (h(1, Math.floor(t / 7)) > 0.82) pix(40 + h(2, Math.floor(t / 7)) * 5, 26 + h(3, Math.floor(t / 7)) * 10, 1.2, "#e0d8cc", 0.9);
+  }
+  g.globalAlpha = 1;
+}
+
+// ---------- menus: the sword and the relics (shown in Virgil's Echo and in the inventory's Special tab) ----------
+function swStatsHTML() {
+  const [lc, lh] = swLsPct(), as = pct1(SWD.as * 100);
+  const chip = (l, v) => `<span class="rchip"><i>${l}</i>${v}</span>`;
+  return `<div class="rstat"><b>Dante’s Sword</b><div class="rchips">${chip("Damage", SWD.d.toFixed(1))}${chip("Hit Rate", swHitRatePct() + "%")}${chip("Lifesteal", lc + "% · " + lh + "% HP")}${chip("Atk Speed", (as >= 0 ? "+" : "") + as + "%")}</div></div>`;
+}
+function relicCardHTML(k, act) {
+  const R0 = RELIC[k], own = SWS.own.includes(k), on = SWS.rel === k;
+  const tag = on ? `<em class="on" style="color:${R0.c}">Active</em>` : own ? `<em>Owned</em>` : `<em class="no">Not found</em>`;
+  const body = own ? `<div class="rs">${R0.lines.join(" · ")}</div>` : `<div class="muted">${R0.how}</div>`;
+  let btn = "";
+  if (own && !on) {
+    if (act) { const first = !(SWS.used && SWS.used.includes(k)); btn = `<button data-r="${k}" ${first || swCanSwitch() ? "" : "disabled"}>${first ? "Awaken" : SWS.rel ? "Switch" : "Reactivate"}<small>${first ? "free" : SW_SWITCH.gold + "c + " + SW_SWITCH.blood + " blood"}</small></button>`; }
+    else btn = `<small class="muted">at Virgil</small>`;
+  }
+  return `<div class="rl${on ? " act" : ""}${own ? "" : " lock"}" style="${on ? `border-color:${R0.c}` : ""}"><span data-sw="${own ? k : "lock"}"></span><div class="ri"><b style="color:${own ? R0.c : "#8a8090"}">${own ? R0.n : "Unknown Relic"}</b>${tag}${body}</div><div class="ra">${btn}</div></div>`;
+}
+function swTabHTML(act) {
+  let h = swStatsHTML();
+  h += `<p class="rnote">One relic active at a time · first awakening free · switching costs ${SW_SWITCH.gold} coins + ${SW_SWITCH.blood} Imp’s Blood (you carry ${invCount("s_blood")})</p>`;
+  const steel = `<div class="rl${!SWS.rel ? " act" : ""}" style="${!SWS.rel ? "border-color:#a99eaa" : ""}"><span data-sw="base"></span><div class="ri"><b>Plain steel</b>${!SWS.rel ? `<em class="on" style="color:#a99eaa">Active</em>` : ""}<div class="rs">Hit Rate 80% · Lifesteal 25% / 4% max HP</div></div><div class="ra">${act && SWS.rel ? `<button data-r="none">Sheathe<small>free</small></button>` : ""}</div></div>`;
+  const order = RELIC_IDS.slice().sort((x, y) => (SWS.rel === y) - (SWS.rel === x) || SWS.own.includes(y) - SWS.own.includes(x));
+  if (!SWS.rel) h += steel;
+  for (const k of order) { if (SWS.rel && k !== SWS.rel && !h.includes("data-sw=\"base\"") && !SWS.own.includes(k) && false) {} h += relicCardHTML(k, act); if (k === SWS.rel) h += steel; }
+  return h;
+}
+function swWireIcons(root) {
+  root.querySelectorAll("[data-swd]").forEach(sp => { const cv = swIcon(SWS.rel, 2), n = document.createElement("canvas"); n.width = cv.width; n.height = cv.height; n.getContext("2d").drawImage(cv, 0, 0); n.style.cssText = "width:30px;height:30px;image-rendering:pixelated"; sp.replaceWith(n); });
+  root.querySelectorAll("[data-sw]").forEach(sp => { const k = sp.dataset.sw; if (k === "lock") { const q = document.createElement("div"); q.textContent = "?"; q.style.cssText = "width:30px;height:30px;border:1px dashed #5a5060;color:#7a7080;display:flex;align-items:center;justify-content:center;border-radius:4px"; sp.replaceWith(q); } else { const cv = (k === "base" ? swIcon(null, 2) : relicIcon(k, 2)); cv.style.cssText = "width:30px;height:30px;image-rendering:pixelated"; sp.replaceWith(cv.cloneNode ? (() => { const n = document.createElement("canvas"); n.width = cv.width; n.height = cv.height; n.getContext("2d").drawImage(cv, 0, 0); n.style.cssText = cv.style.cssText; return n; })() : cv); } });
+}
+try { swRecalc(); } catch (e) {}

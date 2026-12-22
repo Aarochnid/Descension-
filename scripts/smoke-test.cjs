@@ -73,10 +73,11 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
+vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Run simulation assertions inside VM context
 vm.runInContext(`
@@ -122,7 +123,7 @@ vm.runInContext(`
 
   // 2a. Verify the fire boss fires a readable five-shot aimed spread
   load(80, 1, 0);
-  const fireBoss = en.find(e => e.boss && e.ab.includes('fire3'));
+  const fireBoss = en.find(e => e.boss); // Malacoda now has bespoke attacks; the generic fire3 volley is still exercised directly
   if (!fireBoss) throw new Error('Fire boss was not spawned');
   pj.length = 0;
   AB.fire3(fireBoss);
@@ -146,7 +147,8 @@ vm.runInContext(`
   load(90, 1, 0);
   let luc = en.find(e => e.boss);
   luc.hp = luc.mh * 0.4;
-  stepE(luc);
+  p.x = luc.x - 120;
+  for (let i = 0; i < 800 && luc.form !== 2; i++) stepE(luc); // Lucifer: the throne entrance plays first, then the blue-flame transformation (src/lucifer.js)
   if (luc.form !== 2) throw new Error('Lucifer failed Phase 2 transform');
 
   // 4. Verify Parry & Projectile Reflection
@@ -186,14 +188,10 @@ vm.runInContext(`
     diff = 'extreme';
   }
 
-  // 5. Verify Virgil fusion, shop, and weapon salvage
+  // 5. The permanent sword cannot be lost
   p.gd = 500;
-  p.w = mw('claw', true);
-  p.s = mw('scythe', true);
-  fuse();
-  if (!p.w.fu || p.s !== null) throw new Error('Virgil fusion failed');
-  salvageWeapon();
-  if (p.w !== FIST) throw new Error('Weapon salvage failed');
+  if (p.w !== SWD) throw new Error('the sword is always equipped');
+  if (typeof salvageWeapon !== 'undefined' || typeof fuse !== 'undefined') throw new Error('old weapon systems must be gone');
 
   // 6. Verify Save Export & Import
   p.gd = 333;
@@ -218,4 +216,4 @@ assert.strictEqual((mainMenu[1].match(/<button\b/g) || []).length, 3, 'Main menu
 assert(!rootHtml.includes('EXTREME HARDCORE · FIXED'), 'Difficulty badge must not clutter the main menu');
 assert(!rootHtml.includes('id="diffSelect"'), 'Player-selectable difficulty must be removed');
 
-console.log('ALL SMOKE TESTS PASSED: 90 levels, 18 bosses, phases, parry, fusion, salvage, save/load, offline HTML sync verified.');
+console.log('ALL SMOKE TESTS PASSED: 90 levels, 18 bosses, phases, parry, sword, save/load, offline HTML sync verified.');

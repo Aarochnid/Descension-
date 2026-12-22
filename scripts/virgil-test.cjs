@@ -73,10 +73,11 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
+vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Virgil: Limbo 10 guardian. Checks every move fires, the parry / roll / jump rules, healing, teleporting, and the blue Echo.
 vm.runInContext(`
@@ -216,11 +217,11 @@ vm.runInContext(`
   for (let f = 0; f < 1200; f++) { p.inv = 0; p.hp = p.mhp = 1e6; st = 'play'; const h0 = v.hp; step(); if (v.hp - h0 === 100) healsSeen++; v.hp = Math.min(v.hp, 300 + healsSeen * 100); }
   if (healsSeen > 2) throw new Error('Virgil heals far too often: ' + healsSeen + ' in 20s');
 
-  // ---- Echo: shows up in later circles ----
+  // ---- Virgil no longer appears randomly ----
   va = 1; vp = []; vp[1] = [3]; load(13, 1, 0);
-  if (!vg) throw new Error('the Echo should be waiting at Lust 3 once Virgil is beaten');
+  if (vg) throw new Error('Virgil must no longer appear randomly in later circles');
   for (let f = 0; f < 30; f++) { st = 'play'; step(); draw(); }
-  console.log('Echo draws -> ok');
+  console.log('No random Virgil -> ok');
 `, ctx);
 const vres = vm.runInContext('__virResults', ctx);
 for (const k of Object.keys(vres)) console.log('Virgil', k, '->', JSON.stringify(vres[k]));

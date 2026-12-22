@@ -73,10 +73,11 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
+vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Loadout: two skill slots with cooldowns, Ward, stat scrolls, skill offer after trial 5, save/load.
 vm.runInContext(`{
@@ -104,24 +105,12 @@ vm.runInContext(`{
   hurt(20, 1); if (!(p.hp < hp0)) throw new Error('third hit must land');
   console.log('Ward of Faith blocks 2 hits -> ok');
 
-  fresh(); kit.sc.wrath = 0; let e = foe('imp', 222); hit(e, 10, false); const plain = 999 - e.hp;
-  fresh(); kit.sc.wrath = 5; e = foe('imp', 222); hit(e, 10, false); const strong = 999 - e.hp;
-  if (!(strong > plain)) throw new Error('wrath must raise weapon damage (' + plain + ' -> ' + strong + ')');
-  fresh(); kit.sc.wrath = 5; e = foe('imp', 222); kitStrike(e, 10); if (999 - e.hp !== plain) throw new Error('wrath must not raise skill damage');
-  console.log('Scroll of Wrath: weapon ' + plain + ' -> ' + strong + ', skills unchanged -> ok');
-
-  fresh(); kit.sc.cunning = 9; kit.k = ['quake', null]; useSkill(0);
-  if (kit.cd[0] !== Math.round(SK.quake.cd * 0.6)) throw new Error('cunning cooldown cut must cap at 40% (' + kit.cd[0] + ')');
-  fresh(); const mh = p.mhp; applyScroll('faith'); if (p.mhp !== mh + 15) throw new Error('faith must add 15 max HP');
-  load(1, 1, 0); if (p.mhp !== 100 + META.vit * 15 + 15) throw new Error('faith must persist into the next level');
-  console.log('Cunning cap and Faith -> ok');
-
-  diff = 'normal'; kitReset(); load(3, 1, 0);
-  if (!dr.some(d => d.sc)) throw new Error('trial 3 must hold a scroll');
-  kit.got.push(3); load(3, 1, 0); if (dr.some(d => d.sc)) throw new Error('a taken scroll must not come back');
-  load(4, 1, 0); if (dr.some(d => d.sc)) throw new Error('trial 4 has no scroll');
-  load(5, 1, 0); if (dr.some(d => d.sc)) throw new Error('boss trials have no scroll');
-  console.log('Scrolls on trials 3 and 8 only, once per save -> ok');
+  fresh(); kit.sc.wrath = 5; kit.sc.cunning = 9; kit.sc.faith = 5; let e = foe('imp', 222); hit(e, 10, false); const strong = 999 - e.hp;
+  fresh(); e = foe('imp', 222); hit(e, 10, false); if (999 - e.hp !== strong) throw new Error('stat scrolls must not change damage');
+  fresh(); kit.sc.cunning = 9; kit.k = ['quake', null]; useSkill(0); if (kit.cd[0] !== SK.quake.cd) throw new Error('no cooldown cut from scrolls');
+  load(1, 1, 0); if (p.mhp !== 200) throw new Error('max HP is 200 and nothing raises it');
+  diff = 'normal'; kitReset(); for (const n of [3, 4, 5, 8]) { load(n, 1, 0); if (dr.some(d => d.sc)) throw new Error('scrolls no longer drop'); }
+  console.log('No stat scrolls, base HP 200 -> ok');
 
   kitReset(); kit.k = ['frost', 'phantom']; kit.sc.cunning = 2; sav(); kit = kitNew(); kitLoad();
   if (kit.k[0] !== 'frost' || kit.k[1] !== 'phantom' || kit.sc.cunning !== 2) throw new Error('kit must save and load');

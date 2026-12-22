@@ -122,6 +122,7 @@ function curseOnLoad() {
 }
 
 function terrGateOpen() {
+  return;   // the Cursed Door was removed (Endless mode replaces it)
   if (boss || lv <= 1 || mode !== "descent" || n === 4 || n === 9 || lv >= 89) return;
   cdoor = { x: LW - 150, t: 0 };
 }
@@ -182,6 +183,7 @@ var tdoor = null;
 
 function tdoorStart(foes) {
   tdoor = null;
+  return;   // trials are untimed now: the Timed Door clock was removed
   if (boss || lv < 3) return;
   tdoor = { t: Math.round((22 + foes * 2.4 + LW / 120) * 60), done: 0 };
 }

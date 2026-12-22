@@ -39,6 +39,9 @@ const WT = {
 
 const FIST = { k: "fist", n: "Fists", d: 5, r: 22, cd: 9, u: 1 / 0, kb: 2.2, c: "#d8c9a3" };
 
+// Dante's permanent sword: never dropped, never breaks. relic.js recomputes these fields from its upgrade level and the active Boss Relic.
+const SWD = { k: "sword", n: "Dante's Sword", d: 13, r: 44, cd: 22, kb: 4.5, c: "#a99eaa", u: 1 / 0, mu: 1 / 0, ps: [], lc: 0, rk: "sword", hr: 0.8, lsc: 0.25, lsh: 0.04, as: 0, rel: null };
+
 const PS = {
   leech:  "Vampiric",
   crit:   "Cruel",
@@ -94,10 +97,10 @@ const BD = [
   { c: "#43213e", a: "#e8a4cb", k: "h", h: 1, w: 1, r: 1, hr: 3, s: 1.55,           pk: "venom",  rk: "wings",    ab: ["dive", "bolt", "blink"] },
   { c: "#582d20", a: "#d8c9a3", k: "b", h: 1, hr: 2, s: 1.7,                       pk: "blood",  rk: "coil",     ab: ["charge", "leap", "slam"] },
   { c: "#4a3a2a", a: "#c9a227", k: "b", u: 1, h: 1, s: 1.65,                       pk: "arrow",  rk: "bow",      ab: ["arrows", "charge", "leap"] },
-  { c: "#28524a", a: "#55ccb5", k: "b", h: 1, w: 1, t: 2, s: 1.75,                 pk: "venom",  rk: "whip",     ab: ["sting", "dive", "whip", "gale"] },
-  { c: "#711b1c", a: "#ff9a3a", k: "h", h: 1, w: 1, t: 1, hr: 1, p: 2, s: 1.55,    pk: "flame",  rk: "trident",  ab: ["fork", "fire3", "breath", "summon"] },
-  { c: "#594a40", a: "#c8b18b", k: "b", h: 1, hr: 2, t: 1, s: 1.8,                 pk: "ice",    rk: "iceblade", ab: ["charge", "slam", "rain", "leap"] },
-  { c: "#182746", a: "#b7d9ff", k: "h", h: 3, w: 1, t: 1, r: 1, hr: 1, s: 1.85,    pk: "ice",    rk: "iceblade", ab: ["gale", "pillars", "frostnova", "breath", "summon", "slam"] }
+  { c: "#28524a", a: "#55ccb5", k: "b", h: 1, w: 1, t: 2, s: 1.75,                 pk: "venom",  rk: "whip",     ab: ["gtail", "gclaw", "gslam", "ggust"] },
+  { c: "#711b1c", a: "#ff9a3a", k: "h", h: 1, w: 1, t: 1, hr: 1, p: 2, s: 1.15,    pk: "flame",  rk: "trident",  ab: ["mhslam", "mhstab", "mparry"] },
+  { c: "#594a40", a: "#c8b18b", k: "b", h: 1, hr: 2, t: 1, s: 1.8,                 pk: "ice",    rk: "iceblade", ab: ["abreaker", "agrip", "afrozen", "aboulder"] },
+  { c: "#182746", a: "#b7d9ff", k: "h", h: 3, w: 1, t: 1, r: 1, hr: 1, s: 1.85,    pk: "ice",    rk: "iceblade", ab: ["lbeams", "lsword", "ldescent", "lrain", "lblind", "lfire", "lcombo", "lwave", "limpact", "lclone"] }
 ];
 
 const BQ = [
@@ -118,7 +121,7 @@ const BQ = [
   ["\"Climb upon my back if you dare trust Fraud.\"", "\"Even deception has a breaking point.\""],
   ["\"Malebranche! Boil the trespasser in pitch!\"", "\"Tenth ditch... collapsed...\""],
   ["\"Lower me not, mortal—I shake the frozen plain!\"", "\"Even giants topple into Cocytus.\""],
-  ["\"You dare step onto the ice for a single lost name?\"", "\"The Book of Life opens... take her name, Dante.\""]
+  ["\"You dare walk onto my ice and give me orders?\"", "\"I never asked... and now I fall unseen.\""]
 ];
 
 const AD = {
@@ -147,6 +150,13 @@ const AD = {
   gnaw: "vampiric bite",
   goldtouch: "slowing golden bolts",
   goldthrow: "hurls floor turned to gold (parry it)",
+  mhslam: "rush, hook, lift and slam (parry the hook or dodge)",
+  mhstab: "hook pull, then a bleeding tail stab (parry or roll)",
+  mparry: "flashing guard: attack into it and you are coiled, thrown and shot with burning fireballs",
+  gtail: "poisoned scorpion sting (parry or dodge; poison 6.7s)",
+  gclaw: "triple claw (parry or dodge)",
+  gslam: "tail slam shockwave (jump only)",
+  ggust: "wing gust at low health: pushes you away",
   punch4: "four-punch flurry (parry the first)",
   punch6: "six-arm flurry (parry the first two)",
   goldvolley: "volleys of golden chunks (parry them)",
@@ -168,7 +178,21 @@ const AD = {
   grapple: "dodge-only grab, then slam and parryable smash",
   quake: "10 falling stones that stun",
   punch: "knockback punch",
-  judge: "GUILTY: no damage or parrying for 10s"
+  judge: "GUILTY: no damage or parrying for 10s",
+  abreaker: "Groundbreaker: fist slam, one ground shockwave (jump only), 8 s of falling ice",
+  agrip: "Crushing Grip: dodge-only grab; mash attack to escape, the crush grows",
+  afrozen: "Frozen Earth: marked ice spikes erupt where you stand (dodge only)",
+  aboulder: "Glacial Boulder: a thrown ice boulder (parry it and it shatters)",
+  lbeams: "Triple Light Beams: three beams along the floor, high damage (jump only)",
+  lsword: "Flaming Sword Slash: a dash and a slash, high damage and burning for 4 s (parry or dodge)",
+  ldescent: "Divine Descent: he flies above you and fires a light beam straight down (dodge)",
+  lrain: "Sword Rain: swords cover the arena; only the gap in the formation is safe",
+  lblind: "Blinding Light: a flash that stuns, then a follow-up attack (roll or parry it)",
+  lfire: "Blue Fireballs: scattering fireballs that burn for 5 s and chill",
+  lcombo: "Fourfold Sword Combo: a lunge and four blue slashes, each burning and chilling (parry or dodge)",
+  lwave: "Blue Slash Wave: a powerful slash that sends a wave of blue fire (parry or dodge)",
+  limpact: "Fallen Impact: a slam from above (parry it); the shockwave stuns (jump only)",
+  lclone: "Cloning: two clones swap places with him; hit the real one, the clones explode when struck"
 };
 
 const BIO = [
@@ -186,16 +210,27 @@ const BIO = [
   "Tisiphone and Alecto attack together; slaying one enrages the survivor.",
   "A gaunt, towering bull-man with a skull-studded morningstar. He gores, smashes spikes out of the floor and leaps to throw Dante into the air; wounded, he only grows faster.",
   "Nessus, a skeletal centaur with a thorn bow: arrow volleys, a sky full of falling arrows, a kick from behind and a stunning bow slam. Argenti drops from above and cuts him in two.",
-  "Winged guardian of fraud with a venomous scorpion tail.",
-  "Malacoda leads the devils of the bolgia with triple fire and a fork.",
-  "The giant Antaeus uses his great weight to shake the frozen arena.",
-  "Lucifer begins as a fallen angel, then sheds his grace to reveal his beast form."
+  "Winged, bearded monster of fraud with a scorpion’s body. He hovers out of reach, stings with a poisoned tail, lands to claw three times, slams the floor with a shockwave only a jump clears, and at low health beats Dante back with his wings. Only a parry brings him down.",
+  "A quick, restless devil with a bone hook and a barbed tail. He hooks and slams, hooks and stabs, and turns aside a careless swing with a guard that ends in a fireball barrage. At 15% health he calls two weaker kin down from above.",
+  "A colossal frost giant of cracked blue ice, slow and almost unbreakable: tougher than any guardian and more patient than all of them. He slams the ice for a shockwave and a storm of falling shards, crushes whoever he catches, stamps spikes out of the ground and hurls boulders of ice.",
+  "Lucifer rises from his throne as the radiant angel he once was: he flies, calls down beams, swords and blinding light. At half health blue flame consumes him and the True Fallen emerges, far faster, teleporting through the hall. One health bar, two layers."
 ];
 
 const EN = [
   ["Imp", "Fast and frail; spawns in 4 distinct variants from pouncers to ember spitters. Drops the Imp Claw."],
   ["Brute", "Heavy armored hulks with high poise that require heavy strikes or Sunder to stagger. Drops Brute Cleaver or Zweihander."],
-  ["Wraith", "Floating shades including Rime casters, Phase stalkers, and Aura cantors. Drops Wraith Scythe or Stygian Pike."]
+  ["Wraith", "Floating shades including Rime casters, Phase stalkers, and Aura cantors. Drops Wraith Scythe or Stygian Pike."],
+  ["Succubus", "Circles II, VIII, IX. Fast clawed seducer in four colours. Seduction: she leaps onto you and dances, pinning you until you mash attack while her allies strike freely.", "succubus"],
+  ["Hell Hound", "Circle III. A burning mastiff that pounces; every bite poisons for 4 seconds.", "hound"],
+  ["Fat Demon", "Circle III. Slow, enormous glutton. Swallow: it gulps you down and spits you out, coating you in acid for 5 seconds.", "fatdemon"],
+  ["Golden Soldier", "Circle IV. Midas’s gilded army: spearmen with long reach, shielded swordsmen, and archers who keep their distance.", "golden"],
+  ["Wrath", "Circle V. Hunched, hulking brawlers (and fire-throwers) that hit very hard.", "wrath"],
+  ["Gorgon", "Circle VI. Serpent-bodied hag: venom spit, a poisonous lash, and Constriction, which holds you until you mash free.", "gorgon"],
+  ["Centaur", "Circle VII. Archers, often on high ledges. Get close and they kick you away; the kick can be parried.", "centaur"],
+  ["Minotaur", "Circle VII. Unarmed bull-headed giant that charges. A charge into a wall leaves it dazed.", "minotaur"],
+  ["Illusionist", "Circles VIII, IX. Invisibility Illusion hides its allies and turns itself into a blue orb. Strike the orb to end it; it then teleports away. 4% chance to drop the Blue Orb.", "illusionist"],
+  ["Fallen Angel", "Circle IX. Army of Satan. Stays airborne and dives only to strike; its blows can be parried.", "fallen"],
+  ["Lesser Malacoda", "Circle IX. Army of Satan. Small flying devils with tridents that swoop in; their strikes can be parried.", "lesser"]
 ];
 
 const BOONS = [
@@ -260,7 +295,7 @@ const ACH_DEFS = [
   { id: "fuse_3",       n: "Master Smith",        d: "Forge a +3 or higher fused weapon." },
   { id: "streak_5",     n: "Relentless",          d: "Reach a 5-kill streak." },
   { id: "hitless_boss", n: "Untouched Penitent",  d: "Defeat any boss without taking damage." },
-  { id: "bare_boss",    n: "Bare-Knuckle Saint",  d: "Strike the killing blow on a boss with Fists." },
+  { id: "bare_boss",    n: "Plain Steel Saint",    d: "Strike the killing blow on a boss with no Boss Relic active." },
   { id: "midas_down",   n: "Broken Gold",         d: "Defeat Midas in Greed." },
   { id: "furies_down",  n: "Silenced Chorus",     d: "Defeat Tisiphone & Alecto." },
   { id: "rich",         n: "Charon’s Hoard",      d: "Hold 200 coins at once." },
@@ -298,8 +333,8 @@ const CL = [
 ];
 
 const PRO = [
-  "Midway through his life, the poet Dante Alighieri lost the straight path and woke in a dark wood. Beatrice, the one light he trusted, was gone: her name struck from the Book of Life and carried down into Hell.",
-  "Hell does not let armed men pass. At the gate its keepers took his sword, his book and his pride. He kept only a penitent’s hood, a red sash for Beatrice, and his bare fists.",
-  "The shade of Virgil first blocks Dante’s passage through Limbo, testing whether the poet is ready for Hell. Defeated, Virgil becomes his guide, appearing in each later circle to fuse stolen weapons and offer wares for a tithe of coins.",
-  "Nine circles. Ninety trials. At the frozen centre waits Lucifer, keeper of the Ledger. Descend, Dante, and take her name back."
+  "Dante Alighieri is a Florentine executioner from a rising young family, a man who settles things with his fists and carries grudges like inheritance. He is dead, and he knows it.",
+  "His last memory is falling. Instead of an ending he caught the lip of the abyss with bare hands and hauled himself into Limbo, where the dead wait without pain and without hope. The demons came for him. Dante did what he has always done: he fought.",
+  "Virgil, an old shade of Limbo, tells him plainly that no soul climbs out of Hell. The only road runs down, and the one who rules the bottom is the only being who could change his fate. Dante was never judged and never sentenced, so no circle can hold him, and nowhere above will take him back. He has a reason to return: Beatrice, still unwed on earth. And an old rivalry from the living streets of Florence has followed him down.",
+  "Nine circles. Ninety trials. At the frozen centre waits Lucifer. Descend, Dante, and order the Prince of Hell to send you home. Each guardian's lore unlocks in the Lore menu when they fall."
 ];

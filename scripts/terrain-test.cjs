@@ -73,10 +73,11 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
+vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Terrain: one-way ledges, drop-through, relic caches, enemies hopping up (src/terrain.js)
 vm.runInContext(`{
@@ -121,16 +122,10 @@ vm.runInContext(`{
   let up = 0; run(240, () => { p.x = 250; p.y = L.y; p.vy = 0; p.onL = L; p.inv = 999; if (imp.y === L.y) up = 1; });
   if (!up) throw new Error('an imp hops up onto the ledge after Dante');
   console.log('Enemy hops up -> ok');
-  // cursed door
+  // the cursed door is gone
   load(12, 1, 0); en = []; portals = []; qm = 0; cerPend = null; p.hp = p.mhp = 9999; ledges = []; run(3);
-  if (!cdoor) throw new Error('a cursed door rises when the gate opens');
-  p.x = cdoor.x; p.y = G; p.vy = 0; run(2); tap('use'); run(1); for (const k in P) delete P[k];
-  for (let i = 0; i < 60 && lv === 12; i++) run(1);
-  if (lv !== 13 || !curse) throw new Error('the cursed door leads to a cursed trial 13 (lv ' + lv + ', curse ' + curse + ')');
-  if (!ledges.filter(L => L.y === G - LEDGE_HIGH).every(L => L.loot)) throw new Error('every high ledge holds a cache in a cursed trial');
-  load(14, 1, 0); if (curse) throw new Error('the curse lasts one trial');
-  en = []; portals = []; qm = 0; cerPend = null; run(3); if (cdoor) throw new Error('no cursed door before a boss trial');
-  console.log('Cursed door -> ok');
+  if (cdoor) throw new Error('no cursed door any more');
+  console.log('No cursed door -> ok');
   // sentries
   let perched = 0, shotDown = 0;
   for (let t = 0; t < 12 && !perched; t++) { load(22 + (t % 3), 1, 0); perched = en.filter(e => e.perch).length; }
@@ -140,12 +135,8 @@ vm.runInContext(`{
   if (!shotDown || s0.y !== s0.perch.y) throw new Error('a sentry holds its ledge and fires down at Dante');
   console.log('Sentries -> ok');
   // timed door
-  load(13, 1, 0); if (!tdoor || !(tdoor.t > 600)) throw new Error('normal trials start a timed door');
-  en = []; portals = []; qm = 0; cerPend = null; ledges = []; cdoor = null; const g0 = p.gd; run(3); p.x = LW - 30; run(2);
-  if (!(p.gd > g0) || !tdoor.done) throw new Error('a fast exit pays the timed door');
-  load(14, 1, 0); tdoor.t = 0; en = []; portals = []; qm = 0; cerPend = null; const g1 = p.gd; run(3); p.x = LW - 30; run(2);
-  if (p.gd !== g1) throw new Error('a closed timed door pays nothing');
-  load(15, 1, 0); if (tdoor) throw new Error('no timed door in boss arenas');
-  console.log('Timed door -> ok');
+  load(13, 1, 0); if (tdoor) throw new Error("trials must have no timer");
+  load(15, 1, 0); if (tdoor) throw new Error("no timer in boss arenas");
+  console.log("No trial timer -> ok");
   console.log('TERRAIN TESTS PASSED');
 }`, ctx);

@@ -73,10 +73,11 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
+vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Pilgrimage: roguelite runs + Reliquary unlocks (src/pilgrim.js)
 vm.runInContext(`{
@@ -101,7 +102,7 @@ vm.runInContext(`{
 
   runStart();
   if (mode !== 'run' || lv !== 2 || kit.k[0] || kit.sc.wrath || boons.length) throw new Error('a run starts clean at stage 1 (lv ' + lv + ')');
-  if (!dr.some(d => d.sc)) throw new Error('every normal stage holds a scroll');
+  if (dr.some(d => d.sc)) throw new Error('no scrolls in a run');
   exit(); if (lv !== 5) throw new Error('stage 2 is the trial-5 boss (lv ' + lv + ')');
   if (!boss) throw new Error('lv 5 must be a boss');
   // beat the boss: a skill offer, then trial 7
@@ -129,15 +130,15 @@ vm.runInContext(`{
   // Reliquary unlocks
   RELQ.embers = 100; openReliquary(); clickModal('button[data-k="sk_quake"]');
   if (!RELQ.sk_quake || RELQ.embers !== 92) throw new Error('buy Earthshatter for 8');
-  clickModal('button[data-k="revive"]'); clickModal('button[data-k="weapon"]');
+  clickModal('button[data-k="revive"]');
   if (!runSkillPool().includes('quake')) throw new Error('unlocked skill joins the pool');
   closeModal(); runStart();
-  if (p.w === FIST) throw new Error('Pilgrim’s Arms gives a starting weapon');
+  if (p.w !== SWD) throw new Error('the permanent sword starts every run');
   p.hp = 1; p.inv = 0; hurt(999, 1, { np: 1 }); step(); step();
   if (st !== 'play' || p.hp < p.mhp * 0.4 || !run.revived) throw new Error('Beatrice’s Mercy revives once');
   p.inv = 0; p.hp = 1; hurt(999, 1, { np: 1 }); step(); step();
   if (st !== 'dead') throw new Error('only once per run');
   runFinish(0);
-  console.log('Reliquary: skill unlock, starting weapon, one revival -> ok');
+  console.log('Reliquary: skill unlock, permanent sword, one revival -> ok');
   console.log('PILGRIMAGE TESTS PASSED');
 }`, ctx);

@@ -73,10 +73,11 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 
 const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
+const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
 for (const f of files) {
   vm.runInContext(readSrc(f), ctx, { filename: f });
 }
+vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Combat feel: attack buffer, juggling, crits on finishers, new enemy sprites.
 vm.runInContext(`{
@@ -89,7 +90,7 @@ vm.runInContext(`{
   console.log('Enemy sprites -> ok (3 types x 4 variants x 5 poses x 8 frames, elite)');
 
   // buffer: a press 8 frames before the cooldown ends still swings when it ends
-  fresh(); atk(); const c0 = p.aid, cd0 = p.cd; let pressed = -1; run(60, i => { if (p.cd === 4 && pressed < 0) { P[SET.keys.atk] = 1; pressed = i; } });
+  fresh(); atk(); const c0 = p.aid, cd0 = p.cd; let pressed = -1; run(60, i => { if (p.cd <= 4 && p.cd > 3 && pressed < 0) { P[SET.keys.atk] = 1; pressed = i; } });
   if (pressed < 0) throw new Error('cooldown never reached 4 (started ' + cd0 + ')');
   if (p.aid !== c0 + 1) throw new Error('buffered attack must fire (aid ' + p.aid + ' vs ' + c0 + ')');
   console.log('Attack buffer -> ok');

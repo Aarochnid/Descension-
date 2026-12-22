@@ -44,7 +44,7 @@ The game has nine circles with ten trials each. Trials 5 and 10 hold the circle 
 - Wrath: the Unknown Inhabitant, then Filippo Argenti (see below).
 - Heresy: Megaera, then Tisiphone and Alecto as a paired fight.
 - Violence: the Minotaur, then the Centaur; Argenti takes over when the Centaur reaches half health.
-- Fraud: Geryon, then Malacoda.
+- Fraud: Geryon (trial 5), then Malacoda (trial 10). See Geryon and Malacoda below.
 - Treachery: Antaeus, then Lucifer, who transforms at half health.
 
 ## Homer
@@ -118,6 +118,58 @@ He walks with a heavy prowl, breaks into a bounding run to close long distances,
 **Enraged (below 40% health), both phases:** faster, shorter rests, and extra combos.
 
 `npm test` also runs `scripts/cerberus-test.cjs`, which checks both entrances, every attack's parry and dodge rules, the 4 s poison, the imp cap and cleanup, the pools' 10 s life, both devour outcomes, the 20% heal and its interrupt, the trial 10 mid-arena arrival from behind, that the AI uses every move in both phases, both deaths, and that every pose frame builds.
+
+## Geryon
+
+Geryon is the Fraud 5 guardian: a winged, bearded giant with a scorpion's body, about twice Dante's height (`GER_K`). All of his code lives in `src/geryon.js`: palette, pose table (`GER_P`, `mkGer`; the tail is a nine-segment chain whose stinger position, `gerTip`, is shared by the drawing and the hit check), AI (`GER_M` moves, `GER_C_N` / `GER_C_R` combos), entrance, stagger, effects and death. Hooks are one-liners in `src/engine.js` (`gerInit`, `stepGer`, `gerCancel`, `gerBlock`, `gerDeath`, `stepGerDead`, the shockwave launch), `src/render.js` and `src/data.js` (`BD[14]`).
+
+- **Flight**: he flies in, stops in front of Dante and roars, then hovers (`GER_FLY`). Melee does nothing while he is off the floor. He only comes down when a parry staggers him, or to land for the Triple Claw.
+- **Poisoned Scorpion Tail** (`sting`): a slow wind-up (about 1 s) with a mark on the floor that follows Dante, locks 16 frames before the strike, then a 6-frame lash that lands exactly on the mark. High damage and 6.7 s (402 frames) of poison. Parry (staggers him) or dodge (roll, jump, or leave the mark).
+- **Triple Claw** (`claw`): he lands, swipes three times (each a 22-26 frame wind-up and a 5-frame swing), then recovers on the floor, where he can be hit, and takes off. Parry or dodge.
+- **Ground Slam** (`slam`): the tail drives into the floor in front of him. A wave runs both ways across the whole arena and throws Dante into the air; the tail itself deals high damage. Jump-only: it is `np` and `nr` (like Virgil's staff slam), so a parry does nothing and a roll's i-frames are cancelled.
+- **Wing Gust** (special): only below 40% health, only with Dante within 210 px, at least 10 s (`GER_GUST_CD`) after the last gust, with at least two other attacks in between, never right after a stagger, and never twice in a row. It pushes Dante away and deals no damage; a sting follows.
+- **Stagger**: 3.0 s on Normal, counted from touchdown (the fall is not counted). The difficulty's `parryStagger` is halved in effect so higher difficulties are only slightly shorter: Easy 3.5 s, Normal 3.0 s, Hard 2.7 s, Extreme 2.4 s (`gerStagFrames`). A staggered Geryon takes the usual x1.5 damage.
+- **Death**: he drops out of the sky, crashes and lies on the floor.
+
+`npm test` also runs `scripts/geryon-test.cjs`, which checks the entrance, melee immunity in the air, every attack's parry/dodge/jump rules and telegraphs, the 402-frame poison, the stagger length on all four difficulties, the gust limits (never above 40%, cooldown, no repeats, nothing right after a stagger), 5-minute soaks on every difficulty and the death.
+
+## Malacoda
+
+Malacoda is the Fraud 10 boss (`BD[15]`, level 80): a fast, red, winged devil a little taller than Dante (`BD[15].s = 1.15`) with a bone hook-staff and an arrow-tipped tail. Everything lives in `src/malacoda.js` (palette, pose table `MAL_P`, `mkMal`, move table `MAL_M`, AI `stepMal`, effects `malFx`, death). Hooks are one-liners in `src/engine.js` (`malInit`, `stepMal`, `malCancel`, `malBlock`, `malKillGuard`, `malDeath`, `stepMalGrab`, `malStatusTick`, `malBurn`), `src/render.js` and `src/data.js`.
+
+- **Health**: 88% of a standard boss (`malInit`).
+- **Movement**: never stands still. He strafes and approaches constantly and, every few seconds, flies off to the far side of the arena (`fly`). He cannot be hit while airborne ("OUT OF REACH"). At most two Malacodas attack at once.
+- **Hook and Slam**: telegraphed rush, hook hit (0.7x damage), Dante is lifted ~70 px, then slammed (1.6x, unparryable). Parry the hook to stagger him; a roll dodges it.
+- **Hook and Stab**: hook swing (0.6x) drags Dante in, then a tail stab (1.0x) causes bleeding for 5 s. Parry or roll either hit.
+- **Parry and Fireball Barrage**: a flashing "! PARRY !" ring appears, then he guards for ~0.7 s. A melee hit into the guard is turned aside, his tail coils Dante and throws him away, then five fireballs follow. Fireballs burn for 6.7 s (402 frames) and can be parried and reflected. Waiting out the guard costs nothing.
+- **Reinforcements at 15% HP**: two more Malacodas (Malacoda II and III) fly down from above, each with 50% of the original's max HP, 80% damage and 85% speed. If the original dies first they fight on; the fight ends and the relic drops only when all three are down. A killing blow before the summon leaves him at 1 HP and triggers it.
+- Tests: `scripts/malacoda-test.cjs` (attacks, parry and dodge rules, flight, summon, kill-guard, 4-difficulty soak).
+
+## Antaeus
+
+Antaeus is the Treachery 5 guardian (`BD[16]`): a colossal frost giant of cracked blue ice with long white hair and beard, about five times Dante's height (`AN_K`). Everything lives in `src/antaeus.js`: sprite (`AN_P` poses, `mkAnt`, joints via `anPts`; a front-on skeleton with IK legs), AI (`ANT_M` moves, `ANT_C` combos), effects, entrance and death. Hooks are one-liners in `src/engine.js` (`antInit`, `stepAnt`, `antCancel`, `antDeath`, `stepAntGrab`, boulder/debris projectile hooks, Tough Skin in `hit` / `staggerBoss`), `src/render.js` and `src/data.js`.
+
+- **Tough Skin (passive):** health is 1.2x Lucifer's (`ANT_HPX`), so the highest of any boss; he takes 75% damage (`ANT_DR`); a parry-stagger lasts half as long and he then shrugs off further staggers for 5 s (`ANT_STAG`, `ANT_STAG_CD`); he walks and attacks slower than any other boss. Roused (below 40%) he only gets shorter rests and extra combos, barely faster.
+- **Entrance:** he sleeps kneeling under a shell of ice. When Dante comes within 270 px he stirs, pushes up, slowly stands (the ground shakes) and roars. He cannot be hurt until then.
+- **Attack 1, Groundbreaker:** both fists rise, then slam. **One** shockwave runs along the floor toward Dante: jump only (no parry; a roll does not clear it). Fist contact deals huge damage and stuns 0.8 s (a parry on the fists stops it and briefly staggers him). He then stays down for **8 s** while marked ice shards fall (dodge only).
+- **Attack 2, Crushing Grip:** a lunge and two-handed grab (dodge only). Held, Dante is crushed with damage that grows every half second; mash attack to escape. Antaeus cannot do anything else while holding him; on release he recovers briefly (not staggered).
+- **Attack 3, Frozen Earth:** one foot rises and stamps. The area at Dante's position is marked (tracking, then locked white), then after a short delay ice spikes erupt. High damage; dodge only (roll or leave the area).
+- **Attack 4, Glacial Boulder:** he tears a boulder out of the ice and throws it. High damage; a parry shatters it (no reflect, no stagger). He pauses briefly afterwards.
+- **Movement:** slow, heavy steps that shake the ground, a slow pivot to face Dante, long wind-ups, slow recoveries.
+- **Death:** his strength drains, he drops to his knees, kneels a moment with his head bowed, then falls forward and stays.
+
+`npm test` also runs `scripts/antaeus-test.cjs`, which checks the entrance, health above Lucifer's on every difficulty, Tough Skin, each attack's rules, the 8 s debris, grip damage growth and escape, the stagger limits, that the AI uses all four moves, the death and that every pose builds.
+
+### Lucifer
+
+Lucifer is the final boss (`BD[17]`, Circle 9 trial 10): one health bar with two layers (gold for the Angel, blue for the True Fallen). Everything lives in `src/lucifer.js`: both sprites (`LC_P` poses, `mkLuc(form, pose, frame)`), the throne, entrance, AI (`LUC_M` moves, `LUC_C1` / `LUC_C2` combos), the blue-flame transformation, clones, effects, projectile drawers and the death. Hooks are one-liners in `src/engine.js` (`lucInit`, `stepLuc`, `lucCancel`, `lucDeath`, `lucTransformStart`, clone `kill`/`hit` hooks, `lucHit` for burn / frost / stun on projectiles), `src/render.js` and `src/data.js`.
+
+- Entrance: seated on the throne; stands and spreads his wings (untouchable until done).
+- Phase I (flight): Triple Light Beams (jump only), Flaming Sword Slash (4 s burn, parry/dodge), Divine Descent (dodge), Sword Rain (only the gap is safe, no tracking), special Blinding Light (stun, then a follow-up sword attack).
+- Phase II (teleport, ~1.5x faster): Blue Fireballs (5 s burn + frost), Fourfold Sword Combo (each slash burns + chills), Blue Slash Wave (burn), Fallen Impact (slam parryable, shockwave stuns, jump only), special Cloning (hit the real one: the clones vanish; hit a clone: it explodes).
+- Death: he panics, the floor splits open and he falls into the lake of fire.
+
+`npm test` also runs `scripts/lucifer-test.cjs`.
 
 ## Boss stagger (parry only)
 
@@ -200,3 +252,37 @@ Each phase picks from its own list of 5-7 combos. Moves later in a combo have sh
 - **Teleport Slash** (`teleslash`, Violence `teleslash3`): vanishes, reappears beside Dante and strikes at once. Parryable. The Violence versions are much faster.
 - **Violence only:** the blade extends as he swings (`argReach`); **Coil** (red lane telegraph, dodge only, mash attack to escape, continuous damage until you do); **Jump Slash** (airborne, three lashes; a parry saves Dante but does not stagger Argenti, and a roll dodges it).
 - Tests: `scripts/filippo-test.cjs` (part of `npm test`).
+
+## Circles update: new NPCs, Virgil's book, inventory, flasks, Endless
+
+**Health:** Dante now has 200 max HP. Healing and buffs come from crafted flasks (F = quick-heal).
+
+**Default NPCs** (Imp, Brute, Wraith) still appear in every circle. Extra NPCs are added on top:
+C2 Succubus (seduction) · C3 Hell Hound (poison 4 s), Fat Demon (swallow, spit, acid 5 s) · C4 Golden Soldier (spear, sword, bow) · C5 Wrath (club / fire thrower) · C6 Gorgon (constriction, projectiles, poison) · C7 Centaur (bows from platforms, parryable kick), Minotaur (charge) · C8 Succubus, Illusionist (Invisibility Illusion: hit the blue orb to end it; the Illusionist then teleports away) · C9 Fallen Angel and Lesser Malacoda (fliers, parryable dives and trident strikes).
+Their sprites and animations are drawn procedurally (`src/npart.js`); behaviour is in `src/npcs.js`.
+
+**Virgil's book:** Virgil no longer appears randomly. Beating him (Circle 1, Trial 10) plays a scene where he gives Dante his book (one inventory slot). Press **B** (or "Open the Book" in the inventory, which closes the inventory first) to summon **Virgil's Echo**, who crafts (including the Portal Staff), brews flasks, sells materials and handles weapon fuse/repair/reforge. The Echo is unavailable in boss arenas.
+
+**Inventory:** HUD button or **V**. 15 slots; materials stack to 20, flasks and special items to 9.
+
+**Drops:** every enemy drops body parts, organs and essence; each type also has unique materials. Sell them to the Echo or use them to brew flasks (heal, cleanse, Fury, Haste, Ironhide, Warding, Fortune).
+
+**Portal Staff:** Imp's Heart (Imp, 15%) + Brute's Spine (Brute, 15%) + Wraith's Eye (Wraith, 15%), crafted by the Echo. It has 3 charges; the Blue Orb (4% from Illusionists) gives unlimited use. The portal leads only to Endless Grinding Mode (**E** to enter).
+
+**Endless Grinding Mode:** endless waves of growing size; every 5th wave is a blue "Echo of [Boss]". Meant for gold farming with story-equal drop rates. It never writes the campaign save and unlocks no story content.
+
+**Equipped bar:** four clickable slots at the bottom of the screen (keys 3–6; on touch they sit at the right edge). In the inventory choose a flask, the book or the Portal Staff and press Equip; click the slot to use it. Trials and Endless have no timers (the Timed Door was removed); an Endless wave ends only when its enemies are cleared. Dropped items are drawn at half size.
+
+**Multi-kills:** every kill inside a 5-second window raises the chain: Kill, Double Kill, Triple Kill, Quadra Kill, Omni Kill, Ultra Kill, Bloodbath, Massacre, then Rampage, Carnage, Inferno, Hellstorm, Armageddon, Damnation and Legion ×N. A kill restarts the 5 s clock; taking a hit does not break the chain. From a Triple Kill up each kill also pays a small coin bonus (not from Boss Rush bosses).
+
+**Dante's new design:** redrawn procedurally (`src/dante.js`) from the reference: tall pointed hood with an ember eye, layered dark mantle and robe with crimson trim, red sash and a long red scarf. New idle, walk, run, jump (rise, peak, fall), landing, dash, block, parry and plunge poses. Weapons are held in his front hand and swing with the pose: sword, cleaver, scythe, claws and whip alternate horizontal and vertical cuts (the combo's 2nd hit is vertical, rising attacks cut upward); the spear pierces.
+
+## Weapon system update: the permanent sword and Boss Relics
+- Dante's sword is permanent (no durability, no weapon drops). Base: Hit Rate 80%, lifesteal 25% chance / 4% max HP. Upgrade base damage at Virgil's Echo (20 levels, +10% each).
+- Six Boss Relics, dropped by their bosses as pickups. They go to a separate Special inventory tab and are never auto-equipped: summon Virgil and awaken them there (first time free, later switches cost 100 coins + 3 Imp's Blood). One active at a time; stats additive; Hit Rate clamped 0-100%.
+- Virgil's Book summons the Echo as a world NPC; walk up and press E for Sword, Relics, Craft & Brew, Sell and Pack. The inventory shows a read-only Special section.
+- Non-boss enemies have ~32% less HP, ~15% less damage and appear in larger numbers. Bosses are unchanged.
+- Tests: `scripts/relic-test.cjs`.
+
+## Lore codex
+Story text from the Descension Lore Bible lives in `src/lore.js`. The prologue summarises it; the pause menu's Lore tab holds the codex. Premise and Dante's motive start unlocked; each guardian's entry (and related story entries, such as the Argenti rivalry and the Lucifer ending) unlock the first time that boss is defeated, and the lesser damned unlock on their first kill. Unlocks are saved per slot. Tests: `scripts/lore-test.cjs`.

@@ -358,3 +358,8 @@ body.grabbed #t .ib-attack { animation: grab-pulse 0.28s ease-in-out infinite; }
   border-color: #ffb54a; box-shadow: 0 0 8px #ff7841aa, inset 0 0 10px #ff6a3a33;
 }
 #mp button:disabled, .mbox button:disabled { transform: none; box-shadow: none; }
+
+.lg{margin:12px 0 4px;color:#c9a227;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+.le{background:#0d0809;border:1px solid #3a2626;border-radius:4px;padding:6px 10px;margin:4px 0;text-align:left}
+.le summary{cursor:pointer;font-weight:bold}.le p{margin:6px 0;font-size:13px;line-height:1.5;opacity:.92}
+.le.lock{opacity:.5}.le.lock small{opacity:.8}

@@ -14,8 +14,6 @@ var RELQ_DEFS = [
   { k: "sk_frost",   n: "Cocytus Sigil",      d: "adds the skill to the Pilgrimage pool",          cost: 6,  max: 1 },
   { k: "sk_phantom", n: "Phantom Blade",      d: "adds the skill to the Pilgrimage pool",          cost: 8,  max: 1 },
   { k: "sk_quake",   n: "Earthshatter",       d: "adds the skill to the Pilgrimage pool",          cost: 8,  max: 1 },
-  { k: "weapon",     n: "Pilgrim’s Arms",     d: "start each run with a random weapon",           cost: 8,  max: 1 },
-  { k: "scroll",     n: "Inherited Wisdom",   d: "start each run with +1 scroll per rank (you choose)", cost: 10, max: 3 },
   { k: "revive",     n: "Beatrice’s Mercy",   d: "once per run, rise again at half health",       cost: 15, max: 1 }
 ];
 
@@ -30,7 +28,7 @@ function runStart() {
   run = { i: 0, embers: 0, revived: 0, stash: { boons: boons.slice(), w: p.w, s: p.s, gd: p.gd, mode } };
   mode = "run";
   boons = []; kit = kitNew(); kitFx = [];
-  p.w = RELQ.weapon ? mw(["claw", "scythe", "spear", "whip", "cleaver"][(R() * 5) | 0]) : FIST; p.s = null; p.gd = 0;
+  p.w = SWD; p.s = null; p.gd = 0;
   RELQ.runs++; relqSave();
   load(RUN_STAGES[0], 1, 1);
   p.hp = p.mhp;
@@ -39,6 +37,7 @@ function runStart() {
 }
 
 function runStartScrolls(nLeft) {
+  return;   // scrolls were removed
   if (nLeft <= 0 || !MODAL) return;
   takeScroll();
   // after this scroll closes, offer the next one

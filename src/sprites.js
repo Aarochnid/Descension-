@@ -376,6 +376,7 @@ function ws(w) {
   const rk = w.rk || w.k;
   return spr("w" + rk + w.c, c => {
     const dark = "#171018", metal = "#a99eaa", red = "#8b2638", glint = "#d86c76";
+    if (w.k === "sword") { swPaint(c, rk.slice(6)); return [32, 34]; }
     if (w.k === "claw" || rk === "maw") {
       ln(c, 31, 55, 29, 37, 7, dark); ln(c, 30, 52, 29, 39, 3, "#6f3540");
       pg(c, "#241923", 22, 45, 22, 36, 28, 32, 35, 35, 37, 44, 33, 49);
