@@ -1285,6 +1285,13 @@ function dE(e) {
   if (luc) { lucFx(e); lucTrail(e); }
   const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : 1;
   if (va > 0.02) {
+    const impact = Math.min(1, Math.max(0, (e.hurtT || 0) / 8));
+    X.save();
+    if (impact > 0) {
+      X.translate(e.x, y);
+      X.scale(1 + impact * 0.07, 1 - impact * 0.1);
+      X.translate(-e.x, -y);
+    }
     if (va < 1) { X.save(); X.globalAlpha = va; }
     if (luc) { dsLuc(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed, e.al == null ? 1 : e.al); lucFg(e); }
     else if (ant) { dsAnt(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed); antFg(e); }
@@ -1295,6 +1302,7 @@ function dE(e) {
     else if (mal) dsMal(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
     else ds(s, e.x + ox, y, e.f, k, e.fl > 0 && !SET.flashRed);
     if (va < 1) X.restore();
+    X.restore();
   }
   if (!e.boss && e.t !== "imp") {
     const weapon = WT[ET[e.t].wp];
@@ -1423,6 +1431,7 @@ function dPa() {
   else if (p.plunge) { st = "plunge"; v = dtVariant(w); fr = (tm / 4 | 0) & 1; }
   else if (p.parry > 0) { st = "parry"; fr = p.parry > 5 ? 0 : 1; }
   else if (p.guard > 0) { st = "guard"; fr = (tm / 20 | 0) & 1; }
+  else if (p.hs > 0) { st = "hurt"; fr = (p.hs > 4 ? 0 : 1) + (p.y < pFloor() ? 2 : 0); }
   else if (p.y < pFloor()) { st = "jump"; fr = p.vy < -6 ? 0 : p.vy < -1.5 ? 1 : p.vy < 1.5 ? 2 : 3; }
   else if (p.ld > 0) st = "land";
   else if (Math.abs(p.vx) > 0.8) { st = p.rn > 25 ? "run" : "walk"; fr = (tm / (p.rn > 25 ? 4 : 6) | 0) & 7; }
@@ -1431,7 +1440,10 @@ function dPa() {
 
   if (p.roll > 0) { sx = 1.04; sy = 0.96; }
   else if (p.atk > 0) { const pulse = Math.sin(t * Math.PI); sx = 1 + 0.03 * pulse; sy = 1 - 0.02 * pulse; }
-  else if (p.ld > 0) { sx = 1.06; sy = 0.92; }
+  else if (p.ld > 0) {
+    const impact = p.ld / 6;
+    sx = 1 + 0.08 * impact; sy = 1 - 0.12 * impact; dy = 1.2 * impact;
+  }
 
   if (p.atk > 0 || p.plunge) slash(p.atk > 0 && p.extM > 1 ? Object.assign({}, w, { r: w.r * p.extM }) : w);
   X.save();
@@ -1442,7 +1454,7 @@ function dPa() {
     X.globalAlpha = 1;
     if (p.inv > 0 && p.inv % 8 < 3) X.globalAlpha = 0.72;
   }
-  dtBlit(X, sp, p.x, p.y, f, sx, sy);
+  dtBlit(X, sp, p.x + dx, p.y + dy, f, sx, sy);
 
   // Golden curse shackles & guard/parry arc
   if (p.gold > 0) {
@@ -1466,7 +1478,7 @@ function dPa() {
     else ang = (dtRestAng[st] != null ? dtRestAng[st] : 0.42) + (st === "idle" ? Math.sin(tm / 16 + p.x) * 0.035 : 0);
     X.save();
     const back = st === "idle" || st === "walk" || st === "land" ? 3 : 0;   // the held sword sits a little further behind Dante
-    X.translate(p.x + f * (sp.hand[0] * DT_SC * sx - back), p.y + sp.hand[1] * DT_SC * sy);
+    X.translate(p.x + dx + f * (sp.hand[0] * DT_SC * sx - back), p.y + dy + sp.hand[1] * DT_SC * sy);
     X.scale(f * DANTE_SCALE * sx, DANTE_SCALE * sy);
     X.rotate(ang);
     X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w));

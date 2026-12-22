@@ -41,7 +41,7 @@ function dtWAng(w, v, t) {
   const A = DT_ANG[dtClass(w.k)][v] || DT_ANG.blade[v === "pd" ? "d" : "h"];
   return dtPhase(t, A[0], A[1], -2.2);
 }
-const dtRestAng = { idle: -1.95, walk: -1.85, run: -1.7, jump: -1.2, dash: -2.4, guard: 0.12, parry: 0.1, land: -1.85 };
+const dtRestAng = { idle: -1.95, walk: -1.85, run: -1.7, jump: -1.2, dash: -2.4, guard: 0.12, parry: 0.1, land: -1.85, hurt: -2.55 };
 
 // ----- pose: returns skeleton points for one state/frame -----
 function dtPose(state, fr, v, two) {
@@ -76,6 +76,12 @@ function dtPose(state, fr, v, two) {
     q.lean = -0.1; q.hipDrop = 2; q.fl = [0.5, -0.55]; q.bl = [-0.5, -0.2]; q.fh = [11, -4 + b * 0.5]; q.bh = [7, 1]; q.flow = 0.05; q.ph = fr / 2;
   } else if (state === "parry") {
     q.lean = fr ? 0.12 : 0.28; q.hipDrop = 1; q.fl = [0.55, -0.45]; q.bl = [-0.6, -0.15]; q.fh = [fr ? 14 : 17, -3]; q.bh = [fr ? 8 : 9, 2]; q.flow = 0.7;
+  } else if (state === "hurt") {
+    const air = fr >= 2, recover = fr & 1;
+    q.air = air ? 1 : 0; q.lean = recover ? -0.17 : -0.34; q.hipDrop = recover ? 1.5 : 3;
+    q.fl = air ? [0.58, -0.65] : [-0.62, -1.02]; q.bl = air ? [-0.3, -0.45] : [0.28, -0.72];
+    q.fh = recover ? [1, -5] : [-2, -10]; q.bh = recover ? [-6, -1] : [-8, -5];
+    q.flow = recover ? -0.35 : -0.9; q.hoodBack = -0.2; q.ph = recover ? 0.18 : 0.32;
   } else if (state === "atk") {
     const t = (fr + 0.5) / 8, v2 = v || "h", H = DT_HAND[v2] || DT_HAND.h, rest = [9, 10];
     q.fh = [dtPhase(t, H[0][0], H[1][0], rest[0]), dtPhase(t, H[0][1], H[1][1], rest[1])];
