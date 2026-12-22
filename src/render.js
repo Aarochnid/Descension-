@@ -1203,11 +1203,42 @@ function argDraw(e, y, front) {
   }
 }
 
+function bossArrival(e, y) {
+  if (!e.boss || e.arrivalAt == null) return;
+  const age = tm - e.arrivalAt;
+  if (age < 0 || age > 108) return;
+  const ci = e.bi / 2 | 0, color = e.a || BD[e.bi]?.c || CI[ci]?.[2] || "#c9a227";
+  const t = age / 108, ease = 1 - Math.pow(1 - Math.min(1, t * 1.35), 3);
+  const alpha = (1 - t) * (SET.flashRed ? 0.46 : 0.62), radius = 12 + ease * (e.w * 1.25 + 36);
+  const x = e.x, cy = y - e.h * 0.47, phase = tm * 0.045 + e.bi * 0.7;
+  X.save(); X.globalAlpha = alpha;
+  const glow = X.createRadialGradient(x, cy, 2, x, cy, radius * 1.5);
+  glow.addColorStop(0, color + "aa"); glow.addColorStop(0.5, color + "38"); glow.addColorStop(1, color + "00");
+  X.fillStyle = glow; X.beginPath(); X.ellipse(x, cy, radius * 0.9, radius * 1.25, 0, 0, Math.PI * 2); X.fill();
+  X.translate(x, cy); X.rotate(phase * (ci % 2 ? -1 : 1));
+  X.strokeStyle = color; X.lineWidth = ci === 8 ? 1.5 : 1;
+  X.setLineDash(ci === 2 || ci === 7 ? [2, 3] : []);
+  if (ci === 0 || ci === 5) {
+    X.beginPath(); X.arc(0, 0, radius * (0.52 + Math.sin(tm / 5) * 0.025), -0.35, Math.PI * 1.45); X.stroke();
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; X.beginPath(); X.moveTo(Math.cos(a) * radius * 0.55, Math.sin(a) * radius * 0.55); X.lineTo(Math.cos(a) * radius * 0.7, Math.sin(a) * radius * 0.7); X.stroke(); }
+  } else if (ci === 1 || ci === 3) {
+    for (let i = 0; i < 3; i++) { const r = radius * (0.34 + i * 0.16); X.beginPath(); X.ellipse(0, 0, r, r * (ci === 1 ? 0.25 : 0.48), phase * (i % 2 ? 1 : -1), 0, Math.PI * 2); X.stroke(); }
+  } else if (ci === 2 || ci === 7) {
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; X.beginPath(); X.arc(Math.cos(a) * radius * 0.48, Math.sin(a) * radius * 0.48, Math.max(2, radius * 0.13), phase + a, phase + a + Math.PI * 1.25); X.stroke(); }
+  } else {
+    const sides = ci === 8 ? 6 : 4;
+    X.beginPath(); for (let i = 0; i <= sides; i++) { const a = i * Math.PI * 2 / sides, r = radius * (i % 2 ? 0.47 : 0.66); if (!i) X.moveTo(Math.cos(a) * r, Math.sin(a) * r); else X.lineTo(Math.cos(a) * r, Math.sin(a) * r); } X.stroke();
+    for (let i = 0; i < 4; i++) { const a = phase + i * Math.PI / 2, r = radius * (0.62 + (i % 2) * 0.12); X.fillStyle = color; X.fillRect(Math.cos(a) * r - 1, Math.sin(a) * r - 1, 2, 2); }
+  }
+  X.restore();
+}
+
 function dE(e) {
   if (Math.abs(e.x - cam - W / 2) > W / 2 + 70) return;
   if (e.lcl) { lucCloneDraw(e); return; }
   if (e.nx && !e.boss) { npcDraw(e); return; }
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
+  bossArrival(e, y);
   const luc = e.boss && e.luc, ant = e.boss && e.ant, mal = e.boss && e.mal, ger = e.boss && e.ger, fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
   if (arg && e.hid) return;
   if (e.boss && (e.mnt || e.nes)) { vioDraw(e); return; }

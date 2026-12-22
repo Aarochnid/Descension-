@@ -276,7 +276,8 @@ function spawnBoss(bi, x, hp, name, team, skin) {
     w: Math.round(d.s * 24), h: Math.round(d.s * 44), sp: 0.78 * difficulty.bossSpeed,
     r: Math.round(d.s * 18), dm, c: d.c, hp: scaledHp, mh: scaledHp,
     stagger: 0,
-    bossName: name || BS[ci][n / 5 - 1], bossTeam: team || "", skin: skin || 0
+    bossName: name || BS[ci][n / 5 - 1], bossTeam: team || "", skin: skin || 0,
+    arrivalAt: tm
   });
   if (bi === 5) e.form = 2;
   if (bi === 9 && ci === 4 && n === 10) e.form = 2;
@@ -295,6 +296,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
   else if (bi === 15) malInit(e);
   else if (bi === 16) antInit(e);
   else if (bi === 17) lucInit(e);
+  SFX.bossIntro(bi, ci);
   DISC.bosses[bi] = 1;
   return e;
 }

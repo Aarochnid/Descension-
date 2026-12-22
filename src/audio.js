@@ -200,6 +200,14 @@ const SFX = (() => {
       osc("triangle", 144, 58, 0.4, 0.16);
       noise(0.38, "lowpass", 420, 2, 0.16);
     },
+    bossIntro(bi, circle) {
+      const root = CIRCLE_NOTES[circle % CIRCLE_NOTES.length];
+      const tones = [1, 1.189, 1.498];
+      const lead = tones[bi % tones.length];
+      osc("sine", root * lead * 1.5, root * lead * 0.75, 0.72, 0.105);
+      osc(bi % 2 ? "triangle" : "sawtooth", root * lead * 0.5, root * lead * 0.42, 0.48, 0.075, sfxGain, 0.08);
+      noise(0.26, circle === 8 ? "highpass" : circle === 2 ? "bandpass" : "lowpass", 520 + circle * 180, 1.2, 0.055, sfxGain, 0.02);
+    },
     phase() {
       osc("sawtooth", 130, 260, 0.32, 0.18);
       osc("sine", 196, 392, 0.42, 0.14, sfxGain, 0.08);
