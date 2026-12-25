@@ -3,6 +3,8 @@ const K = {}, P = {}, prevK = {};
 const PARRY_CD = 42;   // frames (0.7 s) before another parry can be thrown; a successful parry resets it
 let deadT = 0, goldStat = 0;   // goldStat: Dante died to Midas's grab and is drawn as a gold statue
 let K_REBIND = null;
+let simT = 0;        // simulation steps (60 per second whatever the display refresh rate); use this, not tm, for anything that is not drawing
+let drawTicks = 1;   // 60 Hz ticks since the last draw (set by the game loop), so animations run at one speed on every display
 
 function tk(c, d) {
   if (d && !K[c]) P[c] = 1;
@@ -12,41 +14,35 @@ function tk(c, d) {
 const key = (...a) => a.some(c => K[c]);
 const pr = (...a) => a.some(c => P[c]);
 
+// Every action has the key the player gave it and, unless something else lies there by now, a second one that never changes.
+const KEY_TWO = { left: ["ArrowLeft"], right: ["ArrowRight"], jump: ["ArrowUp"], up: ["ArrowUp"], down: ["ArrowDown"], roll: ["ShiftLeft"], atk: ["KeyZ"], parry: ["KeyC"], sk1: ["Digit1"], sk2: ["Digit2"], pause: ["KeyP", "Escape"] };
+let actKeys = {};   // worked out once, and anew after a key was changed
 function actCodes(act) {
-  const k = SET.keys[act] || DEF_KEYS[act];
-  const extra = {
-    left: ["ArrowLeft"],
-    right: ["ArrowRight"],
-    jump: ["ArrowUp"],
-    up: ["ArrowUp"],
-    down: ["ArrowDown"],
-    roll: ["ShiftLeft"],
-    atk: ["KeyZ"],
-    parry: ["KeyC"],
-    use: ["KeyF"],
-    sk1: ["Digit1"],
-    sk2: ["Digit2"],
-    pause: ["KeyP"]
-  }[act] || [];
-  return k ? [k, ...extra] : extra;
+  if (actKeys[act]) return actKeys[act];
+  const own = SET.keys[act] || DEF_KEYS[act], used = Object.values(SET.keys);
+  return actKeys[act] = [...(own ? [own] : []), ...(KEY_TWO[act] || []).filter(c => !used.includes(c))];
 }
 const keyAct = act => key(...actCodes(act));
 const prAct = act => pr(...actCodes(act));
 
 // Safe storage helpers
 function sGet(k, def = null) { try { const v = localStorage.getItem(k); return v === null ? def : v; } catch (e) { return def; } }
-function sSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+let daily = null;   // the Daily Descent under way (src/daily.js)
+const CAMP_KEY = /^(inf|infl|infg|infw|infv|inf_ad|infvp|inf_diff|inf_ngp|inf_boons|inf_frags|inf_inv|inf_eq|inf_sw|inf_kit|inf_story)(_s\d)?$/;
+function sSet(k, v) { if (daily && CAMP_KEY.test(k)) return; try { localStorage.setItem(k, v); } catch (e) {} }   // a Daily Descent cannot write the campaign
 
 const DEFAULT_SET = {
   sk: 1, skInt: 1.0, hn: 1, dmg: 1, tc: 1, tcScale: 1.0, tcAlpha: 0.85, tcLeft: 0,
-  autoPause: 1, volM: 0.8, volS: 0.85, volB: 0.55, mute: 0, haptics: 1,
-  flashRed: 0, hcProj: 0, keys: { ...DEF_KEYS }
+  autoPause: 1, volM: 0.8, volS: 0.85, volB: 0.55, volA: 0.7, mute: 0, haptics: 1,
+  flashRed: 0, hcProj: 0, sharp: 1, light: 1, cam: 1, way: 2, story: 1,
+  text: 1, eyes: 0, mash: 0, speed: 1, teach: 1, rumble: 1, pad: {}, keys: { ...DEF_KEYS }
 };
 const SET = { ...DEFAULT_SET, keys: { ...DEF_KEYS } };
 try {
   const raw = JSON.parse(sGet("infs", "{}"));
   Object.assign(SET, raw);
   SET.keys = { ...DEF_KEYS, ...(raw.keys || {}) };
+  for (const a of ["bag", "book"]) if (!(raw.keys || {})[a] && Object.keys(SET.keys).some(q => q !== a && SET.keys[q] === SET.keys[a])) SET.keys[a] = ["KeyN", "KeyM", "KeyG", "KeyH", "KeyT"].find(c => !Object.values(SET.keys).includes(c));   // these two had no key of their own before
 } catch (e) {}
 
 // Global account-level meta-progression, achievements, and discovery
@@ -76,14 +72,16 @@ try {
 let slotIdx = +sGet("inf_slot", 0) || 0;
 const slotKey = base => slotIdx === 0 ? base : `${base}_s${slotIdx}`;
 
-const NB_HP = 0.68, NB_DM = 0.85;   // non-boss balance: softer foes, but many more of them (bosses are untouched)
+const NB_HP = 1.35, NB_DM = 1.25;   // non-boss balance: few foes, each of them worth a fight (bosses are untouched)
+const FEW = 2.6;                    // how much more each of them leaves behind than when they came in crowds
+const chainPay = k => k < 2 ? 0 : [13, 18, 25][k - 2] || 10 * FEW;   // coins for the k-th kill of a chain: as much as that stretch of a chain through a crowd FEW times as large used to bring (3, 4 and so on, up to 10 for each)
 let qm = 0, sw = 0, vg = null, vgn = 0, st = "title", lv = 1, ci = 0, n = 1, boss = 0, LW = 480, cam = 0;
 let en = [], dr = [], pj = [], fx = [], props = [], portals = [], decals = [], hazards = [];
 let ban = 0, msg = "", mt = 0, sh = 0, gate = 0, tm = 0, near = 0, sv = 1, cl = 1;
 let va = 0, adUnlock = 0, vp = [];
 let hitstop = 0, trans = 0, transNext = null, streak = 0, streakT = 0, hitless = 1;
 // Multi-kills: every kill inside the 5 s window raises the chain (taking a hit does not break it, only the clock does).
-const MK_WINDOW = 300;
+const MK_WINDOW = 480;
 const MK_TIERS = [
   ["", "#d8c9a3"], ["Kill", "#d8c9a3"], ["Double Kill", "#ffe07a"], ["Triple Kill", "#ffc04a"], ["Quadra Kill", "#ff9a3a"],
   ["Omni Kill", "#ff7a3a"], ["Ultra Kill", "#ff5a3a"], ["Bloodbath", "#e8302a"], ["Massacre", "#d01040"],
@@ -113,11 +111,6 @@ const p = {
   parry: 0, guard: 0, coyote: 0, jbuf: 0, djUsed: 0, adUsed: 0,
   rn: 0, dc: 0, ld: 0, w: SWD, s: null
 };
-
-function haptic(ms) {
-  if (!SET.haptics || typeof navigator === "undefined" || !navigator.vibrate) return;
-  try { navigator.vibrate(ms); } catch (e) {}
-}
 
 function say(t) { msg = t; mt = 135; }
 
@@ -161,10 +154,13 @@ function loadSlotData(idx) {
     vp = makeVisitPlan();
     sSet(slotKey("infvp"), JSON.stringify(vp));
   }
+  if (typeof taleLoad === "function") taleLoad();
 }
 
+// The trial he stands in is the one to come back to: not while he is on the road to the next one.
+const onTrial = () => st === "play" && mode === "descent" && !scene && !(gate && p.x > LW - 36);
 function sav() {
-  if (mode === "run" || mode === "endless") return; // a Pilgrimage / the Endless Grinding never writes the campaign save (src/pilgrim.js)
+  if (mode === "run" || mode === "endless" || mode === "daily") return; // a Pilgrimage / the Endless Grinding never writes the campaign save (src/pilgrim.js)
   sSet(slotKey("inf"), String(sv));
   sSet(slotKey("infl"), String(cl));
   sSet(slotKey("infg"), String(p.gd));
@@ -181,11 +177,18 @@ function sav() {
   saveMeta();
 }
 
+// Slot data owned by other files (inventory, equipped bar, sword and relics, skills, lore, the story), carried as stored.
+const SAVE_EXTRA = ["inf_inv", "inf_eq", "inf_sw", "inf_kit", "inf_lore", "inf_story"];
+
 function exportSave() {
   sav();
+  const x = {};
+  for (const k of SAVE_EXTRA) x[k] = sGet(slotKey(k));   // null: this slot has none, and where it goes there shall be none either
   return JSON.stringify({
-    v: 2, slot: slotIdx, sv, cl, gd: p.gd, va, adUnlock, vp, diff, ngp, boons, fragments,
-    w: null, s: null, META, ACH, STATS, DISC
+    v: SAVE_V, x, slot: slotIdx, sv, cl,
+    gd: mode === "run" && run ? run.stash.gd : p.gd,   // a Pilgrimage has its own purse
+    va, adUnlock, vp, diff, ngp, boons, fragments,
+    w: null, s: null, META, ACH, STATS, DISC, at: Date.now(), g: { relq: RELQ, days: DAILY.days }
   });
 }
 
@@ -195,19 +198,34 @@ function importSave(raw) {
   sv = Math.max(1, Math.min(90, +o.sv || 1));
   cl = Math.max(1, Math.min(90, +o.cl || 1));
   p.gd = Math.max(0, +o.gd || 0);
-  va = o.va ? 1 : 0;
-  adUnlock = o.adUnlock ? 1 : 0;
+  // Some exports lack these fields. A missing one never resets the slot: abilities and fragments are worked out from the depth
+  // reached (Virgil falls at 10, Minos at 20, each circle's fragment at its tenth trial), the rest stays as the slot has it.
+  const has = k => o[k] !== undefined;
+  va = has("va") ? (o.va ? 1 : 0) : (va || sv > 10 ? 1 : 0);
+  adUnlock = has("adUnlock") ? (o.adUnlock ? 1 : 0) : (adUnlock || sv > 20 ? 1 : 0);
   if (Array.isArray(o.vp) && o.vp.length === 9) vp = o.vp;
-  ngp = Math.max(0, +o.ngp || 0);
-  diff = DIFFS[o.diff] ? o.diff : "extreme";
-  boons = Array.isArray(o.boons) ? o.boons : [];
-  fragments = Array.isArray(o.fragments) ? o.fragments : [];
+  if (has("ngp")) ngp = Math.max(0, +o.ngp || 0);
+  if (Object.keys(DIFFS).includes(o.diff)) diff = o.diff;
+  else if (!(o.v >= 3)) diff = "extreme";   // saves made before difficulty selection were all Extreme
+  if (Array.isArray(o.boons)) boons = o.boons;
+  else if (!(o.v >= 3)) boons = [];
+  fragments = Array.isArray(o.fragments) ? o.fragments
+    : [...new Set([...fragments, ...CI.map((_, c) => c).filter(c => sv > c * 10 + 10)])].sort((a, b) => a - b);
   p.w = SWD;
   p.s = null;
-  if (o.META) Object.assign(META, o.META);
-  if (o.ACH) Object.assign(ACH, o.ACH);
-  if (o.STATS) Object.assign(STATS, o.STATS);
-  if (o.DISC) Object.assign(DISC, o.DISC);
+  if (o.META) { Object.assign(META, o.META); META.vit = META.fleet = META.avarice = META.temper = META.vigil = 0; }   // old saves may still carry the removed stat upgrades
+  joinRec(ACH, o.ACH, 1); joinRec(STATS, o.STATS); joinRec(DISC, o.DISC); joinShared(o.g);   // what this device remembers stays (src/saves.js)
+  if (o.x && typeof o.x === "object") {   // saves exported before v3 have no x: the slot then keeps its own inventory, sword and skills
+    for (const k of SAVE_EXTRA) {
+      const s = o.x[k];
+      if (s === null) { try { localStorage.removeItem(slotKey(k)); } catch (e) {} continue; }
+      if (typeof s !== "string") continue;
+      try { JSON.parse(s); } catch (e) { continue; }
+      sSet(slotKey(k), s);
+    }
+    lootLoad();   // also reloads the sword, relics and lore
+    kitLoad(); taleLoad(); cloakWear(META.cloak);
+  }
   sav();
 }
 
@@ -237,10 +255,6 @@ function heal(a) {
   if (SET.hn && gained > 0.4) {
     fx.push({ x: p.x, y: p.y - 56, vx: (R() - 0.5) * 0.4, vy: -0.9, l: 42, c: "#7de07d", t: "+" + Math.round(gained) });
   }
-}
-
-function burst(x, y, k, c) {
-  for (let i = 0; i < k; i++) fx.push({ x, y, vx: (R() - 0.5) * 3.2, vy: -R() * 3.2, l: 24 + R() * 16, c });
 }
 
 function sp(t, x, forceVar = -1, elite = 0) {
@@ -301,32 +315,13 @@ function spawnBoss(bi, x, hp, name, team, skin) {
   return e;
 }
 
-function buildHazards() {
-  hazards = [];
-  if (boss) return;
-  const ht = CI[ci][3];
-  if (ht === "bile" || ht === "ice" || ht === "vents" || ht === "geyser" || ht === "poison") {
-    const cnt = 2 + (ci > 4 ? 1 : 0);
-    for (let i = 0; i < cnt; i++) {
-      const x = 260 + i * ((LW - 420) / cnt) + R() * 80;
-      hazards.push({ type: ht, x, w: ht === "ice" ? 75 : 36, t: (R() * 120) | 0 });
-    }
-  }
-  // Breakable props
-  props = [];
-  const kinds = ci >= 5 ? ["brazier", "urn", "bonepile"] : ["urn", "bonepile", "brazier"];
-  const pCount = 2 + (R() < 0.6 ? 1 : 0) + (R() < 0.3 ? 1 : 0);
-  for (let i = 0; i < pCount; i++) {
-    const kind = (i === pCount - 1 && R() < 0.28) ? "chest" : kinds[(R() * kinds.length) | 0];
-    props.push({ kind, x: 220 + i * ((LW - 340) / pCount) + R() * 50, hp: kind === "chest" ? 2 : 1 });
-  }
-}
-
 function load(i, full, kp) {
+  if (scene) sceneOff();
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
-  LW = boss ? 540 + i * 4 : 1300 + i * 50;
-  en = []; dr = []; pj = []; fx = []; portals = []; decals = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = []; vioDead = []; gerDead = []; malDead = []; antDead = []; antMd = null; lucDead = []; lucMd = null; lucFlash = 0; lucBoom = []; p.bld = 0;
-  gate = 0; cam = 0; hitstop = 0; hitless = 1; streak = 0; streakT = 0; mkShow = null;
+  LW = boss ? 540 + i * 4 : dailyLen() || 1300 + i * 50;
+  en = []; dr = []; pj = []; fx = []; portals = []; decals = []; bodies = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = []; vioDead = []; gerDead = []; malDead = []; antDead = []; antMd = null; lucDead = []; lucMd = null; lucFlash = 0; lucBoom = []; p.bld = 0;
+  hazards = [];   // otherwise a guardian's arena keeps the traps of the trial before it
+  gate = 0; cam = 0; camReset(); hitstop = 0; hitless = 1; streak = 0; streakT = 0; mkShow = null;
   windForce = 0; windTimer = 0;
   vg = null; epor = null; // Virgil no longer wanders into trials: his Echo is summoned from the book (src/loot.js)
   if (typeof kitPlaceScroll === "function") kitPlaceScroll();
@@ -336,8 +331,10 @@ function load(i, full, kp) {
   Object.assign(p, {
     x: 40, y: G, vx: 0, vy: 0, roll: 0, inv: 60, atk: 0, cd: 0, hs: 0,
     rn: 0, dc: 0, ld: 0, gold: 0, chill: 0, combo: 0, comboT: 0,
-    plunge: 0, parry: 0, guard: 0, coyote: 0, jbuf: 0, djUsed: 0, adUsed: 0, grab: null, pcd: 0, shock: 0, guilty: 0, stun: 0, stg: 0, psn: 0, brn: 0, acid: 0, hidden: 0
+    plunge: 0, pit: null, safeX: 40, parry: 0, guard: 0, coyote: 0, jbuf: 0, djUsed: 0, adUsed: 0, grab: null, hpLag: 0, pcd: 0, shock: 0, guilty: 0, stun: 0, stg: 0, psn: 0, brn: 0, acid: 0, hidden: 0
   });
+  movesReset(); teachReset();
+  exits = []; arenaReset();
 
   if (full) {
     p.hp = p.mhp * (i > 1 ? 0.72 : 1);
@@ -360,34 +357,45 @@ function load(i, full, kp) {
     } else {
       lead = spawnBoss(bi, LW - 120, hp);
     }
-    if (BQ[bi] && !cerPend) say(BQ[bi][0]);
+    if (BQ[bi] && !cerPend) { if (taleTold !== bi) { say(BQ[bi][0]); BAND.speak(bi, 0); } }
     props = [];
     SFX.roar();
   } else {
-    const c = Math.min(60, Math.ceil(i * 0.85) + 7);
-    const wChoices = Object.keys(WT);
-    for (let k = 0; k < c; k++) {
-      const r = R();
-      const ty = i < 3 || r < 0.48 ? "imp" : r < 0.78 ? "brute" : "wraith";
-      const elite = (i >= 4 && k === Math.floor(c * 0.65) && R() < 0.65) || curseEliteRoll() ? 1 : 0;
-      sp(ty, 300 + k * (LW - 480) / c + R() * 40, -1, elite);
-    }
-    npLevelSpawn(c);
+    bandSpawn(i);
     terrPerch();
-    tdoorStart(c);
+    for (const e of en) if (!e.perch && !e.hv) e.x = offPit(e.x, 16);
+    for (const q of roadCoins) dr.push({ x: q.x, g: q.g, up: q.up });
     buildHazards();
   }
+  buildLamps();
 
   ban = n === 1 ? 260 : 160;
-  qm = boss ? 0 : Math.min(36, Math.ceil(i * 0.48) + 5);
+  qm = boss ? 0 : bandQueue(i);
   sw = 130;
+  goalBegin();
+  soulPlace(); taleTold = -1; taleOver = 0;
   st = "play";
   if (typeof showTitle === "function") document.getElementById("title").hidden = true;
+}
+
+// ---- Records: best Boss Rush time per guardian and difficulty, best Endless wave (kept in STATS) ----
+let rushT = 0;   // steps spent on the current Boss Rush fight (stops when the gate opens)
+const fmtTime = f => { const t = Math.floor(f / 6); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, "0")}.${t % 10}`; };
+const rushBest = (idx, d = diff) => (STATS.rush && STATS.rush[d + ":" + idx]) || 0;
+function rushRecord() {
+  const old = rushBest(bossRushIdx);
+  if (old && old <= rushT) { say(`Defeated in ${fmtTime(rushT)} · best ${fmtTime(old)}`); return 0; }
+  STATS.rush = STATS.rush || {};
+  STATS.rush[diff + ":" + bossRushIdx] = rushT;
+  saveMeta();
+  say(`Defeated in ${fmtTime(rushT)} — ${old ? "a new best!" : "first record!"}`);
+  return 1;
 }
 
 function startBossRush(startIdx = 0) {
   mode = "bossrush";
   bossRushIdx = startIdx;
+  rushT = 0;
   const trialLv = (startIdx >> 1) * 10 + (startIdx & 1 ? 10 : 5);
   p.w = SWD; p.s = null;
   load(trialLv, 1, 1);
@@ -395,8 +403,10 @@ function startBossRush(startIdx = 0) {
   say(`Boss Rush ${startIdx + 1} / 18`);
 }
 
+let transMid = 0;   // it is dark right now: what is started here follows without a second fade
 function triggerTransition(nextFn) {
-  trans = 28;
+  if (transMid) { trans = 14; transNext = null; nextFn(); return; }
+  trans = trans > 0 && trans <= 14 ? Math.max(15, 28 - trans) : 28;   // while it is still growing light again: from that same brightness back into the dark
   transNext = nextFn;
 }
 
@@ -424,6 +434,8 @@ function staggerBoss(e, d) {
 
 function hit(e, d, cr, kbMult = 1, stunBonus = 1) {
   if (e.dead || e.ghost) return;
+  if (!e.boss && !e.hot) foeWake(e);
+  if (e.nm) d = namedHurt(e, d);
   if (buffOn("fury")) d *= 1.25;
   if (e.feed > 0) {
     e.feed = 0;
@@ -456,26 +468,27 @@ function hit(e, d, cr, kbMult = 1, stunBonus = 1) {
   }
 
   burst(e.x, e.y - e.h / 2, cr ? 8 : 5, cr ? "#ffd86a" : e.ant ? "#cfe6ff" : "#a11");
-  if (!e.ant && decals.length < 40) decals.push({ x: e.x + (R() - 0.5) * 14, w: 6 + (R() * 8 | 0), c: "#5a0d0d" });
+  if (!e.ant && decals.length < 60) decals.push({ x: e.x + (R() - 0.5) * 14, w: 6 + (R() * 8 | 0), c: "#5a0d0d", k: "stain" });
   if (SET.dmg) {
     fx.push({
-      x: e.x + (R() - 0.5) * 10, y: e.y - e.h - 6,
+      x: e.x + (R() - 0.5) * 10 + (kitHit ? 14 : 0), y: e.y - e.h - 6 - (kitHit ? 7 : 0),   // a relic's or a skill's number stands beside the sword's
       vx: (R() - 0.5) * 0.8, vy: -1.35,
       l: cr ? 42 : 30, c: cr ? "#ffd86a" : "#f2e6d0",
       t: (cr ? "CRIT " : "") + "-" + finalD
     });
   }
 
-  SFX.hit(p.w.k === "cleaver" || p.w.k === "greatsword" || p.combo === 2, cr);
+  SFX.hit(p.w.k === "cleaver" || p.w.k === "greatsword" || p.combo === 2, cr, e);
   hitstop = Math.max(hitstop, cr ? 6 : p.combo === 2 ? 4 : 2);
   if (cr || p.combo === 2) sh = Math.max(sh, cr ? 5 : 3);
-  if (cr) haptic(22);
+  if (cr) haptic(22); else rumble(0.1, 0.34, 45);
 
   if (e.hp <= 0) kill(e, cr);
 }
 
 function kill(e) {
   if (e.lcl) { lucCloneDie(e); return; } // a Lucifer clone explodes (src/lucifer.js)
+  if (e.nm && namedKill(e)) return;
   if (e.mal && malKillGuard(e)) return; // a blow that would end the first Malacoda before he calls his kin does not (src/malacoda.js)
   e.dead = 1;
   if (e.nx) npDeath(e);
@@ -488,29 +501,33 @@ function kill(e) {
   if (e.mnt || e.nes) vioDeath(e);
   if (e.fur) furDeath(e);
   if (e.ger) gerDeath(e);
+  if (e.boss) guardianExit(e);   // Homer, Virgil, Cleopatra, Midas, Argenti (src/ends.js)
   if (e.hom) { // his shades and any lightning still in the air go with him
     for (const o of en) if (o.minion === "homer" && !o.dead) { o.dead = 1; burst(o.x, o.y - 20, 10, HM_C.soul); }
     pj = pj.filter(o => !o.hm);
   }
   if (e.minion) { burst(e.x, e.y - 20, 10, HM_C.soul); return; }
+  fallBody(e);
+  if (e.nm) namedReward(e);
+  if (e.qry) quarryDown(e);
   STATS.kills++;
   STATS.byEnemy[e.t] = (STATS.byEnemy[e.t] || 0) + 1;
   unlockAch("first_blood");
 
   streak++;
-  streakT = MK_WINDOW;           // the multi-kill chain resets 5 seconds after the last kill
+  streakT = MK_WINDOW;           // the multi-kill chain resets 8 seconds after the last kill
   mkShow = { n: streak, t: 0 };
   if (streak >= 3) { SFX.ach && SFX.ach(); sh = Math.max(sh, Math.min(8, streak)); }
   if (streak >= 5) unlockAch("streak_5");
-  if (streak >= 3 && !(e.boss && mode === "bossrush")) {
-    const bonus = Math.min(10, streak);
+  if (streak >= 2 && !(e.boss && mode === "bossrush")) {
+    const bonus = chainPay(streak);
     p.gd += bonus;
     fx.push({ x: e.x, y: e.y - 44, vx: 0, vy: -0.8, l: 45, c: "#ffe07a", t: `+${bonus}c` });
   }
 
   burst(e.x, e.y - e.h / 2, e.boss ? 28 : 16, "#a11");
   sh = e.boss ? 14 : 3;
-  META.souls += e.boss ? 15 + ci * 5 : e.elite ? 4 : 1;
+  META.souls += e.boss ? 15 + ci * 5 : e.elite ? 10 : 3;
 
   if (e.boss) {
     STATS.bosses++;
@@ -518,22 +535,22 @@ function kill(e) {
     if (hitless) unlockAch("hitless_boss");
     if (!SWS.rel) unlockAch("bare_boss");
     if (e.bi === 7) unlockAch("midas_down");
-    if (e.bi === 1 && ci === 0 && n === 10 && mode !== "endless") {
+    if (e.bi === 1 && ci === 0 && n === 10 && mode !== "endless" && !daily) {
       va = 1; if (!hasBook()) bookPend = 170;
       unlockAch("limbo_clear");
       say("Virgil joins your descent! Double Jump unlocked!");
     }
-    if (e.bi === 3 && ci === 1 && n === 10 && mode !== "endless") {
+    if (e.bi === 3 && ci === 1 && n === 10 && mode !== "endless" && !daily) {
       adUnlock = 1;
       unlockAch("lust_clear");
       say("Minos falls! Air Dash unlocked!");
     }
     if (e.bi === 11) unlockAch("furies_down");
-    if (n === 10 && mode !== "endless" && !fragments.includes(ci)) {
+    if (n === 10 && mode !== "endless" && !daily && !fragments.includes(ci)) {
       fragments.push(ci);
       if (fragments.length >= 9) unlockAch("fragments_9");
     }
-    if (BQ[e.bi]) say(BQ[e.bi][1]);
+    if (BQ[e.bi]) { say(BQ[e.bi][1]); BAND.speak(e.bi, 1); }
   }
 
   const teamSurvives = e.bossTeam && en.some(o => o !== e && o.bossTeam === e.bossTeam && !o.dead);
@@ -547,15 +564,16 @@ function kill(e) {
     }
   }
 
-  relicOnKill(e);
-  loreOnKill(e);   // Boss Relics (src/relic.js). Enemies no longer drop weapons: Dante's sword is permanent.
+  relicOnKill(e); pairKill(e);
+  loreOnKill(e); if (!e.echo) taleTask(e.t);   // Boss Relics (src/relic.js). Enemies no longer drop weapons: Dante's sword is permanent.
 
   lootDrop(e);
-  if (!hasBook() && (e.boss || e.elite || R() < 0.3)) dr.push({ x: e.x + 10, o: 1 }); // health orbs only until Virgil's book: flasks heal after that
+  dailyKill(e);
+  if (!hasBook() && (e.boss || e.elite || R() < (daily ? 0.16 : 0.6))) dr.push({ x: e.x + 10, o: 1 }); // health orbs only until Virgil's book: flasks heal after that
   const coinMult = (buffOn("fort") ? 1.6 : 1) * (1 + META.avarice * 0.2) * (1 + boonCount("tithe") * 0.4) * (DIFFS[diff]?.coinM || 1) * curseCoinMul();
   const coinCount = e.boss ? (mode === "bossrush" ? 0 : 12) : e.elite ? 5 : 1 + (R() < 0.4 ? 1 : 0);
-  const coinVal = Math.max(1, Math.round((e.boss ? 3 + ci : 1 + (ci >> 1)) * coinMult));
-  for (let k = 0; k < coinCount; k++) { dr.push({ x: e.x + (R() - 0.5) * 32, g: coinVal }); if (SWS.rel === "midas" && coinCount && mode !== "bossrush" && R() < 0.30) dr.push({ x: e.x + (R() - 0.5) * 32, g: coinVal }); }   // Midas Palm: +30% gold drop chance
+  const coinVal = Math.max(1, Math.round((e.boss ? 3 + ci : (1 + (ci >> 1)) * FEW) * coinMult));
+  for (let k = 0; k < coinCount; k++) { dr.push({ x: e.x + (R() - 0.5) * 32, g: coinVal }); if (swHas("midas") && coinCount && mode !== "bossrush" && R() < 0.30) dr.push({ x: e.x + (R() - 0.5) * 32, g: coinVal }); }   // Midas Palm: +30% gold drop chance
   if (p.gd >= 200) unlockAch("rich");
 }
 
@@ -566,7 +584,10 @@ function atk() {
   if (p.extM > 1) fx.push({ x: p.x + p.f * 22, y: p.y - 38, vx: 0, vy: -0.4, l: 20, c: "#fff0b0", t: "" });
   p.aid = (p.aid | 0) + 1; // one id per swing (Argenti reads it so he reacts once per attack)
   p.atk = 12;
-  p.hitDone = 0;
+  p.hitDone = 0; p.hvy = 0; p.lnch = 0; p.skd = 0;
+  p.cnt = p.ctr > 0 ? 1 : 0; p.ctr = 0;                                            // the free counter after a perfect parry (src/moves.js)
+  if (p.cnt) { p.cd = Math.min(p.cd, 9); p.extM = Math.max(p.extM, 1.25); p.vx = p.f * 3; }
+  if (p.extM > 1 && SWS.rel2) pairSwing();
   p.atkDir = keyAct("up") ? "up" : (p.y < pFloor() && keyAct("down")) ? "down" : "fwd";
   if (p.atkDir === "down" && p.y < pFloor()) {
     p.plunge = 1;
@@ -578,35 +599,14 @@ function atk() {
   SFX.swing(w.k);
 }
 
-function hitProps(reach) {
-  props = props.filter(pr => {
-    const dx = (pr.x - p.x) * p.f;
-    if (dx > -10 && dx < reach + 12 && Math.abs(p.y - G) < 38) {
-      pr.hp--;
-      burst(pr.x, G - 14, 7, "#c9a227");
-      SFX.hit(0, 0);
-      if (pr.hp <= 0) {
-        if (pr.kind === "chest") {
-          dr.push({ x: pr.x, g: 6 + ci * 2 }); dr.push({ x: pr.x + 8, g: 5 + ci * 2 });
-          say("Chest opened!");
-        } else {
-          if (!hasBook() && R() < 0.35) dr.push({ x: pr.x, o: 1 });
-          for (let k = 0; k < 2; k++) dr.push({ x: pr.x + (R() - 0.5) * 14, g: 2 + ci });
-        }
-        return false;
-      }
-    }
-    return true;
-  });
-}
-
 // Juggling: a finisher or an up-attack throws light foes (imps, wraiths, and any foe whose poise just broke) into the air;
 // hitting them again while they are up keeps them there. They cannot act until they land.
 function juggle(e) {
   if (e.boss) return;
   const air = e.y < G - 2, light = (e.t !== "brute" && !e.heavy) || e.st > 0;
   let vy = 0;
-  if (air) vy = -3.4;
+  if (light && p.atkDir === "up" && p.y >= pFloor()) { vy = -7; p.lnch = 1; SFX.launch(); }   // the launcher, also for one caught in mid-hop: keep attack held to go up after it
+  else if (air) vy = -3.4;
   else if (light && p.atkDir === "up") vy = -7;
   else if (light && p.combo === 2) vy = -5.6;
   if (!vy) return;
@@ -618,14 +618,15 @@ function juggle(e) {
 function resolveAttack(isPlunge = false) {
   if (!isPlunge && p.hitDone) return;
   if (!isPlunge) p.hitDone = 1;
-  const w = p.w, ps = w.ps || [];
-  let h = 0;
+  const w = p.w;
 
-  const baseD = w.d, extM = p.extM || 1;
-  const comboMult = isPlunge ? 1.45 : p.combo === 2 ? 1.35 : p.combo === 1 ? 1.12 : 1.0;
-  const reach = (isPlunge ? w.r + 24 : p.atkDir === "up" ? w.r + 8 : w.r + (p.combo === 2 ? 10 : 0)) * (isPlunge ? 1 : extM);
+  const extM = p.extM || 1, hv = !isPlunge && p.hvy, cn = !isPlunge && p.cnt;
+  const comboMult = isPlunge ? 1.45 : hv ? 3.2 : (p.combo === 2 ? 1.35 : p.combo === 1 ? 1.12 : 1.0) * (cn ? 1.6 : 1);
+  const reach = (isPlunge ? w.r + 24 : p.atkDir === "up" ? w.r + 8 : w.r + (p.combo === 2 ? 10 : 0) + (hv ? 18 : 0)) * (isPlunge ? 1 : extM);
 
   hitProps(reach);
+  if (hv) heavyLand(reach);
+  p.heavyHit = hv ? 1 : 0;
 
   for (const e of en) {
     if (e.dead || e.ghost) continue;
@@ -635,36 +636,45 @@ function resolveAttack(isPlunge = false) {
       ? (e.y - e.h < p.y + 8 && e.y > p.y - 90)
       : Math.abs(e.y - p.y) < 40;
 
-    if (hitHoriz && hitVert) {
-      if (e.min && p.guilty > 0) { guiltyDeny("hit"); continue; } // Guilty: Dante cannot damage Minos
-      if (e.arg > 1 && argBlock(e, isPlunge)) continue; // Argenti dodged or parried this swing
-      if (e.mal && malBlock(e, isPlunge)) continue; // Malacoda: out of reach in the air, or his parry guard (src/malacoda.js)
-      if (e.ger && gerBlock(e)) continue; // Geryon in the air cannot be reached (src/geryon.js)
-      if (e.fur && furBlock(e, isPlunge)) continue; // a Fury in the air, or Alecto's wing guard (src/furies.js)
-      // Hit Rate: the swing may simply fail to connect. A miss does nothing at all: no damage, no status, no lifesteal.
-      if (R() >= SWD.hr) { fx.push({ x: e.x, y: e.y - e.h - 6, vx: 0, vy: -0.7, l: 24, c: "#9a9aa8", t: "MISS" }); continue; }
-      // crits: 6% base (22% with the crit trait); a combo finisher always crits a stunned, staggered or burning foe
-      const cr = R() < (ps.includes("crit") ? 0.22 : 0.06) || (!isPlunge && p.combo === 2 && (e.st > 0 || e.stagger > 0 || e.bn > 0));
-      const pierceBoss = (e.boss && ps.includes("pierce")) ? 1.25 : 1;
-      const dmg = baseD * comboMult * (cr ? 2 : 1) * (e.boss ? 1 : 1.25) * pierceBoss;
-      hit(e, dmg, cr, p.combo === 2 ? 1.5 : 1, 1);
-      h++;
-      swOnHit(e, dmg);
-      swLifesteal();
-      if (!e.dead && !isPlunge) juggle(e);
-
-      if (!e.dead && ps.includes("echo") && R() < 0.30) {
-        hit(e, dmg * 0.5, false, 0.5, 0.5);
-        fx.push({ x: e.x, y: e.y - e.h / 2, vx: 0, vy: -0.6, l: 18, c: "#b9e8ff", t: "ECHO" });
-      }
-      if (ps.includes("burn")) e.bn = 180;
-      if (ps.includes("frost")) e.chill = 120;
-      if (ps.includes("stun") && !e.boss) { e.st = 48; e.wu = 0; }
-
-      if (e.dead && ps.includes("reap")) heal(p.mhp * 0.10);
+    if (hitHoriz && hitVert && blow(e, comboMult, isPlunge, hv ? { sure: 1, kb: 2.2, poise: 8 } : cn ? { sure: 1, cr: 1 } : 0)) {
+      if (hv) openFoe(e, 75);
+      if (cn) fx.push({ x: e.x, y: e.y - e.h - 20, vx: 0, vy: -0.6, l: 40, c: "#fff0b0", t: "COUNTER" });
     }
   }
+  p.heavyHit = 0;
+}
 
+// One blow of the sword against one enemy: its guard, the Hit Rate, critical hits, and everything the sword does on contact. Returns 1 when it landed.
+// o: { sure: cannot miss, cr: surely critical, kb: knock-back, poise: how hard it shakes a foe's stance, flat: does not throw it up }
+function blow(e, mult, isPlunge, o) {
+  const ps = p.w.ps || [];
+  if (e.min && p.guilty > 0) { guiltyDeny("hit"); return 0; } // Guilty: Dante cannot damage Minos
+  if (e.arg > 1 && argBlock(e, isPlunge)) return 0; // Argenti dodged or parried this swing
+  if (e.mal && malBlock(e, isPlunge)) return 0; // Malacoda: out of reach in the air, or his parry guard (src/malacoda.js)
+  if (e.ger && gerBlock(e)) return 0; // Geryon in the air cannot be reached (src/geryon.js)
+  if (e.fur && furBlock(e, isPlunge)) return 0; // a Fury in the air, or Alecto's wing guard (src/furies.js)
+  // Hit Rate: the swing may simply fail to connect. A miss does nothing at all: no damage, no status, no lifesteal.
+  if (!(o && o.sure) && R() >= SWD.hr) { fx.push({ x: e.x, y: e.y - e.h - 6, vx: 0, vy: -0.7, l: 24, c: "#9a9aa8", t: "MISS" }); return 0; }
+  // crits: 6% base (22% with the crit trait); a combo finisher always crits a stunned, staggered or burning foe
+  const cr = !!(o && o.cr) || R() < (ps.includes("crit") ? 0.22 : 0.06) || (!isPlunge && p.combo === 2 && (e.st > 0 || e.stagger > 0 || e.bn > 0));
+  const pierceBoss = (e.boss && ps.includes("pierce")) ? 1.25 : 1;
+  const dmg = p.w.d * mult * (cr ? 2 : 1) * (e.boss ? 1 : 1.25) * pierceBoss;
+  hit(e, dmg, cr, o && o.kb || (p.combo === 2 ? 1.5 : 1), o && o.poise || 1);
+  swOnHit(e, dmg);
+  swLifesteal();
+  if (!e.dead && !isPlunge && !(o && o.flat)) juggle(e);
+  if (!isPlunge && p.y < pFloor() && p.airH < 6) { p.airH++; p.vy = Math.min(p.vy, -1.7); }   // striking in the air keeps him up a little longer
+
+  if (!e.dead && ps.includes("echo") && R() < 0.30) {
+    hit(e, dmg * 0.5, false, 0.5, 0.5);
+    fx.push({ x: e.x, y: e.y - e.h / 2, vx: 0, vy: -0.6, l: 18, c: "#b9e8ff", t: "ECHO" });
+  }
+  if (ps.includes("burn")) e.bn = 180;
+  if (ps.includes("frost")) e.chill = 120;
+  if (ps.includes("stun") && !e.boss) { e.st = 48; e.wu = 0; }
+
+  if (e.dead && ps.includes("reap")) heal(p.mhp * 0.10);
+  return 1;
 }
 
 // o (optional): { np: ignore the parry window, kb: knockback scale, inv: i-frames granted after the hit }
@@ -674,26 +684,25 @@ function hurt(d, s, o) {
 
   // Timed parry check!
   if (p.parry > 0 && !(o && o.np)) {
+    const perf = perfectParry(s);
     p.pcd = 0;   // a successful parry refunds the cooldown
-    STATS.parries++;
+    STATS.parries++; dailyAdd(perf ? 60 : 20); taleTask("parry");
     unlockAch("parry_1");
     if (STATS.parries >= 10) unlockAch("parry_10");
     p.inv = 26;
     p.dc = Math.max(0, p.dc - 15);
-    sh = 5; hitstop = 4;
+    sh = 5; hitstop = perf ? 7 : 4;
     burst(p.x + p.f * 12, p.y - 26, 14, "#ffe07a");
-    fx.push({ x: p.x, y: p.y - 54, vx: 0, vy: -0.9, l: 36, c: "#ffe07a", t: "PARRY!" });
+    fx.push({ x: p.x - (perf ? p.f * 26 : 0), y: p.y - (perf ? 60 : 54), vx: 0, vy: perf ? -0.5 : -0.9, l: perf ? 46 : 36, c: perf ? "#fff6cc" : "#ffe07a", t: perf ? "PERFECT!" : "PARRY!" });
     SFX.parry();
-    haptic(25);
+    haptic(25, 0.3, 1);
     // Stagger nearby melee attackers
     for (const e of en) {
       if (!(o && o.nost) && Math.abs(e.x - p.x) < 65) {
         if (e.boss) {
           // only a boss that is actually mid-attack is staggered by this parry
           if (e.ak > 0 || e.wu > 0 || e.chg > 0 || e.mv) staggerBoss(e, d);
-        } else {
-          e.st = 60; e.wu = 0;
-        }
+        } else openFoe(e, perf ? 90 : 60);
       }
     }
     return;
@@ -707,12 +716,12 @@ function hurt(d, s, o) {
     SFX.parry();
     burst(p.x + p.f * 10, p.y - 22, 6, "#aaa");
   } else {
-    hitless = 0;
+    hitless = 0; if (daily) { daily.hits++; dailyAdd(-30); }
     const kb = o && o.kb != null ? o.kb : 1;
     p.vx = s * 3.2 * kb; p.vy = -3.2 * (kb < 1 ? 0.4 : 1); p.hs = 8; p.atk = 0; p.hitDone = 1;
     sh = 7;
     SFX.hurt();
-    haptic(35);
+    haptic(35, Math.min(1, 0.4 + dmg / 45), 0.5);
     burst(p.x, p.y - 14, 9, "#c22");
   }
 
@@ -727,42 +736,9 @@ function hurt(d, s, o) {
   }
 }
 
-// Gamepad polling
-const gpPrev = {};
-function pollGamepad() {
-  if (typeof navigator === "undefined" || !navigator.getGamepads) return;
-  const gps = navigator.getGamepads();
-  const gp = gps && Array.from(gps).find(g => g && g.connected);
-  if (!gp) return;
-
-  const map = [
-    [gp.axes[0] < -0.35 || gp.buttons[14]?.pressed, SET.keys.left],
-    [gp.axes[0] > 0.35 || gp.buttons[15]?.pressed, SET.keys.right],
-    [gp.axes[1] < -0.5 || gp.buttons[12]?.pressed, SET.keys.up],
-    [gp.axes[1] > 0.5 || gp.buttons[13]?.pressed, SET.keys.down],
-    [gp.buttons[0]?.pressed, SET.keys.jump],
-    [gp.buttons[2]?.pressed || gp.buttons[5]?.pressed, SET.keys.atk],
-    [gp.buttons[1]?.pressed || gp.buttons[7]?.value > 0.4, SET.keys.roll],
-    [gp.buttons[4]?.pressed || gp.buttons[6]?.value > 0.4, SET.keys.parry],
-    [gp.buttons[3]?.pressed, SET.keys.use],
-    [gp.buttons[8]?.pressed, SET.keys.swap],
-    [gp.buttons[10]?.pressed, SET.keys.sk1 || DEF_KEYS.sk1],
-    [gp.buttons[11]?.pressed, SET.keys.sk2 || DEF_KEYS.sk2],
-    [gp.buttons[9]?.pressed, SET.keys.pause]
-  ];
-  for (const [down, code] of map) {
-    const was = !!gpPrev[code];
-    if (down !== was) {
-      if (code === SET.keys.pause && down) { if (typeof menu === "function") menu(!paused); }
-      else tk(code, down ? 1 : 0);
-      gpPrev[code] = !!down;
-    }
-  }
-}
-
 function stepP() {
-  const l = keyAct("left"), r = keyAct("right"), on = p.y >= G || !!p.onL;
-  const pace = (buffOn("haste") ? 1.25 : 1) * (p.gold > 0 ? 0.58 : 1) * (p.chill > 0 ? 0.65 : 1) * (1 + boonCount("fleet") * 0.15);
+  const l = keyAct("left"), r = keyAct("right"), on = (p.y >= G && !pitAt(p.x)) || !!p.onL;
+  const pace = (buffOn("haste") ? 1.25 : 1) * (p.gold > 0 ? 0.58 : 1) * (p.chill > 0 ? 0.65 : 1) * (1 + boonCount("fleet") * 0.15) * arenaPace() * goalPace();
   if (p.gold > 0) p.gold--;
   if (p.chill > 0) p.chill--;
   if (p.shock > 0) p.shock--;
@@ -782,22 +758,28 @@ function stepP() {
   if (on) { p.coyote = 7; p.djUsed = 0; p.adUsed = 0; }
   else if (p.coyote > 0) p.coyote--;
   if (p.jbuf > 0) p.jbuf--;
+  stepMoves(on);
   if (p.grab && stepGrab()) return;
+  if (p.fin) { if (stepFin()) return; }
+  else if (prAct("use")) { const q = finTarget(); if (q) { finStart(q); return; } }
 
   if (prAct("jump")) p.jbuf = 7;
 
   if (p.atk > 0) {
     p.atk--;
     if (p.atk === 5 && !p.plunge) resolveAttack(false);
+    if (p.atk === 2 && p.lnch) followUp();
   }
 
   // Variable jump cut on key release
   const jumpHeld = keyAct("jump") || keyAct("up");
-  if (!jumpHeld && p.vy < -3.2 && !p.plunge) p.vy *= 0.62;
+  if (p.vy >= 0) p.flw = 0;
+  if (!jumpHeld && p.vy < -3.2 && !p.plunge && !p.flw) p.vy *= 0.62;
 
   const canRoll = p.dc <= 0 && (on || (adUnlock && !p.adUsed));
+  if (prAct("atk") && p.roll > 0 && p.roll < 13 && p.hs <= 0) dashCut();
   if (prAct("roll") && canRoll && p.hs <= 0) {
-    p.atk = 0; p.plunge = 0;
+    p.atk = 0; p.plunge = 0; p.chT = 0; p.skd = 0; p.dcut = 0;
     p.roll = 14;
     p.inv = 16;
     p.dc = Math.max(18, 40 - META.fleet * 4 - boonCount("fleet") * 6);
@@ -814,13 +796,16 @@ function stepP() {
     if (p.guilty > 0) guiltyDeny("parry"); // Minos's judgement: no parrying him
     else {
       p.atk = 0;
-      p.parry = 10 + META.fleet;
+      p.parry = 10 + META.fleet; p.pAge = 0; p.chT = 0;
       p.pcd = PARRY_CD;
     }
   }
 
+  if (p.hs > 0 || p.roll > 0 || p.plunge) p.chT = 0;
   if (p.hs > 0) {
-    p.hs--; p.vx *= 0.9;
+    p.hs--; p.vx *= 0.9; p.dcut = 0;
+  } else if (p.dcut > 0) {
+    stepDashCut();
   } else if (p.roll > 0) {
     p.roll--;
     p.vx = p.f * 5.2 * (buffOn("haste") ? 1.2 : 1) * (1 + boonCount("fleet") * 0.12);
@@ -828,19 +813,27 @@ function stepP() {
   } else if (p.plunge) {
     p.vx *= 0.7;
   } else {
-    const spdMult = p.guard ? 0.45 : 1;
+    const spdMult = p.guard || p.chT > 0 ? 0.45 : 1;
     if (l || r) {
-      p.rn = (p.rn || 0) + 1;
-      p.f = l ? -1 : 1;
+      const nf = l ? -1 : 1;
+      if (nf !== p.f) { p.trn = 8; if (on && p.rn > 14 && Math.abs(p.vx) > 2.4) { skidDust(p.f); SFX.skid(); } }   // he turns on his heel (src/render.js draws it); the controls never wait
+      p.rn = (p.rn || 0) + 1; p.skd = 0;
+      p.f = nf;
       p.vx = p.f * (p.rn > 9 ? 3 : 2.1) * pace * spdMult + windForce;
-      if (on && p.rn % 14 === 1) {
+      if (p.rn === 1) p.ph = 0;
+      const ph = p.ph; p.ph += Math.abs(p.vx) / (p.rn > 25 ? 78 : 62);   // the legs are driven by the ground he covers, so his feet do not slide
+      if (on && (p.rn === 1 || Math.floor(p.ph * 2 + 0.5) !== Math.floor(ph * 2 + 0.5))) {
         SFX.step();
-        fx.push({ x: p.x - p.f * 4, y: G - 2, vx: -p.f * 0.4, vy: -0.3, l: 12, c: "#6b5a55" });
+        fx.push({ x: p.x + p.f * 5, y: p.y - 2, vx: -p.f * 0.4, vy: -0.3, l: 12, c: "#6b5a55" });
       }
+      p.ph %= 1;
     } else {
+      const inIce = arenaIce() || hazards.some(h => h.type === "ice" && Math.abs(p.x - h.x) < h.w);
+      if (p.rn > 14 && on && !inIce && spdMult === 1 && Math.abs(p.vx) > 2.4) { p.skd = 14; SFX.skid(); }   // out of a run he digs his heels in
+      if (p.skd > 5 && p.skd % 3 === 0) skidDust(p.f, 2);
       p.rn = 0;
-      const inIce = hazards.some(h => h.type === "ice" && Math.abs(p.x - h.x) < h.w);
-      p.vx = p.vx * (inIce ? 0.94 : 0.6) + windForce;
+      p.vx = p.vx * (inIce ? 0.94 : p.skd > 0 ? 0.78 : 0.6) + windForce;
+      if (p.skd > 0 && p.onL && (p.x + p.vx < p.onL.x + 3 || p.x + p.vx > p.onL.x + p.onL.w - 3)) p.vx = 0;
     }
 
     if (terrDrop()) {
@@ -859,6 +852,7 @@ function stepP() {
     if (prAct("atk")) { if (p.cd <= 0) atk(); else if (p.cd <= 10) p.abuf = 12; }
     else if (p.abuf > 0 && p.cd <= 0 && p.roll <= 0 && p.hs <= 0) { p.abuf = 0; atk(); }
     if (p.abuf > 0) p.abuf--;
+    stepCharge(on);
     if (prAct("sk1")) useSkill(0);
     if (prAct("sk2")) useSkill(1);
   }
@@ -867,25 +861,29 @@ function stepP() {
   p.vy += 0.5;
   p.y += p.vy;
   terrStepP(py0);
-  if (p.y >= G) {
+  if (p.y >= G && !pitStepP()) {
     if (p.plunge) {
       p.plunge = 0;
       sh = 7;
-      SFX.land();
+      SFX.land(2);
       burst(p.x, G - 4, 14, "#e0b030");
       resolveAttack(true);
     } else if (p.vy > 3) {
       p.ld = 6;
-      SFX.land();
+      SFX.land(1);
     }
     p.y = G; p.vy = 0;
   }
+  if (on && !l && !r && !p.roll && p.hs <= 0 && pitAt(p.x + p.vx) && !pitAt(p.x)) p.vx = 0;   // neither the wind nor a slide carries a standing man over the edge
   p.x = Math.max(8, Math.min(LW - 8, p.x + p.vx));
+  if (p.pit) p.x = Math.max(p.pit[0] + 6, Math.min(p.pit[1] - 6, p.x));
 
   near = 0;
   const add = [];
   const mag = 62 + META.avarice * 14;
   dr = dr.filter(d => {
+    if (!d.s) { d.s = 1; if (!d.up) d.x = offPit(d.x, 10); }
+    if (d.up && Math.abs(G - d.up - p.y) > 40) return 1;   // lying on a ledge
     if (d.it) {
       const dd = p.x - d.x;
       if (Math.abs(dd) < 14) return lootPick(d) ? 0 : 1;
@@ -938,6 +936,9 @@ function cancelBossMove(e) {
 }
 
 function stepE(e) {
+  if (e.fell) { stepFell(e); return; }
+  if (e.lie > 0) { stepDown(e); return; }
+  if (e.leap && stepLeap(e)) { if (e.fl > 0) e.fl--; if (e.cd > 0) e.cd--; if (e.hurtT > 0) e.hurtT--; e.bt++; return; }
   if (e.fl > 0) e.fl--;
   if (e.hurtT > 0) e.hurtT--;
   if (e.ak > 0) e.ak--;
@@ -979,7 +980,9 @@ function stepE(e) {
     }
     return;
   }
-  if (!e.boss && !e.hot) { if (ad > 270) { e.m = "idle"; return; } e.hot = 1; }
+  if (!e.boss && !e.hot && foeAsleep(e, ad)) return;
+  if (e.qry && stepQuarry(e)) return;   // the marked one of a hunt (src/goals.js)
+  if (foeHold(e, dx, ad)) return;
 
   const chillMult = e.chill > 0 ? 0.6 : 1;
   if (e.nx) { stepNpc(e, dx, ad); return; } // circle NPCs (src/npcs.js)
@@ -1050,7 +1053,7 @@ function stepE(e) {
     }
   } else {
     // Variant-specific non-boss AI twists
-    if (e.t === "imp" && e.vi === 2 && e.y >= G && ad > 65 && ad < 130 && e.cd <= 0 && R() < 0.04) {
+    if (e.t === "imp" && e.vi === 2 && e.y >= G && ad > 65 && ad < 130 && e.cd <= 0 && R() < 0.04 && !pitNear(e.x + e.f * 96, 34)) {   // he looks where he will land
       e.vy = -5.8; e.vx = e.f * 3.2; e.cd = 55;
     }
     if (!terrStepE(e, ad) && (e.vy || e.y < G)) {
@@ -1171,7 +1174,7 @@ function argCoil(e) {
   p.atk = 0; p.roll = 0; p.plunge = 0; p.parry = 0; p.guard = 0; p.hs = 0; p.inv = 0;
   SFX.hurt(); sh = Math.max(sh, 6);
   burst(p.x, p.y - 24, 12, "#ff5265");
-  say("The thorned blade coils around you! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + " to break free!");
+  say(`The thorned blade coils around you! ${mashAsk()} to break free!`);
 }
 
 function stepCoil(g, e) {
@@ -1180,7 +1183,7 @@ function stepCoil(g, e) {
   const tx = Math.max(8, Math.min(LW - 8, e.x + e.f * 52));
   p.x += (tx - p.x) * 0.14; p.y = Math.min(G, p.y + 5); p.f = -e.f;
   if (g.pop > 0) g.pop--;
-  if (prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#ff5265"); }
+  if (tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#ff5265"); }
   g.prog = Math.max(0, g.prog - g.decay);
   if (++g.tick >= 24) { // continuous damage, until Dante escapes
     g.tick = 0;
@@ -1544,7 +1547,7 @@ function midGrab(e) {
     p.atk = 0; p.roll = 0; p.plunge = 0; p.parry = 0; p.guard = 0; p.hs = 0;
     SFX.hurt(); SFX.roar(); sh = 8; hitstop = 5;
     burst(p.x, p.y - 20, 12, "#ffe07a");
-    say("Seized! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + " to break free!");
+    say(`Seized! ${mashAsk()} to break free!`);
   } else { e.mi = 3; e.mt = 0; e.whiff = 1; }
 }
 
@@ -1568,7 +1571,7 @@ function stepCharm(g, e) {
   const tx = e.x - e.f * 44, d = tx - p.x;
   p.x += Math.sign(d) * Math.min(0.5, Math.abs(d)); // drawn slowly toward her
   if (g.pop > 0) g.pop--;
-  if (prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#ff7ab8"); }
+  if (tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#ff7ab8"); }
   g.prog = Math.max(0, g.prog - g.decay);
   if (g.prog >= 100) {
     p.grab = null; p.inv = 70; p.vx = -e.f * 4; p.vy = -4; p.hs = 8;
@@ -1600,7 +1603,7 @@ function stepGrab() {
   p.x = Math.max(8, Math.min(LW - 8, e.x + e.f * 32)); p.y = G - 12; p.vx = 0; p.vy = 0; p.f = -e.f;
   p.atk = 0; p.roll = 0; p.guard = 0; p.parry = 0; p.plunge = 0; p.hs = 0; p.jbuf = 0; p.inv = 0;
   if (g.pop > 0) g.pop--;
-  if (prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#ffe07a"); }
+  if (tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#ffe07a"); }
   g.prog = Math.max(0, g.prog - g.decay);
   if (g.t % 60 === 0) { hurt(midDm(e, 0.12), 0, { np: 1, kb: 0, inv: 0 }); p.vx = 0; p.vy = 0; p.hs = 0; p.inv = 0; }
   if (g.prog >= 100) {
@@ -2079,7 +2082,7 @@ function cleCharm(e) {
     p.atk = 0; p.roll = 0; p.plunge = 0; p.parry = 0; p.guard = 0; p.hs = 0; p.inv = 0;
     SFX.roar(); sh = Math.max(sh, 4);
     burst(p.x, p.y - 24, 14, "#ff7ab8");
-    say("Cleopatra’s dance ensnares you! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + " to resist!");
+    say(`Cleopatra’s dance ensnares you! ${mashAsk()} to resist!`);
   } else { e.mi = 2; e.mt = 0; e.whiff = 1; }
 }
 
@@ -2219,25 +2222,44 @@ const AB = {
   goldtouch: e => { SFX.cast("coin"); for (const v of [-0.42, 0, 0.42]) pj.push({ x: e.x, y: G - 34, vx: e.f * 3.1, vy: v, dm: e.dm * 0.55, l: 180, rw: 10, gold: 1, pk: "coin" }); }
 };
 
-function step() {
-  pollGamepad();
+// Push overlapping foes apart. Every pair is checked on every step, so positions are read into flat arrays once and written back at the end.
+const sepX = [], sepY = [], sepW = [];
+function separateFoes() {
+  const N = en.length;
+  for (let i = 0; i < N; i++) { const e = en[i]; sepX[i] = e.x; sepY[i] = e.y; sepW[i] = e.w; }
+  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+    const dy = sepY[i] - sepY[j];
+    if (dy > 18 || dy < -18) continue;
+    const gap = sepX[j] - sepX[i], min = (sepW[i] + sepW[j]) * 0.42 + 5;
+    if (gap < min && gap > -min && !passing(en[i], en[j])) {
+      const push = (min - Math.abs(gap)) * 0.52, dir = gap ? Math.sign(gap) : (i % 2 ? 1 : -1);
+      sepX[i] -= push * dir; sepX[j] += push * dir;
+    }
+  }
+  for (let i = 0; i < N; i++) if (sepX[i] !== en[i].x && (en[i].y < G || !pitAt(sepX[i]))) en[i].x = sepX[i];   // nobody is shoved into a pit by his own
+}
 
-  if (toastT > 0) toastT--;
+function step() {
+  feelShake();
+
+  if (lessonOn()) ; else if (toastT > 0) toastT--;   // a lesson first, then the praise
   else if (toastQueue.length) { toastCur = toastQueue.shift(); toastT = 220; }
   else toastCur = null;
 
   if (trans > 0) {
     trans--;
     if (trans === 14 && transNext) {
-      const fn = transNext; transNext = null; fn();
+      const fn = transNext; transNext = null; transMid = 1; try { fn(); } finally { transMid = 0; }
     }
     for (const k in P) delete P[k];
     return;
   }
+  if (tm % 120 === 0) cloakCheck();
+  if (scene) { stepScene(); for (const k in P) delete P[k]; return; }
 
   if (st !== "play") {
     if (st === "win") winTimer++;
-    if (st === "dead" && mode === "run" && !deadT && runDeath()) return;
+    if (st === "dead" && !deadT && (runDeath() || soulRescue())) return;
     if (st === "dead") { if (endless && !deadT) endless.diedAt = tm; }
     if (st === "dead") deadT++;
     if (pr("Enter") && !modalMode) {
@@ -2245,29 +2267,33 @@ function step() {
       else if (st === "dead") {
         if (mode === "bossrush") startBossRush(bossRushIdx);
         else if (mode === "run") runFinish(0);
+        else if (mode === "daily") dailyEnd(0);
         else if (mode === "endless") endlessFinish(0);
         else load(lv, 1);
       } else {
         ngp++;
-        mode = "descent";
+        mode = "descent"; taleReset(); finale = null;
         load(1, 1);
       }
-    } else if (st === "title" && pr("KeyN")) {
-      mode = "descent";
-      load(1, 1);
     }
     for (const k in P) delete P[k];
     return;
   }
 
+  simT++;
+  if (mode === "bossrush" && !gate) rushT++;
+  if (daily) dailySpeed();
+
   if (hitstop > 0) {
     hitstop--;
-    fx.forEach(f => { f.x += f.vx; f.y += f.vy; f.vy += f.t ? 0 : 0.15; f.l--; });
-    fx = fx.filter(f => f.l > 0);
+    stepFx();
     stepShat();
-    for (const k in P) delete P[k];
+    // A press made during a short hit-pause is kept and acted on when the world moves again. Long cinematic freezes still swallow input.
+    if (hitstop > 8) for (const k in P) delete P[k];
     return;
   }
+  if (teachStep()) return;  // a lesson: the world waits (src/teach.js)
+  if (slowStep()) return;   // the beat after a perfect parry
   stepShat();
   cerTick();
   stepPluDead();
@@ -2277,11 +2303,14 @@ function step() {
   stepAntDead();
   stepLucDead();
   stepVioDead();
+  stepExits();
+  stepArena();
+  stepGoal();
   stepCurseDoor();
   stepTdoor();
   stepKit();
 
-  if (tm % 60 === 0) STATS.playSec++;
+  if (simT % 60 === 0) STATS.playSec++;
   if (streakT > 0) { streakT--; if (streakT === 0) streak = 0; }
   if (mkShow) { mkShow.t++; if (mkShow.t > 150 && streak === 0) mkShow = null; }
 
@@ -2292,24 +2321,16 @@ function step() {
     if (windTimer % 240 === 210) windForce = 0;
   } else windForce = 0;
 
-  for (const hz of hazards) {
-    hz.t++;
-    if (hz.type === "bile" || hz.type === "poison") {
-      if (Math.abs(p.x - hz.x) < hz.w * 0.5 && p.y >= G - 4 && hz.t % 45 === 0) {
-        hurt(4 + ci, 0);
-      }
-    } else if ((hz.type === "vents" || hz.type === "geyser") && hz.t % 150 === 100) {
-      pj.push({ x: hz.x, y: G - 20, vx: 0, vy: 0, dm: 8 + ci * 2, l: 70, rw: 11, dl: 36, col: 1, pk: "flame" });
-    } else if (hz.type === "cacid") cerPool(hz); // Cerberus's acid pools
-  }
-  if (hazards.some(hz => hz.life <= 0)) hazards = hazards.filter(hz => !(hz.life <= 0));
+  stepHazards();
+  stepProps();
+  stepChains();
 
   // Spawn portals
   portals = portals.filter(pt => {
     pt.t--;
     if (pt.t <= 0) {
       if (pt.mn === "homer" && !en.some(o => o.hom && !o.dead)) return false; // Homer fell: his shades never rise
-      const e = sp(pt.ty, pt.x, pt.vi ?? -1, 0);
+      const e = sp(pt.ty, pt.x, pt.vi ?? -1, pt.el || 0);
       e.hot = 1;
       if (pt.mn) e.minion = pt.mn;
       if (pt.mn === "cerberus") cerImp(e);
@@ -2322,18 +2343,13 @@ function step() {
 
   stepP();
   en = en.filter(e => !e.dead);
+  foeDirector();
   en.forEach(stepE);
+  stepBodies();
 
-  // Separate overlapping enemies
-  for (let i = 0; i < en.length; i++) for (let j = i + 1; j < en.length; j++) {
-    const a = en[i], b = en[j];
-    if (Math.abs(a.y - b.y) > 18) continue;
-    const gap = b.x - a.x, min = (a.w + b.w) * 0.42 + 5;
-    if (Math.abs(gap) < min) {
-      const push = (min - Math.abs(gap)) * 0.52, dir = gap ? Math.sign(gap) : (i % 2 ? 1 : -1);
-      a.x -= push * dir; b.x += push * dir;
-    }
-  }
+  separateFoes();
+  pitFoes();
+  if (pitFade > 0) pitFade--;
 
   // Projectiles (supports parry reflection via o.ref)
   pj = pj.filter(o => {
@@ -2395,35 +2411,33 @@ function step() {
     return 1;
   });
 
-  fx.forEach(f => { f.x += f.vx; f.y += f.vy; f.vy += f.t ? 0 : 0.15; f.l--; });
-  fx = fx.filter(f => f.l > 0);
+  stepFx();
+  stepWeather();
 
-  if (qm > 0 && --sw <= 0 && en.length < (mode === "endless" ? endlessCap() : 14 + ci)) {
-    sw = mode === "endless" ? 26 : 78; qm--;
-    const r = R(), x = Math.max(60, Math.min(LW - 120, p.x + (R() < 0.7 ? 1 : -1) * (150 + R() * 170)));
-    const nt = npReinf();
-    const ty = nt || (lv < 3 || r < 0.48 ? "imp" : r < 0.78 ? "brute" : "wraith");
-    portals.push({ x, t: 45, ty, vi: nt ? -1 : (R() * 4) | 0 });
-  }
+  stepReinforce();
 
-  if (mode !== "endless" && !en.length && !portals.length && !qm && !cerPend) {
+  if (mode !== "endless" && goalOpen()) {
     if (!gate) {
       gate = 1;
-      say("The gate opens…");
+      if (!goal || goal.k === "slay") say("The gate opens…");
+      if (mode === "bossrush") rushRecord();
       terrGateOpen();
       SFX.gate();
-      if (hitless && !boss) {
+      if (hitless && !boss && !(goal && goal.k === "flood")) {
         p.gd += 8 + ci * 2;
         fx.push({ x: p.x, y: p.y - 62, vx: 0, vy: -0.7, l: 60, c: "#ffe07a", t: "HITLESS TRIAL!" });
       }
     }
     if (p.x > LW - 36 && mode !== "endless") {
-      tdoorExit();
-      if (mode === "run") {
+      tdoorExit(); mapRecord();
+      goalExit();
+      if (mode === "daily") {
+        dailyNext();
+      } else if (mode === "run") {
         runNext();
       } else if (mode === "bossrush") {
         if (bossRushIdx >= 17) {
-          st = "win"; winTimer = 0; unlockAch("win_90");
+          st = "win"; winTimer = 0; finale = null; unlockAch("win_90");
         } else {
           bossRushIdx++;
           triggerTransition(() => startBossRush(bossRushIdx));
@@ -2435,24 +2449,23 @@ function step() {
         sav();
         if (lv === 90) {
           unlockAch("win_90");
-          st = "win";
-          winTimer = 0;
+          tellEnd(() => { st = "win"; winTimer = 0; });
         } else if (boss && n === 5 && typeof openSkillModal === "function") {
           p.hp = p.mhp;
-          openSkillModal(nx);
+          tellAfter(() => openSkillModal(nx));
         } else if (boss && n === 10 && typeof openBoonModal === "function") {
           p.hp = p.mhp;
-          openBoonModal(nx);
+          tellAfter(() => openBoonModal(nx));
         } else {
           if (boss) p.hp = p.mhp;
-          triggerTransition(() => load(nx));
+          tellBefore(nx, () => load(nx));
         }
       }
     }
   }
 
-  cam += (Math.max(0, Math.min(LW - W, p.x - W / 2)) - cam) * 0.12;
-  if (tm % 60 === 0 && mode === "descent") { cl = lv; sav(); }
+  stepCamera();
+  if (simT % 60 === 0 && onTrial()) { cl = lv; sav(); }
 
   lootStep();
   if (ban > 0) ban--;

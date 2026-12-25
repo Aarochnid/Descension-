@@ -26,32 +26,13 @@ const PL_REGEN = 0.05;                              // 5% of max health per seco
 const PL_BRUTES = 3;
 let pluDead = [], pluThr = null;                    // the collapsed king; the throne (stays after he stands)
 
-function plSpr(k, fn) {
-  let s = SC[k];
-  if (!s) {
-    const w = PL_UW * 2, h = PL_UH * 2, cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.lineCap = "round"; c.lineJoin = "round";
-    c.scale(2, 2); c.translate(PL_AX, PL_AY);
-    fn(c);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    cbCrisp(c, w, h);   // same snap-to-pixel + 1px outline pass as Cerberus
-    const fc = document.createElement("canvas");
-    fc.width = w; fc.height = h;
-    const fx = fc.getContext("2d");
-    fx.drawImage(cv, 0, 0);
-    fx.globalCompositeOperation = "source-atop"; fx.fillStyle = "rgba(255,240,220,0.85)"; fx.fillRect(0, 0, w, h);
-    s = SC[k] = { cv, fl: fc, big: 1 };
-  }
-  return s;
-}
+function plSpr(k, fn) { return SC[k] || mkSprite(k, PL_UW, PL_UH, PL_AX, PL_AY, fn, CB_LOOK); }
 
 function dsPlu(s, x, y, f, k = PL_K, flash = 0) {
   X.save();
   X.translate(x | 0, y | 0);
   X.scale(f * k, k);
-  X.drawImage(flash ? s.fl : s.cv, -PL_AX, -PL_AY, PL_UW, PL_UH);
+  blit(X, s, -PL_AX, -PL_AY, flash);
   X.restore();
 }
 

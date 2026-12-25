@@ -25,29 +25,10 @@ const MAL_C = {
 };
 let malDead = [];
 
-function malSpr(k, fn) {
-  let s = SC[k];
-  if (!s) {
-    const w = MAL_UW * 2, h = MAL_UH * 2, cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.lineCap = "round"; c.lineJoin = "round";
-    c.scale(2, 2); c.translate(MAL_AX, MAL_AY);
-    fn(c);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    cbCrisp(c, w, h);
-    const fc = document.createElement("canvas");
-    fc.width = w; fc.height = h;
-    const f2 = fc.getContext("2d");
-    f2.drawImage(cv, 0, 0);
-    f2.globalCompositeOperation = "source-atop"; f2.fillStyle = "rgba(255,240,220,0.85)"; f2.fillRect(0, 0, w, h);
-    s = SC[k] = { cv, fl: fc, big: 1 };
-  }
-  return s;
-}
+function malSpr(k, fn) { return SC[k] || mkSprite(k, MAL_UW, MAL_UH, MAL_AX, MAL_AY, fn, CB_LOOK); }
 function dsMal(s, x, y, f, k = MAL_K, flash = 0) {
   X.save(); X.translate(x | 0, y | 0); X.scale(f * k, k);
-  X.drawImage(flash ? s.fl : s.cv, -MAL_AX, -MAL_AY, MAL_UW, MAL_UH);
+  blit(X, s, -MAL_AX, -MAL_AY, flash);
   X.restore();
 }
 
@@ -545,7 +526,7 @@ function malFx(e, y) {
     X.beginPath(); X.arc(0, 0, 20, 0, 7); X.stroke();
     X.lineWidth = 1; X.beginPath(); X.arc(0, 0, 25, e.f > 0 ? -1.2 : Math.PI - 1.2, e.f > 0 ? 1.2 : Math.PI + 1.2); X.stroke();
     X.restore();
-    X.save(); X.textAlign = "center"; X.font = "bold 8px Cinzel,Georgia,serif"; X.fillStyle = act ? "#ffe9a0" : "#ff9a3a"; X.globalAlpha = e.mi === 0 ? 0.6 + 0.4 * ((tm >> 1) & 1) : 1;
+    X.save(); X.textAlign = "center"; X.font = FONT(8, 1); X.fillStyle = act ? "#ffe9a0" : "#ff9a3a"; X.globalAlpha = e.mi === 0 ? 0.6 + 0.4 * ((tm >> 1) & 1) : 1;
     X.fillText(e.mi === 0 ? "! PARRY !" : "PARRY!", e.x, y - 66); X.restore();
   }
   if (e.mv === "hookslam" && e.mi === 0) {                // the rush line

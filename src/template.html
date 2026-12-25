@@ -3,17 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: 'unsafe-inline'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: 'unsafe-inline'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src data:;{{CONNECT}}">
   <title>Descension</title>
   <style>{{STYLES}}</style>
 </head>
 <body>
+  <!-- Colours for eyes that see red, green or blue only weakly: what such an eye misses is added to what it does see. The rows add up to 1, so grey stays grey. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="eye1" color-interpolation-filters="linearRGB"><feColorMatrix values="0.95 0.05 0 0 0  0.05 0.95 0 0 0  0.15 -0.15 1 0 0  0 0 0 1 0"/></filter>
+    <filter id="eye2" color-interpolation-filters="linearRGB"><feColorMatrix values="0.95 0.05 0 0 0  -0.15 1.15 0 0 0  0.15 -0.15 1 0 0  0 0 0 1 0"/></filter>
+    <filter id="eye3" color-interpolation-filters="linearRGB"><feColorMatrix values="0.825 -0.175 0.35 0 0  0.075 1.075 -0.15 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+  </svg>
   <canvas id="c" width="960" height="540"></canvas>
-  <small class="kbhint">A/D move · W/Space jump · S+Jump drop through · J attack (Up/Down aerial) · K roll · L parry · E use/Virgil · Q swap · R salvage · U / I skills · F11 fullscreen</small>
+  <small class="kbhint"></small>
   <div id="t">
     <div id="tpad" aria-label="Directional pad"><span>◀</span><span>▶</span></div>
     <div class="r">
-      <button class="ib ib-switch" data-act="swap" aria-label="Switch weapon"></button>
+      <button class="ib ib-sk ib-heal" data-act="heal" aria-label="Quick heal with a flask">✚</button>
       <button class="ib ib-sk ib-sk1" data-act="sk1" aria-label="Skill one">I</button>
       <button class="ib ib-sk ib-sk2" data-act="sk2" aria-label="Skill two">II</button>
       <button class="ib ib-pickup" data-act="use" aria-label="Pick up / interact"></button>
@@ -47,11 +53,14 @@
         <div class="actions">
           <button class="primary full" id="continueGame">CONTINUE · LEVEL 1</button>
           <button class="primary full" id="newGame">BEGIN THE DESCENT</button>
+          <button class="full" id="mapBtn">MAP OF THE CIRCLES</button>
+          <button class="full" id="dailyBtn">DAILY DESCENT</button>
           <button id="pilgrimBtn">PILGRIMAGE</button>
           <button id="bossRushBtn">BOSS RUSH</button>
           <button id="achBtn">ACHIEVEMENTS</button>
           <button id="introGame">PROLOGUE</button>
-          <button class="full" id="menuHelp">HOW TO PLAY</button>
+          <button id="menuHelp">HOW TO PLAY</button>
+          <button id="moveSave">MOVE A SAVE</button>
         </div>
         <button class="play-back" id="playBack">BACK</button>
       </div>
@@ -68,6 +77,8 @@
         <button>Weapons</button>
         <button>Settings</button>
         <button>Lore</button>
+        <button>Cloaks</button>
+        <button>Help</button>
       </nav>
       <div id="mc"></div>
       <footer>

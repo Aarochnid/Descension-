@@ -1,82 +1,4 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const assert = require('node:assert');
-
-const root = path.resolve(__dirname, '..');
-const readSrc = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
-
-// Minimal DOM & Canvas mock for headless simulation
-function makeCtx() {
-  return {
-    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '', textAlign: 'left',
-    lineCap: 'butt', lineJoin: 'miter', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
-    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
-    fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {},
-    moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, bezierCurveTo() {},
-    fill() {}, stroke() {}, fillText() {}, drawImage() {},
-    createLinearGradient() { return { addColorStop() {} }; },
-    createRadialGradient() { return { addColorStop() {} }; },
-    getImageData() { return { data: new Uint8ClampedArray(128 * 128 * 4) }; },
-    putImageData() {}
-  };
-}
-
-function makeEl(id) {
-  const el = {
-    id, hidden: false, textContent: '', innerHTML: '', value: 'extreme',
-    style: { setProperty() {}, width: '' },
-    dataset: {},
-    classList: { toggle() {}, add() {}, remove() {} },
-    querySelector() { return makeEl('sub'); },
-    querySelectorAll() { return []; },
-    addEventListener() {},
-    remove() {},
-    getContext() { return makeCtx(); },
-    getBoundingClientRect() { return { left: 0, width: 168 }; }
-  };
-  return el;
-}
-
-const elements = new Map();
-const getEl = id => {
-  if (!elements.has(id)) elements.set(id, makeEl(id));
-  return elements.get(id);
-};
-
-const store = new Map();
-const sandbox = {
-  console, Math, Date, JSON, Array, Object, Set, Map, Number, String, Boolean, Error, Uint8Array,
-  isFinite,
-  performance: { now: () => Date.now() },
-  localStorage: {
-    getItem: k => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v))
-  },
-  document: {
-    hidden: false,
-    body: makeEl('body'),
-    documentElement: makeEl('html'),
-    getElementById: getEl,
-    createElement: tag => makeEl(tag),
-    querySelectorAll: () => [],
-    addEventListener() {}
-  },
-  navigator: { getGamepads: () => [], vibrate: () => {} },
-  addEventListener() {},
-  requestAnimationFrame() {},
-  setTimeout: () => 0,
-  prompt: () => '',
-  alert: () => {}
-};
-sandbox.window = sandbox;
-sandbox.self = sandbox;
-
-const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
-for (const f of files) {
-  vm.runInContext(readSrc(f), ctx, { filename: f });
-}
+const { vm, ctx } = require('./harness.cjs');
 vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Antaeus: Treachery 5. Checks the entrance, each attack's rules from the design, Tough Skin, the death, and that every pose builds.
@@ -170,7 +92,8 @@ vm.runInContext(`{
   // ---- AI variety, enrage, every difficulty ----
   for (const d of ['easy', 'normal', 'hard', 'extreme']) {
     diff = d; load(85, 1, 0); m = prep(en.find(e => e.boss)); const used = {}; m.rec = 0; m.hp = m.mh * 0.3;
-    for (let f = 0; f < 60 * 240; f++) { st = 'play'; p.hp = p.mhp = 9999; p.inv = 99; if (!m.mv && !p.grab) p.x = Math.max(60, Math.min(LW - 60, m.x + 100 * m.f)); step(); if (m.mv) used[m.mv] = 1; if (m.dead) break; }
+    const seen4 = () => used.breaker && used.grip && used.frozen && used.boulder;   // choices are random: soak for 4 minutes, and on (up to 16) if one has not come up yet
+    for (let f = 0; f < 60 * 240 || (f < 60 * 960 && !seen4()); f++) { st = 'play'; p.hp = p.mhp = 9999; p.inv = 99; if (!m.mv && !p.grab) p.x = Math.max(60, Math.min(LW - 60, m.x + 100 * m.f)); step(); if (m.mv) used[m.mv] = 1; if (m.dead) break; }
     ok(used.breaker && used.grip && used.frozen && used.boulder, 'AI uses all four attacks on ' + d + ': ' + Object.keys(used));
   }
   m = fresh(); m.hp = m.mh * 0.3; m.rg = 0; run(2); ok(m.rg && m.sp < 0.78 * 1.2 * 0.62 * 1.1, 'enraged: only slightly faster');

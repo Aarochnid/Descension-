@@ -22,15 +22,15 @@ const MAT_DEF = {
 };
 const MAT_CATS = ["part", "organ", "essence", "unique"];
 const MAT_BASE = { part: 4, organ: 7, essence: 9, unique: 26 };
-const MAT_CHANCE = { part: 0.28, organ: 0.18, essence: 0.16, unique: 0.07 };
+const MAT_CHANCE = { part: 0.56, organ: 0.36, essence: 0.32, unique: 0.15 };   // foes are few, so each one carries more
 const MAT_CATN = { part: "Body part", organ: "Organ", essence: "Essence", unique: "Unique" };
 
 const SPECIAL = {
-  s_heart: { n: "Imp's Heart",   d: "Portal Staff battery. Dropped by Imps (15%).",         c: "#e0402c", from: "imp" },
-  s_spine: { n: "Brute's Spine", d: "Portal Staff shaft. Dropped by Brutes (15%).",         c: "#e8dcb8", from: "brute" },
-  s_eye:   { n: "Wraith's Eye",  d: "Portal Staff crown. Dropped by Wraiths (15%).",        c: "#7ad4ff", from: "wraith" },
-  s_blood: { n: "Imp's Blood",   d: "Pays for switching Boss Relics at Virgil's Echo. Dropped by Imps (35%).", c: "#b01828", from: "imp", ch: 0.35 },
-  orb:     { n: "Blue Orb",      d: "Infinite uses of the Endless portal. Illusionists (4%).", c: "#46aeff" },
+  s_heart: { n: "Imp's Heart",   d: "Portal Staff battery. Dropped by Imps (30%).",         c: "#e0402c", from: "imp" },
+  s_spine: { n: "Brute's Spine", d: "Portal Staff shaft. Dropped by Brutes (30%).",         c: "#e8dcb8", from: "brute" },
+  s_eye:   { n: "Wraith's Eye",  d: "Portal Staff crown. Dropped by Wraiths (30%).",        c: "#7ad4ff", from: "wraith" },
+  s_blood: { n: "Imp's Blood",   d: "Pays for switching Boss Relics at Virgil's Echo. Dropped by Imps (60%).", c: "#b01828", from: "imp", ch: 0.6 },
+  orb:     { n: "Blue Orb",      d: "Infinite uses of the Endless portal. Illusionists (9%).", c: "#46aeff" },
   book:    { n: "Virgil's Book", d: "Use it to summon Virgil's Echo, then walk up and speak with him.", c: "#d8b050" },
   staff:   { n: "Portal Staff",  d: "Opens a portal to Endless Grinding Mode.",            c: "#b070ff" }
 };
@@ -116,12 +116,12 @@ function lootToast(id) { const d = itemDef(id); fx.push({ x: p.x, y: p.y - 58, v
 
 // ---------- drops ----------
 function lootDrop(e) {
-  if (e.boss || e.lcl || e.mn) return;
+  if (e.boss || e.lcl || e.mn || daily) return;
   const D = MAT_DEF[e.t]; if (!D) return;
   const mult = e.elite ? 1.8 : 1, tf = e.t, ids = [];
-  for (let k = 0; k < D.m.length && ids.length < 2; k++) if (R() < MAT_CHANCE[MAT_CATS[k]] * mult) ids.push(`m:${tf}:${k}`);
-  for (const id in SPECIAL) if (SPECIAL[id].from === tf && R() < (SPECIAL[id].ch || 0.15)) ids.push(id);
-  if (tf === "illusionist" && !invCount("orb") && R() < 0.04) ids.push("orb");
+  for (let k = 0; k < D.m.length && ids.length < 3; k++) if (R() < MAT_CHANCE[MAT_CATS[k]] * mult) ids.push(`m:${tf}:${k}`);
+  for (const id in SPECIAL) if (SPECIAL[id].from === tf && R() < (SPECIAL[id].ch || 0.3)) ids.push(id);
+  if (tf === "illusionist" && !invCount("orb") && R() < 0.09) ids.push("orb");
   ids.forEach((id, i) => dr.push({ x: e.x + (i - (ids.length - 1) / 2) * 12 + (R() - 0.5) * 8, it: id }));
 }
 function lootPick(d) {   // returns 1 when the item was taken
@@ -277,6 +277,10 @@ function itemIcon(id, z) {
   else if (id === "s_heart") { circ(6, 6, 3.6, "#1a1010"); circ(10, 6, 3.6, "#1a1010"); g.fillStyle = "#1a1010"; g.beginPath(); g.moveTo(2, 7); g.lineTo(8, 15); g.lineTo(14, 7); g.fill(); circ(6, 6, 2.8, c); circ(10, 6, 2.8, c); g.fillStyle = c; g.beginPath(); g.moveTo(3.4, 7.4); g.lineTo(8, 13.5); g.lineTo(12.6, 7.4); g.fill(); r(5, 4.5, 2, 1.5, "#ffffff77"); }
   else if (id === "s_spine") { for (let i = 0; i < 5; i++) { r(5, 1 + i * 3, 6, 2.5, "#1a1410"); r(5.6, 1.4 + i * 3, 4.8, 1.6, c); r(3, 2 + i * 3, 2, 1, c); r(11, 2 + i * 3, 2, 1, c); } }
   else if (id === "s_eye") { g.fillStyle = "#101820"; g.beginPath(); g.ellipse(8, 8, 7.5, 5.5, 0, 0, 7); g.fill(); g.fillStyle = "#e8f0f8"; g.beginPath(); g.ellipse(8, 8, 6.4, 4.4, 0, 0, 7); g.fill(); circ(8, 8, 3.2, c); circ(8, 8, 1.4, "#0a1018"); r(9, 6.4, 1.4, 1.4, "#fff"); }
+  else if (id === "s_blood") {   // a small phial with a drop above it
+    r(6, 6, 4, 2, "#8a6a3a"); circ(8, 11.3, 4.4, "#1a1014"); circ(8, 11.3, 3.5, "#3a2028"); g.fillStyle = c; g.beginPath(); g.arc(8, 11.3, 3.5, 0.15, 2.99); g.fill(); r(6, 9, 1, 3, "#ffffff66");
+    g.fillStyle = "#1a1014"; g.beginPath(); g.moveTo(8, -0.4); g.quadraticCurveTo(11.4, 4.2, 8, 5.4); g.quadraticCurveTo(4.6, 4.2, 8, -0.4); g.fill(); g.fillStyle = c; g.beginPath(); g.moveTo(8, 1); g.quadraticCurveTo(10, 4, 8, 4.6); g.quadraticCurveTo(6, 4, 8, 1); g.fill();
+  }
   ICC[key] = cv; return cv;
 }
 
@@ -287,6 +291,7 @@ function itemIcon(id, z) {
   s.textContent = `
   #ivb{position:fixed;top:max(6px,env(safe-area-inset-top));right:calc(max(8px,env(safe-area-inset-right)) + 54px);z-index:6;width:42px;height:42px;border:0;border-radius:50%;background:#1a0f10cc;color:#e8d8b0;cursor:pointer;font:700 12px/1 serif;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px #5a3a2a inset}
   #eqb{position:fixed;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:flex;gap:3px;pointer-events:none}
+  @media (hover:hover) and (pointer:fine){#eqb{left:auto;right:max(8px,env(safe-area-inset-right));transform:none}}
   #eqb .eqs{pointer-events:auto;position:relative;width:32px;height:32px;border:1px solid #6a4a3a;border-radius:5px;background:#140b0ccc;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
   #eqb .eqs canvas{width:22px;height:22px;image-rendering:pixelated}
   #eqb .eqs b{position:absolute;right:3px;bottom:1px;font:700 9px/1 sans-serif;color:#ffe9a8;text-shadow:0 1px 2px #000}
@@ -294,6 +299,7 @@ function itemIcon(id, z) {
   #eqb .eqs:active{transform:scale(.92)}
     #ivb canvas{width:28px;height:28px;image-rendering:pixelated}
   #ivb:active{transform:scale(.92)}
+  body.scene #ivb,body.scene #eqb{display:none}
   @media (hover:none) and (pointer:coarse){#ivb{width:54px;height:54px;right:calc(max(8px,env(safe-area-inset-right)) + 68px)}}
   .ivg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0}
   .ivg .slot{position:relative;aspect-ratio:1;background:#120c0e;border:1px solid #4a3030;border-radius:4px;display:flex;align-items:center;justify-content:center;padding:0;min-height:44px}
@@ -306,12 +312,13 @@ function itemIcon(id, z) {
   .ecl button{text-align:left;display:flex;gap:8px;align-items:center}.ecl button canvas{width:26px;image-rendering:pixelated;flex:none}
   .ecl small{opacity:.8}
   .rstat{background:#0d0809;border:1px solid #3a2626;border-radius:4px;padding:6px 8px;margin-bottom:6px;text-align:left}
-  .rchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.rchip{background:#1a1012;border:1px solid #3a2626;border-radius:3px;padding:1px 6px;font-size:11px}.rchip i{font-style:normal;opacity:.6;margin-right:4px}
-  .rnote{margin:2px 0 6px;font-size:10.5px;opacity:.65;text-align:left}
+  .rchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.rchip{background:#1a1012;border:1px solid #3a2626;border-radius:3px;padding:1px 6px;font-size:12.5px}.rchip i{font-style:normal;opacity:.6;margin-right:4px}
+  .rpair{margin:6px 0;padding:6px 9px;border:1px solid;border-radius:4px;background:#1a0e10;font-size:13px;text-align:left}.rl .ra{display:flex;flex-direction:column;gap:4px}
+  .rnote{margin:2px 0 6px;font-size:12.5px;opacity:.8;text-align:left}
   .rl{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:start;background:#0d0809;border:1px solid #3a2626;border-radius:4px;padding:6px 8px;margin-bottom:5px;text-align:left}
   .rl.lock{opacity:.55}.rl.act{background:#150c0e}
   .rl .ri b{font-size:13px}.rl .ri em{font-style:normal;font-size:10px;margin-left:6px;opacity:.85;text-transform:uppercase;letter-spacing:.5px}.rl .ri em.no{opacity:.5}
-  .rl ul{margin:2px 0 0;padding-left:13px;font-size:11px;opacity:.85;line-height:1.35}.rl .rs{margin-top:2px;font-size:11px;opacity:.8;line-height:1.4}.rl .muted{font-size:11px}
+  .rl ul{margin:2px 0 0;padding-left:13px;font-size:12.5px;opacity:.9;line-height:1.35}.rl .rs{margin-top:2px;font-size:12.5px;opacity:.88;line-height:1.4}.rl .muted{font-size:12.5px}
   .rl .ra{align-self:center;min-width:64px;text-align:center}.rl .ra button{display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 8px;min-width:64px;font-size:12px}.rl .ra button small{font-size:9.5px;opacity:.75}
   .rl>canvas,.rl>span,.rl>div:first-child{width:30px;height:30px}
   .tabs{display:flex;gap:4px}.tabs button{flex:1}`;
@@ -343,13 +350,13 @@ function renderInv() {
   const buffs = Object.keys(p.buff || {}).filter(k => p.buff[k] > 0).map(k => `${BUFF_N[k]} ${(p.buff[k] / 60) | 0}s`).join(" · ");
   const tabs = `<div class="tabs"><button data-it="0" class="${invTab === 0 ? "on" : ""}">Pack ${inv.length}/${INV_MAX}</button><button data-it="1" class="${invTab === 1 ? "on" : ""}">Special ${SWS.own.length}/${RELIC_IDS.length}</button></div>`;
   const packBody = `<div class="ivg">${slots}</div>
-    <p class="muted" style="margin:2px 0;font-size:11px">Equipped (bottom bar): ${eq.map(x => x ? itemDef(x).n : "—").join(" · ")}</p>
+    <p class="muted" style="margin:2px 0">Equipped (bottom bar): ${eq.map(x => x ? itemDef(x).n : "—").join(" · ")}</p>
     <div class="ivd">${sel ? `<b style="color:${d.c}">${d.n}</b>${sel.n > 1 ? " ×" + sel.n : ""}<br><span class="muted">${d.d}</span>` : "<span class='muted'>Empty. Monster drops, flasks and key items collect here.</span>"}</div>`;
   MODAL.innerHTML = `<div class="mbox" style="width:min(94vw,440px)">
     <h2>Inventory</h2>
     <p class="muted" style="margin:0">Coins: <b>${p.gd}</b> · HP ${Math.ceil(p.hp)} / ${p.mhp}${buffs ? " · " + buffs : ""}</p>
     ${tabs}
-    ${invTab === 0 ? packBody : `<div class="ecl" style="max-height:46vh;overflow:auto"><p class="muted" style="margin:2px 0;font-size:11px">Boss Relics are kept here, apart from your pack. They are awakened at Virgil’s Echo.</p>${swTabHTML(false)}</div>`}
+    ${invTab === 0 ? packBody : `<div class="ecl" style="max-height:46vh;overflow:auto"><p class="muted" style="margin:2px 0">Boss Relics are kept here, apart from your pack. They are awakened at Virgil’s Echo.</p>${swTabHTML(false)}</div>`}
     <div class="ivr">${invTab === 0 ? acts : ""}${endless ? `<button data-a="leave">Leave the Grinding</button>` : ""}<button data-a="close">Close</button></div>
   </div>`;
   MODAL.querySelectorAll("[data-it]").forEach(b => b.onclick = () => { SFX.unlock(); SFX.ui(); invTab = +b.dataset.it; renderInv(); });
@@ -376,10 +383,10 @@ function openEcho() {   // the Book only SUMMONS the Echo into the world; no men
   if (st !== "play") return;
   if (boss) { say("Virgil’s Echo cannot reach you in a guardian’s arena"); return; }
   if (modalMode === "inv") closeModal();
-  if (vg && vg.echo) { say("Virgil’s Echo is already here — walk up and press E"); return; }
+  if (vg && vg.echo) { say(`Virgil’s Echo is already here. Walk up and press ${cap("use")}`); return; }
   vg = { x: Math.max(30, Math.min(LW - 30, p.x + 60)), echo: 1 };
   burst(vg.x, G - 24, 16, "#b8d8ff"); SFX.cast && SFX.cast("ice");
-  say("Virgil’s Echo appears — walk up and press E");
+  say(`Virgil’s Echo appears. Walk up and press ${cap("use")}`);
 }
 function dismissEcho() { if (vg && vg.echo) { burst(vg.x, G - 24, 12, "#b8d8ff"); vg = null; } }
 function openEchoMenu() {
@@ -419,7 +426,8 @@ function renderEcho() {
   MODAL.querySelectorAll("button").forEach(b => b.onclick = () => {
     SFX.unlock(); SFX.ui();
     const D = b.dataset;
-    if (D.r) { swSwitch(D.r); sav(); renderEcho(); return; }
+    if (D.r) { swSwitch(D.r === "none" ? null : D.r); sav(); renderEcho(); return; }
+    if (D.r2) { swPair(D.r2 === "none" ? null : D.r2); sav(); renderEcho(); return; }
     if (D.x) { closeModal(); return; }
     if (D.t != null) echoTab = +D.t;
     else if (D.c) { D.c === "staff" ? craftStaff() : brew(D.c); }
@@ -439,12 +447,12 @@ function staffUse() {
   if (!invCount("orb")) { s.ch = (s.ch == null ? 3 : s.ch) - 1; if (s.ch <= 0) invTake("staff", 1); }
   lootSave();
   epor = { x: Math.max(40, Math.min(LW - 40, p.x + p.f * 52)), t: 0 };
-  closeModal(); SFX.fuse(); say("A portal tears open — press E to enter the Endless Grinding");
+  closeModal(); SFX.fuse(); say(`A portal tears open. Press ${cap("use")} to enter the Endless Grinding`);
   burst(epor.x, G - 24, 24, "#a070ff");
 }
 
 // ---------- Endless Grinding Mode ----------
-function endlessCap() { return Math.min(34, 12 + (endless ? endless.wave * 2 : 0)); }
+function endlessCap() { return Math.min(14, 5 + (endless ? endless.wave : 0)); }
 function endlessStart() {
   const stash = { lv, hp: p.hp, w: p.w, s: p.s, mode, ngp };
   endless = { wave: 1, kills: 0, gold0: p.gd, best: 0, stash, theme: lv % 5 === 0 ? Math.max(1, lv - 1) : lv, clearT: 0 };
@@ -466,11 +474,11 @@ function endlessWave() {
       const base = b.bossName || (BS[ci] && BS[ci][n === 10 ? 1 : 0]) || "Guardian";
       b.bossName = "Echo of " + base.replace(/^Echo of /, "");
     }
-    qm = Math.min(24, 4 + (w / 5) * 3); sw = 120;
+    qm = Math.min(10, 2 + w / 5); sw = 120;
     say(`Wave ${w} — ${en.find(b => b.boss)?.bossName || "Echo"}`);
   } else {
     en = [];
-    const total = Math.min(90, 8 + w * 3), first = Math.min(total, endlessCap());
+    const total = Math.min(36, 4 + Math.ceil(w * 1.4)), first = Math.min(total, endlessCap());
     const spawn = () => {
       const np = ci > 0 && R() < 0.5 ? npPickType(ci) : null, x = 260 + R() * (LW - 360);
       const t = np || (R() < 0.5 ? "imp" : R() < 0.6 ? "brute" : "wraith");
@@ -495,7 +503,9 @@ function endlessStep() {
 }
 function endlessFinish(how) {   // 0 = fell, 2 = left
   const E = endless; if (!E) return;
-  const S = E.stash, earned = p.gd - E.gold0, wave = E.wave - (E.cleared ? 0 : 1);
+  const S = E.stash, earned = p.gd - E.gold0, wave = Math.max(0, E.wave - (E.cleared ? 0 : 1));
+  const record = wave > (STATS.endBest || 0);
+  if (record) { STATS.endBest = wave; saveMeta(); }
   endless = null; mode = S.mode || "descent"; epor = null; st = "play"; deadT = 0;
   const hpBack = how === 0 ? Math.max(30, S.hp * 0.7) : Math.min(p.mhp, Math.max(p.hp, 1));
   load(S.lv, 0, 0);
@@ -504,7 +514,7 @@ function endlessFinish(how) {   // 0 = fell, 2 = left
   if (!MODAL) return;
   paused = 1; modalMode = "endover"; MODAL.hidden = false;
   MODAL.innerHTML = `<div class="mbox"><h2>${how === 0 ? "The Grinding Claims You" : "You Leave the Grinding"}</h2>
-    <p class="muted">Waves cleared: <b>${Math.max(0, wave)}</b> · Net coins: <b style="color:#ffd04a">${earned >= 0 ? "+" : ""}${earned}</b></p>
+    <p class="muted">Waves cleared: <b>${wave}</b>${record ? " (new best!)" : ` (best ${STATS.endBest || 0})`} · Net coins: <b style="color:#ffd04a">${earned >= 0 ? "+" : ""}${earned}</b></p>
     <div class="macts"><button class="primary" data-x="1">Return to the Descent</button></div></div>`;
   MODAL.querySelector("button").onclick = () => { SFX.unlock(); SFX.ui(); closeModal(); };
 }
@@ -527,8 +537,11 @@ function portalDraw() {
 }
 
 // ---------- per-frame hook, keys, HUD button ----------
+function bagKey() { if (modalMode === "inv") closeModal(); else if (st === "play" && !modalMode && !paused && !scene) openInvModal(); }
+function bookKey() { if (modalMode === "echo") closeModal(); else if (st === "play" && !modalMode && !paused && !scene && hasBook()) { if (vg && vg.echo) dismissEcho(); else openEcho(); } }
 function lootStep() {
   lootTick();
+  if (prAct("heal") && !modalMode) quickHeal();
   if (bookPend > 0 && --bookPend === 0 && !en.some(e => e.boss && !e.dead)) bookScene();
   if (mode === "endless") endlessStep();
   const near = portalStep();
@@ -537,6 +550,7 @@ function lootStep() {
     if (boss) vg = null;
     else if (Math.abs(p.x - vg.x) < 34) { lootNear = 2; if (!modalMode && !paused && prAct("use")) openEchoMenu(); }
   }
+  if (!lootNear && soulStep()) lootNear = 3;
 }
 try { if (typeof document !== "undefined") {
   const b = document.createElement("button");
@@ -549,7 +563,7 @@ try { if (typeof document !== "undefined") {
   setInterval(() => {
     const play = st === "play" && !(MODAL && !MODAL.hidden);
     const echoOpen = modalMode === "echo";
-    b.style.display = (st !== "play" || (modalMode && modalMode !== "inv") || echoOpen) ? "none" : "";
+    b.style.visibility = (st !== "play" || (modalMode && modalMode !== "inv") || echoOpen) ? "hidden" : "";   // it keeps its place, and the text beside it too
     bar.style.display = play ? "" : "none";
     const sg = eq.map(x => x ? x + ":" + invCount(x) : "-").join("|");
     if (sg === sig) return;
@@ -568,9 +582,9 @@ try { if (typeof document !== "undefined") {
   window.addEventListener("keydown", e => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "")) return;
-    if (e.code === "KeyV") { if (modalMode === "inv") closeModal(); else if (st === "play" && !modalMode && !paused) openInvModal(); }
-    else if (e.code === "KeyB") { if (modalMode === "echo") closeModal(); else if (st === "play" && !modalMode && !paused && hasBook()) { if (vg && vg.echo) dismissEcho(); else openEcho(); } }
-    else if (e.code === "KeyF") { if (st === "play" && !modalMode && !paused) quickHeal(); }
+    if (K_REBIND) return;
+    if (e.code === (SET.keys.bag || DEF_KEYS.bag)) bagKey();
+    else if (e.code === (SET.keys.book || DEF_KEYS.book)) bookKey();
     else if (/^Digit[3-6]$/.test(e.code)) eqUse(+e.code.slice(5) - 3);
   });
 } } catch (e) {}

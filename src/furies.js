@@ -258,7 +258,7 @@ function stepFurGrab(g, e) {
   p.vx = 0; p.vy = 0; p.atk = 0; p.roll = 0; p.guard = 0; p.parry = 0; p.plunge = 0; p.hs = 0; p.jbuf = 0; p.inv = 0;
   p.x = Math.max(8, Math.min(LW - 8, e.x + e.f * 5)); p.y = Math.min(G, e.y + 36); p.f = -e.f;
   if (g.pop > 0) g.pop--;
-  if (prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, FU_C[e.fur].eye); }
+  if (tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, FU_C[e.fur].eye); }
   g.prog = Math.max(0, g.prog - g.decay);
   if (g.t % 45 === 30) {
     SFX.hiss();
@@ -510,7 +510,7 @@ function drawFurDead() {
         X.save();
         X.globalAlpha = 1 - m * 0.85;
         X.translate(z.x | 0, G | 0); X.scale(1 + m * 0.6, 1 - m * 0.92); X.rotate(-z.f * 1.35 * fall);
-        X.scale(z.f * FU_K, FU_K); X.drawImage(s.cv, -32, -62, 64, 64);
+        X.scale(z.f * FU_K, FU_K); blit(X, s, -32, -62);
         X.restore();
       }
     }

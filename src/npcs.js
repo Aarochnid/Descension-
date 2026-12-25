@@ -186,8 +186,8 @@ function stepNpcGrab(g, e) {
   } else {
     p.x = e.x + e.f * 8; p.y = G; p.inv = Math.max(p.inv, 1);
   }
-  if (g.npc !== "swal" && prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, g.npc === "sed" ? "#ff7ab8" : "#9ad65a"); }
-  if (g.npc === "swal" && prAct("atk")) { g.t += 4; g.taps++; g.pop = 5; }
+  if (g.npc !== "swal" && tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, g.npc === "sed" ? "#ff7ab8" : "#9ad65a"); }
+  if (g.npc === "swal" && tapped()) { g.t += 4; g.taps++; g.pop = 5; }
   g.prog = Math.max(0, g.prog - g.decay);
   if (g.npc !== "swal" && g.prog >= 100) { npGrabEnd(e, 1); e.mk = null; return 0; }
   return 1;
@@ -211,7 +211,7 @@ NPAI.succubus = (e, dx, ad, cm) => {
       hit: (e) => { SFX.cast("verse"); },
       during(e, k) {   // she launches herself at him: if she connects she climbs on
         if (p.grab || p.inv > 0 || p.roll > 0 || p.hp <= 0) return;
-        if (Math.abs(p.x - e.x) < 16 && Math.abs(p.y - e.y) < 42) { npGrabStart(e, "sed"); e.mk = null; e.ps = "sp"; say("A succubus climbs onto you! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + "!"); }
+        if (Math.abs(p.x - e.x) < 16 && Math.abs(p.y - e.y) < 42) { npGrabStart(e, "sed"); e.mk = null; e.ps = "sp"; say(`A succubus climbs onto you! ${mashAsk()}!`); }
       },
       tick(e, t) { if (t < 26 && t % 5 === 0) fx.push({ x: e.x + e.f * 10, y: e.y - 40, vx: e.f * 0.6, vy: -0.6, l: 26, c: "#ff7ab8", t: "♥" }); } });
     e.sedCd = 300; return;
@@ -227,7 +227,7 @@ NPAI.hound = (e, dx, ad, cm) => {
   if (npRun(e)) return;
   npFace(e, dx);
   const bite = (e) => npHit(e, 24, 1.0, null, () => npPoison(240, e.dm * 0.3, "The Hell Hound's bite"));
-  if (e.cd <= 0 && ad < 30) { npStart(e, { wu: 10, ak: 8, rec: 12, cd: 30, aps: "bite", hit: bite, hits: [3], hitN: bite }); return; }
+  if (e.cd <= 0 && ad < 28) { npStart(e, { wu: 10, ak: 8, rec: 12, cd: 30, aps: "bite", hit: bite, hits: [3], hitN: bite }); return; }
   if (e.cd <= 0 && ad < 95 && ad > 40) {
     let done = 0;
     npStart(e, { wu: 18, ak: 15, aps: "bite", rec: 22, cd: 44, mv: 5.8, face: 0,
@@ -320,7 +320,7 @@ NPAI.gorgon = (e, dx, ad, cm) => {
       hit(e) { SFX.roar(); },
       during(e, k) {
         if (p.grab || p.inv > 0 || p.roll > 0 || p.hp <= 0) return;
-        if (Math.abs(p.x - e.x) < 46 && Math.abs(p.y - e.y) < 42) { npGrabStart(e, "coil"); e.mk = null; e.ps = "sp"; say("The Gorgon coils around you! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + "!"); }
+        if (Math.abs(p.x - e.x) < 46 && Math.abs(p.y - e.y) < 42) { npGrabStart(e, "coil"); e.mk = null; e.ps = "sp"; say(`The Gorgon coils around you! ${mashAsk()}!`); }
       } });
     e.coilCd = 240; return;
   }
@@ -496,13 +496,12 @@ function npcDraw(e) {
   // aura, like every regular foe
   if (!e.nopaura) {
     const aura = NP_AURA[e.t], cy = e.y - e.h * 0.45;
-    X.save();
-    X.globalAlpha = 0.14 + 0.04 * Math.sin(tm / 7 + e.x); X.fillStyle = aura;
-    X.beginPath(); X.ellipse(e.x, cy, e.w * 0.95, e.h * 0.55, 0, 0, 7); X.fill();
-    X.restore();
+    glow(e.x, cy, e.h * 0.9, e.nm ? e.nm.c : aura, (e.nm ? 0.5 : e.elite ? 0.42 : 0.26) + 0.05 * Math.sin(tm / 7 + e.x));
   }
   const s = npSprite(e.t, e.vi, ps, npFrame(e, ps));
-  dsNp(s, e.x, e.y - (e.lift || 0), e.f, e.fl > 0 && !SET.flashRed, null, 1);
+  withStance(e, e.y, () => dsNp(s, e.x, e.y - (e.lift || 0), e.f, e.fl > 0 && !SET.flashRed, null, e.big || 1));
+  if (e.alert > 0) drawAlert(e, e.y - (e.lift || 0));
+  if (e.nm) drawNameplate(e, e.y - e.h - 12 - (e.lift || 0));
   if (e.blk > 0) { X.save(); X.globalAlpha = 0.5; X.strokeStyle = "#ffe07a"; X.lineWidth = 1.5; X.beginPath(); X.arc(e.x + e.f * 10, e.y - 24, 11, -1.2, 1.2); X.stroke(); X.restore(); }
   if (e.t === "hound" && ps !== "hurt") for (let i = 0; i < 1; i++) if (tm % 5 === 0) fx.push({ x: e.x - e.f * 6 + (R() - 0.5) * 6, y: e.y - 20 - R() * 4, vx: -e.f * 0.3, vy: -0.8, l: 14, c: R() < 0.5 ? "#ff7a1c" : "#ffd04a" });
   if (e.t === "gorgon" && p.grab && p.grab.e === e && p.grab.npc === "coil") {   // the tail wound around Dante

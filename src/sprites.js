@@ -1,5 +1,5 @@
 // Procedural pixel-art sprite cache, hit-flash masks, weapons, enemies, bosses, props & projectiles
-const SC = {};
+const SC = {};              // every painted figure, by key
 const rc = (c, o, x, y, w, h) => { c.fillStyle = o; c.fillRect(x, y, w, h); };
 function ln(c, a, b, d, e, w, o) {
   c.strokeStyle = o; c.lineWidth = w; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke();
@@ -14,55 +14,112 @@ function leg(c, x, y, L, t, w, o) {
   ln(c, x, y, fx, fy, w, o); rc(c, o, fx - 1, fy - 2, w + 1, 2);
 }
 
-// Snap antialiased edges to hard pixels and add a dark 1px outline
-function crisp(c) {
-  const d = c.getImageData(0, 0, 128, 128), a = d.data, o = new Uint8Array(16384);
-  for (let i = 0; i < 16384; i++) { o[i] = a[i * 4 + 3] > 110 ? 1 : 0; a[i * 4 + 3] = o[i] ? 255 : 0; }
-  for (let i = 0; i < 16384; i++) if (o[i]) {
-    const u = i > 128 && !o[i - 128], l = (i & 127) > 0 && !o[i - 1], dn = i < 16256 && !o[i + 128], r = (i & 127) < 127 && !o[i + 1];
-    const q = u || l ? 1.45 : dn || r ? 0.6 : 1;
-    if (q !== 1) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.min(255, a[i * 4 + k] * q);
+// ---------- one cache for every figure ----------
+// A figure is painted once per pose at the resolution of the screen, its soft edge snapped to hard pixels and given a dark outline, then cut
+// down to the part it fills and kept. The white copy shown when it is struck, and the edges lit by a fire, are made the first time they are needed.
+let SR = 2;                 // sprite pixels per unit (picture.js sets it with the canvas)
+const SCRATCH = {};         // the canvases figures are painted on, one per size
+const LOOK = { hi: 1.45, lo: 0.6, out: [10, 4, 6], white: "rgba(255,240,220,0.85)" };   // brightness of lit and shaded edges, colour of the outline
+
+// Works on the occupied box only, so a new pose is ready within a frame. Returns the pixels and the box, or null for an empty picture.
+function crispPass(c, w, h, look = LOOK, t = 1) {
+  const { hi, lo, out: [r, g, b] } = look, d = c.getImageData(0, 0, w, h), a = d.data, o = new Uint8Array(w * h);
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0, i = 0, j = 3; y < h; y++) for (let x = 0; x < w; x++, i++, j += 4) {
+    const v = a[j];
+    if (v === 0) continue;
+    if (v > 110) {
+      o[i] = 1; a[j] = 255;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      y1 = y;
+    } else a[j] = 0;
   }
-  for (let i = 0; i < 16384; i++) if (!o[i]) {
-    const x = i & 127, y = i >> 7;
-    if ((x > 0 && o[i - 1]) || (x < 127 && o[i + 1]) || (y > 0 && o[i - 128]) || (y < 127 && o[i + 128])) {
-      a[i * 4] = 10; a[i * 4 + 1] = 4; a[i * 4 + 2] = 6; a[i * 4 + 3] = 255;
+  if (x1 < 0) return null;
+  const gone = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : !o[y * w + x];
+  for (let y = y0; y <= y1; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) {
+    if (!o[i]) continue;
+    let q = 1;
+    for (let k = 1; k <= t && q === 1; k++) if (gone(x, y - k) || gone(x - k, y)) q = hi;
+    for (let k = 1; k <= t && q === 1; k++) if (gone(x, y + k) || gone(x + k, y)) q = lo;
+    if (q !== 1) { const j = i * 4; a[j] = Math.min(255, a[j] * q); a[j + 1] = Math.min(255, a[j + 1] * q); a[j + 2] = Math.min(255, a[j + 2] * q); }
+  }
+  for (let k = 1; k <= t; k++) {   // the outline, one pixel at a time
+    x0 = Math.max(0, x0 - 1); x1 = Math.min(w - 1, x1 + 1); y0 = Math.max(0, y0 - 1); y1 = Math.min(h - 1, y1 + 1);
+    for (let y = y0; y <= y1; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) {
+      if (o[i]) continue;
+      const near = v => v && v <= k;
+      if ((x > 0 && near(o[i - 1])) || (x < w - 1 && near(o[i + 1])) || (y > 0 && near(o[i - w])) || (y < h - 1 && near(o[i + w]))) { o[i] = k + 1; const j = i * 4; a[j] = r; a[j + 1] = g; a[j + 2] = b; a[j + 3] = 255; }
     }
   }
-  c.putImageData(d, 0, 0);
+  return { d, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
-// Build a pre-tinted white flash mask without runtime CSS filters (fast on mobile WebViews)
-function makeFlashCanvas(srcCv) {
-  const fc = document.createElement("canvas");
-  fc.width = fc.height = 128;
-  const fx = fc.getContext("2d");
-  fx.drawImage(srcCv, 0, 0);
-  fx.globalCompositeOperation = "source-atop";
-  fx.fillStyle = "rgba(255,240,220,0.85)";
-  fx.fillRect(0, 0, 128, 128);
-  return fc;
-}
-
-function spr(k, fn) {
+// k: cache key; w x h: the painting area in units; ax, ay: where the painter's origin sits in it.
+function mkSprite(k, w, h, ax, ay, paint, look = LOOK, cap = "round") {
   let s = SC[k];
-  if (!s) {
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = 128;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.scale(2, 2);
-    const h = fn(c) || [32, 34];
-    crisp(c);
-    s = SC[k] = { cv, fl: makeFlashCanvas(cv), hx: h[0], hy: h[1] };
-  }
+  if (s) return s;
+  const pw = w * SR, ph = h * SR, sk = pw + "x" + ph;
+  const c = SCRATCH[sk] || (SCRATCH[sk] = document.createElement("canvas").getContext("2d", { willReadFrequently: true }));
+  const big = c.canvas || (c.canvas = {});
+  big.width = pw; big.height = ph;   // also resets every drawing state the last painter left behind
+  c.lineCap = cap; c.lineJoin = cap === "round" ? "round" : "miter";
+  c.scale(SR, SR); c.translate(ax, ay);
+  const at = paint(c) || [32, 34];
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const q = crispPass(c, pw, ph, look, Math.max(1, SR >> 1)), cv = document.createElement("canvas");
+  if (q) { cv.width = q.w; cv.height = q.h; cv.getContext("2d").putImageData(q.d, -q.x, -q.y, q.x, q.y, q.w, q.h); }
+  s = SC[k] = q ? { cv, bx: q.x / SR, by: q.y / SR, w: q.w / SR, h: q.h / SR } : { cv, bx: 0, by: 0, w: 0, h: 0 };
+  s.W = w; s.H = h; s.look = look; s.hx = at[0]; s.hy = at[1];
   return s;
 }
+function sCopy(s, fn) { const cv = document.createElement("canvas"); cv.width = s.cv.width; cv.height = s.cv.height; const g = cv.getContext("2d"); g.drawImage(s.cv, 0, 0); fn(g, cv.width, cv.height); return cv; }
+const sWhite = s => s.fl || (s.fl = sCopy(s, (g, w, h) => { g.globalCompositeOperation = "source-atop"; g.fillStyle = s.look.white; g.fillRect(0, 0, w, h); }));
+// The edge that faces a light: side 1 = the front of the figure, -1 = its back.
+function sEdge(s, side, pal) {
+  const k = "e" + pal + side;
+  return s[k] || (s[k] = sCopy(s, (g, w, h) => {
+    g.globalCompositeOperation = "destination-out"; g.drawImage(s.cv, -side * SR * 1.5, SR * 0.9);
+    g.globalCompositeOperation = "source-in"; g.fillStyle = LIGHT_C[pal]; g.fillRect(0, 0, w, h);
+  }));
+}
+// The figure's outline in one colour, a little wider than the figure: drawn behind it, it keeps Dante clear of any background.
+function sRim(s, col) {
+  const k = "r" + col;
+  if (s[k]) return s[k];
+  const t = s.rt = Math.max(1, Math.round(SR * 0.75)), cv = document.createElement("canvas"), g = cv.getContext("2d");
+  cv.width = s.cv.width + 2 * t; cv.height = s.cv.height + 2 * t;
+  for (let i = 0; i < 8; i++) g.drawImage(s.cv, t + Math.round(Math.cos(i * Math.PI / 4) * t), t + Math.round(Math.sin(i * Math.PI / 4) * t));
+  g.globalCompositeOperation = "source-in"; g.fillStyle = col; g.fillRect(0, 0, cv.width, cv.height);
+  return s[k] = cv;
+}
+function blitRim(g, s, ox, oy, col, a) { if (!s.w) return; const cv = sRim(s, col), t = s.rt / SR, al = g.globalAlpha; g.globalAlpha = al * a; g.drawImage(cv, ox + s.bx - t, oy + s.by - t, s.w + 2 * t, s.h + 2 * t); g.globalAlpha = al; }
+// The whole painting area again, two pixels to a unit (for figures that are cut to pieces).
+function sFull(s) { const cv = document.createElement("canvas"); cv.width = s.W * 2; cv.height = s.H * 2; const g = cv.getContext("2d"); if (s.w) g.drawImage(s.cv, s.bx * 2, s.by * 2, s.w * 2, s.h * 2); return cv; }
+
+const LIGHT_C = { fire: "#ffb066", soul: "#cba6ff", ice: "#b4e6ff", gold: "#ffe08a", blood: "#ff7a66", venom: "#c8ff7a", white: "#fff4e0" };
+let LITE = null;   // the light falling on the figure being drawn: { a: strength, side, pal }
+
+// Draws a figure so that the corner of its painting area lands on (ox, oy), k times its size.
+function blit(g, s, ox, oy, flash = 0, k = 1) {
+  if (!s.w) return;
+  const x = ox + s.bx * k, y = oy + s.by * k, w = s.w * k, h = s.h * k;
+  g.drawImage(flash ? sWhite(s) : s.cv, x, y, w, h);
+  if (LITE && LITE.a > 0.05 && !flash && g === X) {
+    const al = g.globalAlpha, op = g.globalCompositeOperation;
+    g.globalAlpha = al * Math.min(1, LITE.a); g.globalCompositeOperation = "lighter"; g.drawImage(sEdge(s, LITE.side, LITE.pal), x, y, w, h);
+    g.globalAlpha = al; g.globalCompositeOperation = op;
+  }
+}
+
+function spr(k, fn) { return SC[k] || mkSprite(k, 64, 64, 0, 0, fn, LOOK, "butt"); }
 
 function ds(s, x, y, f, k = 1, flash = 0) {
   X.save();
   X.translate(x | 0, y | 0);
   X.scale(f * k, k);
-  X.drawImage(flash ? s.fl : s.cv, -32, -62, 64, 64);
+  blit(X, s, -32, -62, flash);
   X.restore();
 }
 
@@ -78,24 +135,6 @@ function pz(m, t) {
     f: s * (m === "idle" ? 0.12 : w),
     b: -s * (m === "idle" ? 0.12 : w)
   };
-}
-
-function mkP(m, t) {
-  return spr("p" + m + t, c => {
-    const o = pz(m, t / 8), hy = 44 + o.bob, sx = 32 + o.lean, sy = hy - 15;
-    leg(c, 30, hy, 18, o.b, 5, "#241a24");
-    leg(c, 34, hy, 18, o.f, 5, "#2b2030");
-    ln(c, sx - 3, sy + 3, sx - 7 + o.b * 6, sy + 13, 4, "#1b1218");
-    pg(c, "#1b1218", sx - 7, sy, sx + 7, sy, 41 - o.lean * 0.3, hy + 10, 23 - o.lean * 0.6, hy + 10);
-    ln(c, sx - 7, sy + 8, sx + 7, sy + 10, 3, "#7a1818");
-    ln(c, 24, hy + 9, 42, hy + 9, 2, "#c9a227");
-    pg(c, "#2b2b34", sx - 5, sy, sx + 6, sy, sx + 2 + o.lean * 0.4, sy - 25);
-    rc(c, "#c9a227", sx - 5, sy - 3, 11, 2);
-    rc(c, "#e33", sx + 2, sy - 8, 3, 1);
-    ln(c, sx + 4, sy + 3, sx + 12, sy + 11, 4, "#2a2030");
-    rc(c, "#a98", sx + 11, sy + 10, 3, 3);
-    return [sx + 12, sy + 11];
-  });
 }
 
 // Common enemies: imps, brutes and wraiths, 4 variants each (see EVT), drawn facing right in a 64-unit box, feet at y 62.
@@ -121,12 +160,17 @@ const FOE_P = {
   ]
 };
 
+// How a common foe holds itself. arm: 0 at rest, 1 raised, 2 struck, 3 thrown back; ab: on its way from one of these to another.
+//   wu 0..4 raises the arm, 5 trembles with it · atk 0..5 brings it down and beyond · fol 0..3 lets the weight run out · dead: thrown back, the weapon gone
+const blend = (a, b, k) => Array.isArray(a) ? a.map((v, i) => blend(v, b[i], k)) : a + (b - a) * k;
+const foeArm = (q, ...P) => q.ab ? blend(P[q.ab[0]], P[q.ab[1]], q.ab[2]) : P[q.arm];
 function foePose(m, t) {
   const ph = t / 8 * Math.PI * 2, s = Math.sin(ph);
   if (m === "walk") return { br: -Math.abs(s), st: s, cr: 0.15, arm: 0, lean: 1.5, sw: s };
-  if (m === "wu") return { br: 0, st: -0.2, cr: 0.9, arm: 1, lean: -3, sw: -0.6, tr: t & 1 ? 0.5 : -0.5 };
-  if (m === "atk") return { br: 0, st: 0.7, cr: 0.25, arm: 2, lean: 6, sw: 0.8 };
-  if (m === "hurt") return { br: 0, st: -0.4, cr: 0.5, arm: 3, lean: -5, sw: -0.4 };
+  if (m === "wu") { const k = [0.18, 0.5, 0.82, 1, 1.05][Math.min(4, t)]; return { br: 0, st: -0.2 * k, cr: 0.9 * k, arm: k > 0.6 ? 1 : 0, ab: [0, 1, k], lean: -3 * k, sw: -0.6 * k, tr: t > 4 ? 0.6 : 0 }; }
+  if (m === "atk") { const k = [0.22, 0.72, 1.02, 1.14, 1.08, 1][Math.min(5, t)]; return { br: 0, st: blend(-0.2, 0.7, k), cr: blend(0.9, 0.25, k), arm: 2, ab: [1, 2, k], lean: blend(-3, 6, k), sw: blend(-0.6, 0.8, k), trail: t > 0 && t < 5 }; }
+  if (m === "fol") { const k = [0.12, 0.4, 0.72, 0.94][Math.min(3, t)]; return { br: 0, st: 0.7 * (1 - k), cr: 0.25 * (1 - k), arm: 0, ab: [2, 0, k], lean: 6 * (1 - k), sw: 0.8 * (1 - k) }; }
+  if (m === "hurt" || m === "dead") return { br: 0, st: -0.4, cr: 0.5, arm: 3, lean: -5, sw: -0.4, bare: m === "dead" };
   return { br: s, st: 0, cr: 0, arm: 0, lean: 0, sw: s * 0.35 };
 }
 
@@ -201,10 +245,10 @@ function foeImp(c, P, q, v, el) {
     pg(c, P.g, hx - 1.5, hy - 4, hx + 1.5, hy - 4, hx + 0.4, hy - 7 - fk);
   }
   // front arm with claws
-  const A = q.arm === 1 ? [[shx - 1, shy - 6], [shx + 3, shy - 13], -1.4] : q.arm === 2 ? [[shx + 7, shy + 2], [shx + 15, shy + 3], 0.1] : q.arm === 3 ? [[shx - 3, shy + 5], [shx - 6, shy + 1], 2.8] : [[shx + 3, shy + 6], [shx + 6, shy + 10], 0.9];
+  const A = foeArm(q, [[shx + 3, shy + 6], [shx + 6, shy + 10], 0.9], [[shx - 1, shy - 6], [shx + 3, shy - 13], -1.4], [[shx + 7, shy + 2], [shx + 15, shy + 3], 0.1], [[shx - 3, shy + 5], [shx - 6, shy + 1], 2.8]);
   fLimb(c, 2.1, P.b, shx + 1, shy + 1, A[0][0], A[0][1], A[1][0], A[1][1]);
   for (let i = -1; i <= 1; i++) { const a = A[2] + i * 0.45, L = v === 2 ? 5 : 4; fLimb(c, 0.9, P.h, A[1][0], A[1][1], A[1][0] + Math.cos(a) * L, A[1][1] + Math.sin(a) * L); }
-  if (q.arm === 2) { c.globalAlpha = 0.9; fLimb(c, 1, P.g, shx + 6, shy - 6, shx + 15, shy - 1, shx + 17, shy + 8); c.globalAlpha = 1; } // claw swipe trail
+  if (q.trail) { c.globalAlpha = 0.9; fLimb(c, 1, P.g, shx + 6, shy - 6, shx + 15, shy - 1, shx + 17, shy + 8); c.globalAlpha = 1; } // claw swipe trail
   if (el) foeCrown(c, hx, hy - 5, 0.9);
 }
 
@@ -269,11 +313,11 @@ function foeBrute(c, P, q, v, el) {
     fe(c, P.a, cx - 2, hip - 1.6, 1.6, 1.6);
   }
   // front arm + weapon
-  const A = q.arm === 1 ? [[shx + 1, shy - 10], [shx - 4, shy - 17], -2.3] : q.arm === 2 ? [[shx + 11, shy + 3], [shx + 18, shy + 9], 0.55] : q.arm === 3 ? [[shx - 2, shy + 7], [shx + 1, shy + 15], 1.9] : [[shx + 6, shy + 9], [shx + 9, shy + 16], 1.3];
+  const A = foeArm(q, [[shx + 6, shy + 9], [shx + 9, shy + 16], 1.3], [[shx + 1, shy - 10], [shx - 4, shy - 17], -2.3], [[shx + 11, shy + 3], [shx + 18, shy + 9], 0.55], [[shx - 2, shy + 7], [shx + 1, shy + 15], 1.9]);
   fLimb(c, 6, P.b, shx + 3, shy, A[0][0], A[0][1]);
   fLimb(c, 6.5, P.b, A[0][0], A[0][1], A[1][0], A[1][1]);
   fLimb(c, 1.4, P.l, shx + 3, shy - 2.5, A[0][0], A[0][1] - 2.5);
-  foeBruteWeapon(c, P, v, A[1][0], A[1][1], A[2]);
+  if (!q.bare) foeBruteWeapon(c, P, v, A[1][0], A[1][1], A[2]);
   fe(c, P.b, A[1][0], A[1][1], 3.2, 3);
   // head: low and forward under the hump, horns curling back, tusks
   fLimb(c, 4, P.b, shx + 4, shy - 1, hx - 2, hy); // thick neck
@@ -289,10 +333,23 @@ function foeBrute(c, P, q, v, el) {
   if (v === 1) { pg(c, P.a, hx - 4, hy - 2, hx - 3, hy - 5.5, hx + 3, hy - 6, hx + 6, hy - 2.5, hx + 5, hy - 0.6, hx - 3, hy - 0.6); rc(c, "#1a1010", hx + 1, hy - 1.8, 4.6, 1); rc(c, P.g, hx + 2, hy - 1.8, 1.8, 1); }
   if (v === 2) rc(c, "#e8d8b8", hx + 1, hy + 0.5, 4, 0.9);
   if (v === 3) { pg(c, "#e8dcc4", hx - 1, hy - 3.5, hx + 6, hy - 3, hx + 5.5, hy + 1, hx + 1, hy + 1.4); rc(c, "#1a1010", hx + 1.8, hy - 1.8, 1.6, 1.2); rc(c, P.g, hx + 2.2, hy - 1.6, 1, 0.8); }
-  if (q.arm === 2) { c.globalAlpha = 0.85; c.strokeStyle = P.g; c.lineWidth = 1.2; c.beginPath(); c.arc(shx + 4, shy + 4, 19, -1.9, 0.9); c.stroke(); c.globalAlpha = 1; }
+  if (q.trail) { c.globalAlpha = 0.85; c.strokeStyle = P.g; c.lineWidth = 1.2; c.beginPath(); c.arc(shx + 4, shy + 4, 19, -1.9, 0.9); c.stroke(); c.globalAlpha = 1; }
   if (el) foeCrown(c, hx - 1, hy - 5, 1);
 }
 
+function foeScythe(c, P, x, y, a) {   // a long shaft, the curved blade at its far end
+  const ca = Math.cos(a), sa = Math.sin(a), top = [x + ca * 15, y + sa * 15], bot = [x - ca * 9, y - sa * 9], bd = a + 1.75, bc = Math.cos(bd), bs = Math.sin(bd);
+  fLimb(c, 1.3, "#3a2a22", bot[0], bot[1], top[0], top[1]);
+  c.fillStyle = P.a; c.beginPath(); c.moveTo(top[0], top[1]);
+  c.quadraticCurveTo(top[0] + bc * 8 - ca * 3, top[1] + bs * 8 - sa * 3, top[0] + bc * 13 - ca * 7, top[1] + bs * 13 - sa * 7);
+  c.quadraticCurveTo(top[0] + bc * 7 - ca * 0.5, top[1] + bs * 7 - sa * 0.5, top[0] - ca * 1.5, top[1] - sa * 1.5);
+  c.fill();
+}
+// What a brute or a wraith had in its hand, by itself: it flies off when they fall. null when there was nothing.
+function foeWeaponPic(ty, v) {
+  if (ty === "brute") return spr("Wb" + v, c => foeBruteWeapon(c, FOE_P.brute[v & 3], v & 3, 32, 32, 0));
+  return ty === "wraith" && (v & 3) < 2 ? spr("Ww" + v, c => foeScythe(c, FOE_P.wraith[v & 3], 32, 32, 0)) : null;
+}
 function foeWraith(c, P, q, v, el, t) {
   const f = q.sw, cx = 30 + q.lean * 0.5 + (q.tr || 0), hy = 22 - q.br * 1.2 + (q.arm === 1 ? 1.5 : 0), hx = cx + 3 + q.lean * 0.4;
   // tattered shroud with an animated ragged hem
@@ -333,7 +390,7 @@ function foeWraith(c, P, q, v, el, t) {
   // back arm, skeletal
   fLimb(c, 1.2, P.h, cx - 4, hy + 9, cx - 8, hy + 17, cx - 6, hy + 22);
   // front arm: scythe (Stalker: long claws, Cantor: a hanging censer)
-  const A = q.arm === 1 ? [[cx + 1, hy + 1], [cx - 3, hy - 7], -2.2] : q.arm === 2 ? [[cx + 10, hy + 8], [cx + 17, hy + 11], 0.3] : q.arm === 3 ? [[cx - 1, hy + 13], [cx - 4, hy + 8], 2.6] : [[cx + 7, hy + 14], [cx + 10, hy + 19], 1.2];
+  const A = foeArm(q, [[cx + 7, hy + 14], [cx + 10, hy + 19], 1.2, -1.35], [[cx + 1, hy + 1], [cx - 3, hy - 7], -2.2, -2.0], [[cx + 10, hy + 8], [cx + 17, hy + 11], 0.3, 0.25], [[cx - 1, hy + 13], [cx - 4, hy + 8], 2.6, -1.2]);
   fLimb(c, 2.6, P.b, cx + 3, hy + 8, A[0][0], A[0][1]); // sleeve
   fLimb(c, 1.1, P.h, A[0][0], A[0][1], A[1][0], A[1][1]);
   const [hx2, hy2] = A[1];
@@ -344,19 +401,9 @@ function foeWraith(c, P, q, v, el, t) {
     fLimb(c, 0.6, P.a, hx2, hy2, sx, sy);
     fe(c, P.a, sx, sy + 2, 2.4, 2.6); rc(c, P.g, sx - 1, sy + 1.5, 2, 1.5);
     c.globalAlpha = 0.7; fe(c, "#8a7a6a", sx + 1, sy - 2 - (t % 4), 1.4, 1.4); c.globalAlpha = 1;
-  } else {
-    // scythe: long shaft angled by the pose, curved blade at the top end
-    const ang = q.arm === 1 ? -2.0 : q.arm === 2 ? 0.25 : q.arm === 3 ? -1.2 : -1.35;
-    const ca = Math.cos(ang), sa = Math.sin(ang), top = [hx2 + ca * 15, hy2 + sa * 15], bot = [hx2 - ca * 9, hy2 - sa * 9];
-    fLimb(c, 1.3, "#3a2a22", bot[0], bot[1], top[0], top[1]);
-    const bd = ang + 1.75, bc = Math.cos(bd), bs = Math.sin(bd);
-    c.fillStyle = P.a; c.beginPath(); c.moveTo(top[0], top[1]);
-    c.quadraticCurveTo(top[0] + bc * 8 - ca * 3, top[1] + bs * 8 - sa * 3, top[0] + bc * 13 - ca * 7, top[1] + bs * 13 - sa * 7);
-    c.quadraticCurveTo(top[0] + bc * 7 - ca * 0.5, top[1] + bs * 7 - sa * 0.5, top[0] - ca * 1.5, top[1] - sa * 1.5);
-    c.fill();
-  }
+  } else if (!q.bare) foeScythe(c, P, hx2, hy2, A[3]);
   fLimb(c, 1, P.h, hx2, hy2, hx2 + 1.5, hy2 + 1.2);
-  if (q.arm === 2) { c.globalAlpha = 0.8; c.strokeStyle = P.g; c.lineWidth = 1; c.beginPath(); c.arc(cx + 3, hy + 8, 18, -1.6, 1.0); c.stroke(); c.globalAlpha = 1; }
+  if (q.trail) { c.globalAlpha = 0.8; c.strokeStyle = P.g; c.lineWidth = 1; c.beginPath(); c.arc(cx + 3, hy + 8, 18, -1.6, 1.0); c.stroke(); c.globalAlpha = 1; }
   if (el) foeCrown(c, hx + 2, hy - 8, 0.9);
 }
 
@@ -1117,7 +1164,7 @@ function mkHom(pose, f) {
     pg(c, C.bd2, hx + 0.6, hy + 4, hx + 2.2, hy + 4, hx + 1.6, hy + 18, hx - 0.3, sy + 8);
     ln(c, hx + 2.6, hy + 3.6, hx + 2.4, sy + 11, 0.5, C.r5);
     // front hand on the staff, then the staff itself
-    const st = hmStaff(c, C, gx, gy, q.t, q.lu, q.ld || Math.max(8, (62 - gy) / Math.max(0.35, Math.cos(q.t))), fi, q.eg);
+    if (!q.ns) hmStaff(c, C, gx, gy, q.t, q.lu, q.ld || Math.max(8, (62 - gy) / Math.max(0.35, Math.cos(q.t))), fi, q.eg);   // ns: he has let go of it
     vrArm(c, sx + 2, sy + 3.5, gx, gy, C.r3, C.sk2);
     if (q.os !== null && !q.oh) hmArm(c, sx - 1, sy + 4.5, ohT[0], ohT[1], C.r3, C.skin, 9);
     c.restore();
@@ -1326,6 +1373,6 @@ function dV() {
   X.globalAlpha = 0.86 + 0.08 * Math.sin(tm / 14);
   ds(s, ex + fc * 6 * k, ey, fc, k);
   X.globalAlpha = 1;
-  X.fillStyle = "#a8ccff"; X.font = "8px Cinzel,Georgia,serif"; X.textAlign = "center";
+  X.fillStyle = "#a8ccff"; X.font = FONT(8); X.textAlign = "center";
   X.fillText("Echo of Virgil", ex, G - 72);
 }

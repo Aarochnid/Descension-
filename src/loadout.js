@@ -203,7 +203,7 @@ function drawScrollDrop(d, y) {
 
 // HUD (screen space): two skill boxes under the weapon slots, plus scroll counts.
 function drawKitHud(x, y) {
-  const keys = [SET.keys.sk1 || DEF_KEYS.sk1, SET.keys.sk2 || DEF_KEYS.sk2].map(k => k.replace(/^Key|^Digit/, ""));
+  const keys = hands === "touch" ? ["I", "II"] : [cap("sk1"), cap("sk2")];
   for (let i = 0; i < 2; i++) {
     const bx = x + i * 28, id = kit.k[i], sk = id && SK[id];
     X.fillStyle = "#080405b8"; X.fillRect(bx, y, 24, 24);
@@ -214,11 +214,11 @@ function drawKitHud(x, y) {
       if (kit.cd[i] > 0) {
         const f = kit.cd[i] / Math.max(1, Math.round(sk.cd * kitCdMul()));
         X.fillStyle = "#000a"; X.fillRect(bx + 1, y + 1 + 23 * (1 - f), 23, 23 * f);
-        X.fillStyle = "#d8c9a3"; X.font = "7px Cinzel,Georgia,serif"; X.fillText(Math.ceil(kit.cd[i] / 60), bx + 12, y + 15);
+        X.fillStyle = "#d8c9a3"; X.font = FONT(7); X.fillText(Math.ceil(kit.cd[i] / 60), bx + 12, y + 15);
       }
     }
-    X.fillStyle = "#9b8c76"; X.font = "6px Cinzel,Georgia,serif"; X.textAlign = "left";
-    X.fillText(keys[i], bx + 2, y + 7);
+    X.fillStyle = "#9b8c76"; X.font = FONT(6); X.textAlign = "left";
+    X.fillText(keys[i], bx + 2, y + 7, 20);
   }
 }
 

@@ -20,7 +20,7 @@ public class MainActivity extends BridgeActivity {
             public void handleOnBackPressed() {
                 if (getBridge() != null && getBridge().getWebView() != null) {
                     getBridge().getWebView().evaluateJavascript(
-                        "(function(){if(typeof st!=='undefined'&&st==='play'){window.dispatchEvent(new Event('descension-back'));return 'handled';}return 'exit';})()",
+                        "(function(){return typeof goBack==='function'&&goBack()?'handled':'exit';})()",
                         result -> {
                             if (result != null && result.contains("exit")) {
                                 moveTaskToBack(true);

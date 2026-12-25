@@ -1,82 +1,4 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const assert = require('node:assert');
-
-const root = path.resolve(__dirname, '..');
-const readSrc = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
-
-// Minimal DOM & Canvas mock for headless simulation
-function makeCtx() {
-  return {
-    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '', textAlign: 'left',
-    lineCap: 'butt', lineJoin: 'miter', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
-    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
-    fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {},
-    moveTo() {}, lineTo() {}, rect() {}, clip() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, bezierCurveTo() {},
-    fill() {}, stroke() {}, fillText() {}, drawImage() {},
-    createLinearGradient() { return { addColorStop() {} }; },
-    createRadialGradient() { return { addColorStop() {} }; },
-    getImageData() { return { data: new Uint8ClampedArray(128 * 128 * 4) }; },
-    putImageData() {}
-  };
-}
-
-function makeEl(id) {
-  const el = {
-    id, hidden: false, textContent: '', innerHTML: '', value: 'extreme',
-    style: { setProperty() {}, width: '' },
-    dataset: {},
-    classList: { toggle() {}, add() {}, remove() {} },
-    querySelector() { return makeEl('sub'); },
-    querySelectorAll() { return []; },
-    addEventListener() {},
-    remove() {},
-    getContext() { return makeCtx(); },
-    getBoundingClientRect() { return { left: 0, width: 168 }; }
-  };
-  return el;
-}
-
-const elements = new Map();
-const getEl = id => {
-  if (!elements.has(id)) elements.set(id, makeEl(id));
-  return elements.get(id);
-};
-
-const store = new Map();
-const sandbox = {
-  console, Math, Date, JSON, Array, Object, Set, Map, Number, String, Boolean, Error, Uint8Array,
-  isFinite,
-  performance: { now: () => Date.now() },
-  localStorage: {
-    getItem: k => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v))
-  },
-  document: {
-    hidden: false,
-    body: makeEl('body'),
-    documentElement: makeEl('html'),
-    getElementById: getEl,
-    createElement: tag => makeEl(tag),
-    querySelectorAll: () => [],
-    addEventListener() {}
-  },
-  navigator: { getGamepads: () => [], vibrate: () => {} },
-  addEventListener() {},
-  requestAnimationFrame() {},
-  setTimeout: () => 0,
-  prompt: () => '',
-  alert: () => {}
-};
-sandbox.window = sandbox;
-sandbox.self = sandbox;
-
-const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
-for (const f of files) {
-  vm.runInContext(readSrc(f), ctx, { filename: f });
-}
+const { vm, ctx } = require('./harness.cjs');
 vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Geryon, Fraud 5. Checks the entrance, flight, every attack's parry/dodge/jump rule, poison, stagger per difficulty, the wing gust limits and the death.
@@ -207,7 +129,8 @@ vm.runInContext(`{
   // staggered: hittable for x1.5, wakes up and takes off, no attack during stagger
   g = spawn(); resetP(); g.x = 330; staggerBoss(g, g.dm); run(40, () => { }); p.x = g.x - 30; p.f = 1; p.hitDone = 0; h0 = g.hp; if (g.alt > 0) throw new Error('should be down by now');
   resolveAttack(false); if (!(g.hp < h0)) throw new Error('a staggered Geryon must take damage');
-  g.rec = 0; run(260, () => { p.hp = p.mhp = 1e6; }); if (!(g.alt > GER_FLY - 12)) throw new Error('he must take off after the stagger (alt ' + g.alt + ')');
+  g.rec = 0; let top = 0; run(260, () => { p.hp = p.mhp = 1e6; top = Math.max(top, g.alt); });   // the highest point: by the last frame he may already be diving into his next attack
+  if (!(top > GER_FLY - 12)) throw new Error('he must take off after the stagger (highest ' + top + ')');
   console.log('Stagger recovery -> ok (damage while down, takes off after)');
   // generic parry from hurt() (close range) must not double-stagger or shorten it
   g = spawn(); resetP(); g.x = 300; g.f = -1; p.x = 250; g.mv = 'claw'; g.alt = 0; g.y = G; g.mi = 3; g.mt = 0; p.parry = 8; gerClawHit(g, 1); run(80); let dn = 0; for (let f = 0; f < 400; f++) { st = 'play'; step(); if (g.stagger > 0) dn++; else break; }

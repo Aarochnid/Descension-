@@ -11,7 +11,7 @@ function closeModal() {
 }
 
 function openBoonModal(nx) {
-  triggerTransition(() => load(nx, 1, mode === "run" ? 1 : 0)); return;   // boons (stat upgrades) were removed
+  goDown(nx, () => load(nx, 1, mode === "run" ? 1 : 0)); return;   // boons (stat upgrades) were removed
   if (!MODAL) { triggerTransition(() => load(nx)); return; }
   paused = 1; modalMode = "boon"; pendingNextLv = nx;
   boonChoices = [...BOONS].sort(() => R() - 0.5).slice(0, 3);
@@ -68,7 +68,7 @@ function openForgeModal() {
 function openAchModal() {
   if (!MODAL) return;
   modalMode = "ach"; MODAL.hidden = false;
-  const got = Object.keys(ACH).length;
+  const got = ACH_DEFS.filter(a => ACH[a.id]).length;
   MODAL.innerHTML = `<div class="mbox">
     <h2>Achievements (${got} / ${ACH_DEFS.length})</h2>
     <div class="alist">
@@ -84,9 +84,9 @@ function openBossRushModal() {
   modalMode = "rush"; MODAL.hidden = false;
   MODAL.innerHTML = `<div class="mbox">
     <h2>Boss Rush</h2>
-    <p class="muted">Challenge any circle guardian directly or run the full gauntlet of 18 bosses.</p>
+    <p class="muted">Challenge any circle guardian directly or run the full gauntlet of 18 bosses. Best times are for ${DIFFS[diff].n}.</p>
     <div class="rgrid">
-      ${BD.map((_, i) => `<button data-ri="${i}">${i + 1}. ${BS[i >> 1][i & 1]}</button>`).join("")}
+      ${BD.map((_, i) => `<button data-ri="${i}">${i + 1}. ${BS[i >> 1][i & 1]}<br><small>${rushBest(i) ? "Best " + fmtTime(rushBest(i)) : "No time yet"}</small></button>`).join("")}
     </div>
     <div class="macts" style="margin-top:8px"><button data-ri="close">Back</button></div>
   </div>`;
@@ -102,19 +102,13 @@ function openBossRushModal() {
   });
 }
 
-// Pause menu tabs
+// Pause menu tabs. The first is the map of the nine circles (src/map.js), and beneath it what he has done so far.
 const prog = () => {
   const hrs = Math.floor(STATS.playSec / 3600), mins = Math.floor((STATS.playSec % 3600) / 60);
-  return `<p>Deepest depth: <b>${sv}</b> / 90 · Coins: <b>${p.gd}</b> · Fragments: <b>${fragments.length}/9</b> · ${DIFFS[diff].n}${ngp ? " · NG+" + ngp : ""}<br>Sword: ${p.w.n}</p>
-  <p class="muted">Slain: ${STATS.kills} · Bosses: ${STATS.bosses} · Parries: ${STATS.parries} · Fusions: ${STATS.fusions} · Time: ${hrs}h ${mins}m</p>
-  ${boons.length ? `<p><b>Active Boons:</b> ${boons.map(id => BOONS.find(b => b.id === id)?.n || id).join(", ")}</p>` : ""}
-  <p class="muted">Pick any unlocked trial to jump there. <b>V</b> marks Virgil’s planned visits.</p>` +
-  CI.map((c, k) => `<div class='row'><span style='color:${c[2]}'>${RM[k]} ${c[0]}</span>` +
-    [...Array(10)].map((_, j) => {
-      const i = k * 10 + j + 1;
-      const isV = false;
-      return `<button data-l='${i}' class='${i === lv ? "cur" : ""}'${i > sv ? " disabled" : ""}>${j % 5 === 4 ? "☠" : (j + 1) + (isV ? "ᵛ" : "")}</button>`;
-    }).join("") + "</div>").join("");
+  return mapHTML() + `<p class="muted">A gold ring: passed unhurt. A red dot: something was missed there.</p>
+  <p>Deepest depth: <b>${sv}</b> / 90 · Coins: <b>${p.gd}</b> · Fragments: <b>${fragments.length}/9</b> · ${DIFFS[diff].n}${ngp ? " · NG+" + ngp : ""}<br>Sword: ${p.w.n}</p>
+  <p class="muted">Slain: ${STATS.kills} · Bosses: ${STATS.bosses} · Parries: ${STATS.parries} · Best Endless wave: ${STATS.endBest || 0} · Time: ${hrs}h ${mins}m</p>
+  ${boons.length ? `<p><b>Active Boons:</b> ${boons.map(id => BOONS.find(b => b.id === id)?.n || id).join(", ")}</p>` : ""}`;
 };
 
 const best = () => {
@@ -129,53 +123,25 @@ const best = () => {
   return `<h3>Demons (tap to preview)</h3>${eHtml}<h3>Bosses (tap to preview)</h3>${bHtml}`;
 };
 
-const weap = () => `<h3>Weapons</h3>` + Object.values(WT).map(w => `<p><b style='color:${w.c}'>${w.n}</b> — damage ${w.d}, reach ${w.r}, ${w.u} uses</p>`).join("") +
-  `<p>Fists scale with your depth (+1.5 DMG per circle) and never shatter. Bosses drop unique circle relics.</p>
-  <h3>Passives</h3>` + Object.keys(PS).map(k => `<p><b>${PS[k]}</b> — ${PD[k]}</p>`).join("") +
-  `<h3>Combat & Virgil</h3><p><b>Combo:</b> 3-hit chain; hold Up+Attack for aerial targets; Down+Attack mid-air for Plunge slam.<br><b>Parry:</b> Tap ${SET.keys.parry} right before impact to negate damage, stagger foes (bosses are staggered only by parries), and reflect bolts.<br><b>Virgil:</b> Fuses weapons, heals, tempers durability, or reforges passives (next fusion: ${fc()} coins).</p>`;
-
-const sett = () => {
-  const toggles = [
-    ["sk", "Screen shake"], ["hn", "Heal numbers"], ["dmg", "Damage numbers"],
-    ["tc", "Touch controls"], ["tcLeft", "Left-handed touch"], ["haptics", "Haptics (mobile)"],
-    ["autoPause", "Auto-pause on blur"], ["flashRed", "Reduced hit-flash"], ["hcProj", "High-contrast projectiles"], ["mute", "Mute all audio"]
-  ].map(([k, t]) => `<button data-s='${k}'>${t}: ${SET[k] ? "On" : "Off"}</button>`).join("");
-
-  const slider = ([k, t, mn, mx, stp]) => `<label class="sl"><span>${t}: ${Math.round((SET[k] ?? 1) * 100)}%</span><input type="range" min="${mn}" max="${mx}" step="${stp}" value="${SET[k] ?? 1}" data-sl="${k}"></label>`;
-  const btnSliders = [["tcAlpha", "Button Opacity", 0.2, 1, 0.05], ["tcScale", "Button Size", 0.7, 1.35, 0.05]].map(slider).join("");
-  const sliders = [
-    ["volM", "Master Vol", 0, 1, 0.05], ["volS", "SFX Vol", 0, 1, 0.05], ["volB", "Music Vol", 0, 1, 0.05],
-    ["skInt", "Shake Intensity", 0, 1.5, 0.25]
-  ].map(slider).join("");
-
-  const keys = Object.keys(DEF_KEYS).map(act => `<button data-kb="${act}">${act.toUpperCase()}: ${SET.keys[act] || DEF_KEYS[act]}</button>`).join("");
-
-  return `<h3>On-screen Buttons</h3><div class="sgrid">${btnSliders}</div>
-  <h3>Options</h3><div class="tgrid">${toggles}</div>
-  <h3>Audio & Effects</h3><div class="sgrid">${sliders}</div>
-  <h3>Key Bindings (tap to rebind)</h3><div class="tgrid">${keys}</div>
-  <h3>Saves & Window</h3>
-  <div class="tgrid">
-    ${[0, 1, 2].map(i => `<button data-slot="${i}" class="${slotIdx === i ? "on" : ""}">Slot ${i + 1}</button>`).join("")}
-    <button data-s="fs">Toggle Fullscreen (F11)</button>
-    <button data-s="exp">Export Save</button>
-    <button data-s="imp">Import Save</button>
-    <button data-s="rs">Reset Slot ${slotIdx + 1}</button>
-  </div>`;
-};
+const weap = () => `<h3>Sword & Relics</h3>${swTabHTML(0)}
+  <h3>Skills</h3>` + Object.values(SK).map(s => `<p><b style="color:${s.c}">${s.g} ${s.n}</b> — ${s.d} (${Math.round(s.cd / 60)} s)</p>`).join("");
 
 const lore = () => { loreReload(); return loreHTML(); };
 
 function saveSet() {
+  actKeys = {};
   sSet("infs", JSON.stringify(SET));
   SFX.applyVol();
   ap();
 }
 
 function tab(i) {
-  tb = i;
+  const at = MC.contains && MC.contains(document.activeElement) ? [...MC.querySelectorAll("button, input")].indexOf(document.activeElement) : -1, same = tb === i;
+  tb = i; if (i !== 3) savePage = "";
   M.querySelectorAll("nav button").forEach((b, j) => b.classList.toggle("on", j === i));
-  MC.innerHTML = [prog, best, weap, sett, lore][i]();
+  MC.innerHTML = [prog, best, weap, sett, lore, cloakHTML, helpHTML][i]();
+  if (!same) MC.scrollTop = 0; else if (at >= 0) { const q = MC.querySelectorAll("button, input")[at]; if (q) q.focus({ preventScroll: true }); }
+  M.dataset.tab = i; if (i === 0) { mapWire(); if (!same) mapSee(); } if (i === 2) swWireIcons(MC); if (i === 5) cloakWire(MC);
   MC.querySelectorAll("input[data-sl]").forEach(inp => {
     // While dragging a button slider, fade the menu away so the real buttons can be seen changing.
     if (/^tc(Alpha|Scale)$/.test(inp.dataset.sl)) {
@@ -186,8 +152,8 @@ function tab(i) {
     inp.oninput = () => {
       SET[inp.dataset.sl] = +inp.value;
       saveSet();
-      const spn = inp.previousElementSibling;
-      if (spn) spn.textContent = spn.textContent.replace(/:.*/, `: ${Math.round(+inp.value * 100)}%`);
+      const b = inp.previousElementSibling;
+      if (b) b.textContent = pct(+inp.value);
     };
   });
 }
@@ -202,18 +168,20 @@ function menu(o) {
   document.getElementById("mq").hidden = titleSettings;
   document.getElementById("mb").setAttribute("aria-expanded", o ? "true" : "false");
   if (o) {
-    if (st !== "title" && mode === "descent") { cl = lv; sav(); }
-    tab(tb);
+    if (st !== "title" && mode === "descent") { if (st !== "play" || onTrial()) cl = lv; sav(); }
+    mapSel = 0; tab(tb); if (tb === 0) mapSee();   // it opens where he stands
     document.getElementById("mr").focus();
   } else {
     titleSettingsMode = false;
-    K_REBIND = null;
+    K_REBIND = null; padBind = ""; savePage = "";
     for (const k in P) delete P[k];
   }
 }
 
 function toTitle() {
+  if (scene) sceneOff(); trans = 0; transNext = null;   // otherwise the next trial would begin behind the title
   if (typeof run !== "undefined" && run) { runFinish(0); return; } // leaving a Pilgrimage ends it
+  if (daily) { dailyEnd(0); return; }                             // and so does leaving a Daily Descent
   en = []; dr = []; pj = []; fx = []; props = []; portals = [];
   vg = null; st = "title"; mode = "descent";
   menu(0);
@@ -225,14 +193,15 @@ function ap() {
   document.body.classList.toggle("tc-left", !!SET.tcLeft);
   document.documentElement.style.setProperty("--tc-scale", String(SET.tcScale ?? 1));
   document.documentElement.style.setProperty("--tc-alpha", String(SET.tcAlpha ?? 0.85));
+  apSeeing();
   fitHud();
 }
 
-// Keep the HUD's top-right text clear of the pause button (it is bigger on touch screens).
+// Keep the text at the top right clear of the two round buttons in the corner (they are bigger on touch screens). In a scene only the menu button is there.
 function fitHud() {
-  const c = document.getElementById("c")?.getBoundingClientRect?.(), b = document.getElementById("mb")?.getBoundingClientRect?.();
-  if (!c || !b || !c.width || !b.width) return;
-  hudRX = Math.max(14, Math.ceil((c.right - b.left) / (c.width / W)) + 4);
+  const box = id => document.getElementById(id)?.getBoundingClientRect?.(), c = box("c"), k = c ? c.width / W : 0; if (!k) return;
+  const past = (id, low) => { const b = box(id); return b && b.width && b.bottom > c.top && b.top < c.top + low * k ? Math.ceil((c.right - b.left) / k) + 4 : 0; }, mb = past("mb", 56);
+  hudRX = Math.max(14, mb, past("ivb", 56)); hintRX = Math.max(8, past("mb", 12));
 }
 // The pause button is shown everywhere except the title screen (showTitle hides it; this brings it back once a run starts).
 function syncMb() {
@@ -244,7 +213,7 @@ function syncMb() {
 addEventListener("resize", fitHud);
 addEventListener("orientationchange", fitHud);
 
-M.querySelectorAll("nav button").forEach((b, i) => b.onclick = () => { SFX.unlock(); SFX.ui(); tab(i); });
+M.querySelectorAll("nav button").forEach((b, i) => b.onclick = () => { SFX.unlock(); SFX.ui(); savePage = ""; tab(i); });
 document.getElementById("mr").onclick = () => { SFX.unlock(); SFX.ui(); menu(0); };
 document.getElementById("mq").onclick = () => { SFX.unlock(); SFX.ui(); if (st !== "title" && mode === "descent") cl = lv; sav(); toTitle(); };
 document.getElementById("mb").onpointerdown = e => { e.preventDefault(); SFX.unlock(); SFX.ui(); menu(!paused); };
@@ -255,56 +224,48 @@ function toggleFullscreen() {
 }
 
 MC.onclick = e => {
-  const b = e.target.closest("[data-l],[data-s],[data-kb],[data-slot],[data-bs],[data-bb]");
+  let b = e.target.closest("[data-l],[data-m],[data-s],[data-kb],[data-pb],[data-slot],[data-bs],[data-bb],[data-ch],[data-sv]");
+  if (!b && e.target.closest("#map")) b = MC.querySelector(`[data-m="${mapNear(e)}"]`);
   if (!b) return;
   SFX.unlock(); SFX.ui();
-  const d = b.dataset;
-  if (d.l) { mode = "descent"; menu(0); load(+d.l, 1, 1); }
+  const d = b.dataset, go = d.l ? +d.l : d.m ? mapClick(b, e) : 0;   // a trial to go to
+  if (d.m) { if (!go) return; b = MC.querySelector("#mapCard [data-l]") || b; }
+  if ((go || d.slot !== undefined || /^(exp|imp|rs)$/.test(d.s || "")) && (mode === "run" || mode === "endless" || mode === "daily")) { b.textContent = "Leave this run first"; return; }   // none of them writes the campaign save
+  if (go) { mode = "descent"; if (st === "title") { document.body.classList.remove("title-screen"); TITLE.hidden = true; } menu(0); tellBefore(go, () => load(go, 1, 1)); }
   else if (d.bs) { bestSel = d.bs; }
   else if (d.bb !== undefined) { bestSel = +d.bb; }
-  else if (d.kb) { K_REBIND = d.kb; b.textContent = `${d.kb.toUpperCase()}: Press key…`; }
-  else if (d.slot !== undefined) { sav(); loadSlotData(+d.slot); tab(3); showTitle(); }
+  else if (d.ch) { nextChoice(d.ch); saveSet(); tab(3); }
+  else if (d.kb) { tab(3); padBind = ""; K_REBIND = d.kb; bindAsk(`[data-kb="${d.kb}"]`, "Press a key"); }
+  else if (d.pb) { tab(3); K_REBIND = null; padBind = d.pb; padBindT = 420; bindAsk(`[data-pb="${d.pb}"]`, "Press a button"); }
+  else if (d.s === "keys0") { SET.keys = { ...DEF_KEYS }; saveSet(); tab(3); }
+  else if (d.s === "pad0") { SET.pad = {}; saveSet(); tab(3); }
+  else if (d.sv) saveAct(d.sv);
+  else if (d.slot !== undefined) { if (+d.slot !== slotIdx) { sav(); loadSlotData(+d.slot); if (st !== "title") { saveDone(); return; } } tab(3); showTitle(); }   // in mid-trial the other slot begins at the title, or the two would be mixed
   else if (d.s === "fs") toggleFullscreen();
-  else if (d.s === "exp") {
-    const code = exportSave();
-    navigator.clipboard?.writeText(code).catch(() => {});
-    prompt("Copy your Descension save JSON:", code);
-  } else if (d.s === "imp") {
-    const raw = prompt("Paste Descension save JSON:");
-    if (raw) { try { importSave(raw); tab(0); showTitle(); } catch (err) { alert("Invalid save JSON"); } }
-  } else if (d.s === "rs") {
+  else if (d.s === "exp") savesOpen("out");
+  else if (d.s === "imp") savesOpen("in");
+  else if (d.s === "rs") {
     if (d.c) {
-      sv = cl = 1; va = 0; lootReset(); lootSave(); adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = SWD; p.s = null; boons = []; fragments = []; ngp = 0; kitReset(); diff = "normal";
+      sv = cl = 1; va = 0; lootReset(); lootSave(); adUnlock = 0; vp = makeVisitPlan(); p.gd = 0; p.w = SWD; p.s = null; boons = []; fragments = []; ngp = 0; kitReset(); taleReset(1); diff = "normal";
       sav(); toTitle();
     } else { d.c = 1; b.textContent = "Tap again to erase Slot " + (slotIdx + 1); }
-  } else if (d.s) {
-    SET[d.s] = SET[d.s] ? 0 : 1;
-    saveSet();
-    tab(3);
   }
 };
+MC.oninput = e => { if (e.target.id === "saveText" && savePage === "in") saveRead(e.target.value); };
+MC.onkeydown = e => { if (e.target.id === "saveCode" && e.key === "Enter") saveAct("fetch"); };
+function bindAsk(q, text) { const b = MC.querySelector(q), v = b && b.querySelector("b"); if (v) { v.textContent = text; b.classList.add("ask"); } }
 
 // Keyboard handling + rebind + fullscreen shortcut
 onkeydown = e => {
-  SFX.unlock();
-  if (K_REBIND) {
-    e.preventDefault();
-    SET.keys[K_REBIND] = e.code;
-    K_REBIND = null;
-    saveSet();
-    tab(3);
-    return;
-  }
+  SFX.unlock(); setHands("key");
+  if (K_REBIND) { e.preventDefault(); keyBindTo(e.code); return; }
   if (e.code === "F11" || (e.altKey && e.code === "Enter")) {
     e.preventDefault();
     toggleFullscreen();
     return;
   }
-  if (e.code === (SET.keys.pause || "Escape") || e.code === "KeyP") {
-    if (modalMode) closeModal();
-    else menu(!paused);
-    return;
-  }
+  if (actCodes("pause").includes(e.code)) { if (!e.repeat) escKey(); return; }
+  if (menuKey(e)) return;
   if (ban > 30 && (e.code === "Enter" || e.code === "Space")) ban = 25;
   tk(e.code, 1);
   if (/Space|Arrow/.test(e.code)) e.preventDefault();
@@ -360,11 +321,24 @@ document.addEventListener("pointerdown", e => {
   SFX.unlock();
   tk("Enter", 1); setTimeout(() => tk("Enter", 0), 80);
 });
+// and to go on in a scene
+document.addEventListener("pointerdown", e => {
+  if (!scene || paused || modalMode || !M.hidden || e.target.closest("#mb, #m, #modal")) return;
+  e.preventDefault(); SFX.unlock();
+  const b = document.getElementById("c").getBoundingClientRect(); if (sceneTap((e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H)) return;
+  tk("Enter", 1); const up = () => { tk("Enter", 0); for (const k of ["pointerup", "pointercancel"]) document.removeEventListener(k, up); }; for (const k of ["pointerup", "pointercancel"]) document.addEventListener(k, up);   // a finger that stays down skips
+});
+// and to begin again after the end
+document.addEventListener("pointerdown", e => {
+  if (st !== "win" || scene || paused || modalMode || !M.hidden || winTimer < 60 || trans || e.target.closest("#mb, #m, #modal")) return;
+  e.preventDefault(); SFX.unlock(); tk("Enter", 1); setTimeout(() => tk("Enter", 0), 80);
+});
 
 // Auto-save & auto-pause on background/blur
-const svx = () => { if (st === "play" && mode === "descent") { cl = lv; sav(); } };
+const svx = () => { if (st === "play" && mode === "descent") { if (onTrial()) cl = lv; sav(); } };
 addEventListener("pagehide", svx);
 addEventListener("blur", () => {
+  for (const c in K) K[c] = 0;   // a key let go in another window would stay down for ever
   svx();
   SFX.setSuspended(true);
   if (SET.autoPause && st === "play" && !paused && !modalMode) menu(1);
@@ -380,14 +354,16 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // Android hardware back button bridge
-addEventListener("descension-back", () => {
-  if (modalMode) closeModal();
-  else if (!PR.hidden) pro();
-  else if (st === "play") menu(!paused);
-});
+function goBack() {   // false: there is nothing to go back from, and the app may close
+  if (st === "title" && !modalMode && M.hidden && PR.hidden && document.getElementById("playPanel").hidden) return false;
+  escKey(); return true;
+}
+addEventListener("descension-back", goBack);
+// Whatever is touched last decides how the game names its buttons.
+document.addEventListener("pointerdown", e => { if (e.pointerType === "touch") setHands("touch"); else if (hands === "touch") setHands("key"); }, true);
 
 // Title screen wiring
-PR.innerHTML = `<div><h2>The Descent</h2>${PRO.map(t => `<p>${t}</p>`).join("")}<p class='go'>Tap or press Enter to descend</p></div>`;
+PR.innerHTML = `<div><h2>The Descent</h2>${PRO.map(t => `<p>${t}</p>`).join("")}<p class='go'>Tap or press any button to descend</p></div>`;
 let seen = +sGet("infp", 0) || 0;
 
 function renderDiffRow() {
@@ -412,7 +388,9 @@ function showTitle() {
   const cont = document.getElementById("continueGame");
   const hasProgress = sv > 1 || cl > 1 || p.gd > 0;
   cont.hidden = !hasProgress;
+  document.getElementById("mapBtn").hidden = !hasProgress;
   cont.textContent = `CONTINUE · LEVEL ${cl} (SLOT ${slotIdx + 1})`;
+  { const b = document.getElementById("newGame"); b.textContent = "BEGIN THE DESCENT"; b.dataset.sure = ""; }
   document.querySelectorAll("#slotRow button").forEach(b => b.classList.toggle("on", +b.dataset.sl === slotIdx));
   renderDiffRow();
 }
@@ -444,7 +422,7 @@ function exitGame() {
 function go0() {
   document.body.classList.remove("title-screen");
   TITLE.hidden = true; mode = "descent";
-  if (seen) load(cl, 1, 1);
+  if (seen) tellBefore(cl, () => load(cl, 1, 1));
   else { paused = 1; PR.hidden = false; }
 }
 
@@ -453,14 +431,16 @@ function pro() {
   document.body.classList.remove("title-screen");
   PR.hidden = true; TITLE.hidden = true; paused = 0;
   for (const k in P) delete P[k];
-  load(cl, 1, 1);
+  if (cl === 1 && mode === "descent") goDown(1, () => load(1, 1, 1)); else tellBefore(cl, () => load(cl, 1, 1));
 }
 
 document.getElementById("newGame").onclick = () => {
   SFX.unlock(); SFX.ui();
+  const b = document.getElementById("newGame");
+  if (!document.getElementById("continueGame").hidden && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "THE STORY STARTS OVER. SURE?"; return; }   // what he has decided and learnt in this slot would be gone
   document.body.classList.remove("title-screen");
-  cl = 1; boons = []; kitReset(); mode = "descent"; TITLE.hidden = true;
-  if (seen) load(1, 1, 0);
+  cl = 1; boons = []; kitReset(); taleReset(1); mode = "descent"; TITLE.hidden = true;
+  if (seen) goDown(1, () => load(1, 1, 0));
   else { paused = 1; PR.hidden = false; }
 };
 document.getElementById("playBtn").onclick = () => {
@@ -477,49 +457,45 @@ document.getElementById("settingsBtn").onclick = openTitleSettings;
 document.getElementById("exitBtn").onclick = exitGame;
 document.getElementById("continueGame").onclick = () => { SFX.unlock(); SFX.ui(); go0(); };
 document.getElementById("pilgrimBtn").onclick = () => { SFX.unlock(); SFX.ui(); openReliquary(); };
+document.getElementById("dailyBtn").onclick = () => { SFX.unlock(); SFX.ui(); openDailyModal(); };
 document.getElementById("bossRushBtn").onclick = () => { SFX.unlock(); SFX.ui(); openBossRushModal(); };
 { const fb = document.getElementById("forgeBtn"); if (fb) fb.remove(); }
+document.getElementById("mapBtn").onclick = () => { SFX.unlock(); SFX.ui(); tb = 0; menu(1); };
 document.getElementById("achBtn").onclick = () => { SFX.unlock(); SFX.ui(); openAchModal(); };
 document.getElementById("introGame").onclick = () => { SFX.unlock(); SFX.ui(); paused = 1; PR.hidden = false; };
 document.getElementById("menuHelp").onclick = () => {
-  SFX.unlock(); SFX.ui(); menu(1);
-  MC.innerHTML = `<h3>How to Play</h3>
-  <p><b>Move:</b> ${SET.keys.left} / ${SET.keys.right} or Arrow keys · <b>Jump / Double Jump:</b> ${SET.keys.jump} / ${SET.keys.up}</p>
-  <p><b>Attack / Combo:</b> ${SET.keys.atk} (hold Up for high swing, Down in air for Plunge)</p>
-  <p><b>Roll / Air Dash:</b> ${SET.keys.roll} · <b>Parry / Guard:</b> ${SET.keys.parry}</p>
-  <p><b>Swap Ground / Virgil:</b> ${SET.keys.use} · <b>Swap Stored:</b> ${SET.keys.swap} · <b>Salvage:</b> ${SET.keys.salvage}</p>
-  <p>Controllers & Touch D-Pad are supported automatically. Defeat Virgil in Circle I to unlock Double Jump & weapon fusion, and Minos in Circle II to unlock Air Dash.</p>`;
+  SFX.unlock(); SFX.ui(); tb = 6; menu(1);
 };
+document.getElementById("moveSave").onclick = () => { openTitleSettings(); savesOpen(slotLook(slotIdx) ? "out" : "in"); };
 
 document.querySelectorAll("#slotRow button").forEach(b => b.onclick = () => {
   SFX.unlock(); SFX.ui(); sav(); loadSlotData(+b.dataset.sl); showTitle();
 });
 
 PR.onclick = pro;
-addEventListener("keydown", e => { if (!PR.hidden && (e.code === "Enter" || e.code === "Space")) pro(); });
 
 // Pre-render common sprites and finish loading immediately once ready
 const LT = [];
-for (const m of ["idle", "walk", "run", "dash"]) for (let t = 0; t < 8; t++) LT.push(() => mkP(m, t));
-for (const ty of ["imp", "brute", "wraith"]) for (const m of ["idle", "walk", "wu", "atk", "hurt"]) for (let t = 0; t < 8; t++) LT.push(() => mkE(ty, m, t));
+for (let t = 0; t < 24; t++) LT.push(() => dtSprite("walk", t / 3, "", 0), () => dtSprite("run", t / 3, "", 0));   // every drawing dtNow() can ask for in the first moments
+for (let t = 0; t < 16; t++) LT.push(() => dtSprite("idle", t / 4, "", 0));
+for (let t = 0; t < 13; t++) LT.push(() => dtSprite("jump", t / 4, "", 0));
+for (const v of ["h", "v"]) for (let t = 0; t < 12; t++) LT.push(() => dtSprite("atk", Math.min(7.99, t * 2 / 3), v, 0));
+for (let t = 0; t < 6; t++) LT.push(() => dtSprite("land", t / 6, "", 0), () => dtSprite("skid", t / 6, "", 0));
+for (let t = 0; t < 9; t++) LT.push(() => dtSprite("dash", t / 2, "", 0));
+for (let t = 0; t < 3; t++) LT.push(() => dtSprite("front", t, "", 0));
+for (const ty of ["imp", "brute", "wraith"]) for (const [m, k] of [["idle", 8], ["walk", 8], ["wu", 6], ["atk", 6], ["fol", 4], ["hurt", 1]]) for (let t = 0; t < k; t++) LT.push(() => mkE(ty, m, t));
 for (const k in WT) LT.push(() => ws({ k, c: WT[k].c }));
 LT.push(() => ws({ k: "relic", c: "#e0b030" }), orb, coin, () => gt(0), () => gt(1), () => fl(0), () => fl(1), () => fl(2));
 
-const LD = document.getElementById("ld"), LB = LD.querySelector("i"), t0 = performance.now();
-let li = 0;
-document.getElementById("lt").textContent = [
-  "Fists never shatter and grow stronger in deeper circles.",
-  "Tap Parry just before impact to stagger demons and reflect bolts.",
-  "Hold Down + Attack in mid-air for a crushing Plunge slam.",
-  "Defeat Virgil in Limbo for Double Jump; defeat Minos in Lust for Air Dash.",
-  "Interrupt Cerberus when it feeds on the flesh floor."
-][(R() * 5) | 0];
+const LD = document.getElementById("ld"), LB = LD.querySelector("i");
+let li = 0, ldWait = 0;
+{ const L = TIPS(); document.getElementById("lt").textContent = L[(R() * L.length) | 0]; }
 
 function ldr() {
   for (const e = Math.min(LT.length, li + 10); li < e; li++) LT[li]();
   const f = li / LT.length;
   LB.style.width = f * 100 + "%";
-  if (f < 1 || (!atlOK && performance.now() - t0 < 2500)) {
+  if (f < 1 || (!fontsIn && ++ldWait < 120)) {   // two seconds at most for the typeface
     requestAnimationFrame(ldr);
   } else {
     LD.classList.add("out");
@@ -533,22 +509,27 @@ requestAnimationFrame(ldr);
 
 const C = document.getElementById("c"), X = C.getContext("2d");
 X.imageSmoothingEnabled = false;
-oncontextmenu = e => e.preventDefault();
+fitPicture();
+addEventListener("resize", () => setTimeout(fitPicture, 60));   // after the page has laid itself out again
+oncontextmenu = e => { if (!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) e.preventDefault(); };   // a held finger on a text field must be able to paste
 
 // Clean 60Hz fixed-timestep game loop
 let last = 0, acc = 0;
 function loop(t) {
   if (!last) last = t;
-  acc += Math.min(50, Math.max(0, t - last));
+  picWatch(t - last);
+  pollGamepad();
+  acc += Math.min(50, Math.max(0, t - last)) * (st === "play" && !scene && !trans ? SET.speed || 1 : 1);
   last = t;
+  drawTicks = 0;
   while (acc >= STEP_MS) {
     if (!paused) step();
     acc -= STEP_MS;
+    drawTicks++;
   }
   draw();
-  if (!M.hidden) dm();
-  const leadBoss = en.find(e => e.boss);
-  SFX.tickMusic(ci, !!boss, !!leadBoss?.rg, st === "play" && !paused, p.hp / p.mhp < 0.28);
+  if (!M.hidden) { dm(); if (tb === 0) mapTick(); }
+  SFX.tick(st === "play" && !paused && !scene && p.hp / p.mhp < 0.28);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

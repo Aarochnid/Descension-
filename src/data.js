@@ -1,5 +1,8 @@
 // Core game constants, roster data, weapons, passives, boons, meta-upgrades, and lore
-const W = 480, H = 270, G = 220, R = Math.random;
+const W = 480, H = 270, G = 220;
+let rng = Math.random;                       // the Daily Descent lends it a seed while it lays out a trial (src/daily.js)
+const R = () => rng();
+function seeded(seed, fn) { const was = rng; rng = wRng(seed); try { return fn(); } finally { rng = was; } }
 const STEP_MS = 1000 / 60;
 
 const CI = [
@@ -217,9 +220,9 @@ const BIO = [
 ];
 
 const EN = [
-  ["Imp", "Fast and frail; spawns in 4 distinct variants from pouncers to ember spitters. Drops the Imp Claw."],
-  ["Brute", "Heavy armored hulks with high poise that require heavy strikes or Sunder to stagger. Drops Brute Cleaver or Zweihander."],
-  ["Wraith", "Floating shades including Rime casters, Phase stalkers, and Aura cantors. Drops Wraith Scythe or Stygian Pike."],
+  ["Imp", "Fast and frail; spawns in 4 distinct variants from pouncers to ember spitters. Drops Imp’s Blood and the Imp’s Heart."],
+  ["Brute", "Heavy armored hulks with high poise that take heavy strikes to stagger. Drops the Brute’s Spine."],
+  ["Wraith", "Floating shades including Rime casters, Phase stalkers, and Aura cantors. Drops the Wraith’s Eye."],
   ["Succubus", "Circles II, VIII, IX. Fast clawed seducer in four colours. Seduction: she leaps onto you and dances, pinning you until you mash attack while her allies strike freely.", "succubus"],
   ["Hell Hound", "Circle III. A burning mastiff that pounces; every bite poisons for 4 seconds.", "hound"],
   ["Fat Demon", "Circle III. Slow, enormous glutton. Swallow: it gulps you down and spits you out, coating you in acid for 5 seconds.", "fatdemon"],
@@ -256,28 +259,28 @@ const DIFF_ORDER = ["easy", "normal", "hard", "extreme"];
 const DIFFS = {
   easy: {
     n: "Easy",
-    d: "0.6× damage taken · weaker, slower enemies · stored weapon kept on death",
+    d: "0.6× damage taken · weaker, slower enemies",
     dmgIn: 0.6, dmgOut: 1.2, coinM: 1, keepStored: 1, grabEase: 1.3,
     enemyHp: 0.75, enemySpeed: 0.9, enemyPoise: 0.8,
     bossHp: 1.0, bossHpArg: 0.86, bossSpeed: 0.9, attackCooldown: 1.2, parryStagger: 2.0
   },
   normal: {
     n: "Normal",
-    d: "The intended experience · stored weapon kept on death",
+    d: "The intended experience",
     dmgIn: 1, dmgOut: 1, coinM: 1, keepStored: 1, grabEase: 1,
     enemyHp: 1, enemySpeed: 1, enemyPoise: 1,
     bossHp: 1.5, bossHpArg: 1.15, bossSpeed: 1, attackCooldown: 1, parryStagger: 1.5
   },
   hard: {
     n: "Hard",
-    d: "1.3× damage taken · tougher enemies · no stored weapon on death",
+    d: "1.3× damage taken · tougher enemies · 1.25× coins",
     dmgIn: 1.3, dmgOut: 0.95, coinM: 1.25, keepStored: 0, grabEase: 0.92,
     enemyHp: 1.15, enemySpeed: 1.1, enemyPoise: 1.1,
     bossHp: 1.9, bossHpArg: 1.29, bossSpeed: 1.1, attackCooldown: 0.9, parryStagger: 1.2
   },
   extreme: {
     n: "Extreme Hardcore",
-    d: "1.7× damage taken · tougher, faster enemies · no stored weapon on death",
+    d: "1.7× damage taken · tougher, faster enemies · 1.5× coins",
     dmgIn: 1.7, dmgOut: 0.9, coinM: 1.5, keepStored: 0, grabEase: 0.85,
     enemyHp: 1.35, enemySpeed: 1.2, enemyPoise: 1.2,
     bossHp: 2.4, bossHpArg: 1.44, bossSpeed: 1.2, attackCooldown: 0.8, parryStagger: 0.9
@@ -291,8 +294,8 @@ const ACH_DEFS = [
   { id: "cerberus_int", n: "Starved Hound",       d: "Interrupt Cerberus while feeding." },
   { id: "parry_1",      n: "Iron Reflex",         d: "Land your first timed Parry." },
   { id: "parry_10",     n: "Parry Master",        d: "Land 10 timed Parries." },
-  { id: "fuse_1",       n: "Reason’s Craft",      d: "Fuse two weapons with Virgil." },
-  { id: "fuse_3",       n: "Master Smith",        d: "Forge a +3 or higher fused weapon." },
+  { id: "relic_1",      n: "Relic Bearer",        d: "Awaken a Boss Relic at Virgil’s Echo." },
+  { id: "sword_10",     n: "Master Smith",        d: "Upgrade Dante’s sword to level 10." },
   { id: "streak_5",     n: "Relentless",          d: "Reach a 5-kill streak." },
   { id: "hitless_boss", n: "Untouched Penitent",  d: "Defeat any boss without taking damage." },
   { id: "bare_boss",    n: "Plain Steel Saint",    d: "Strike the killing blow on a boss with no Boss Relic active." },
@@ -300,6 +303,24 @@ const ACH_DEFS = [
   { id: "furies_down",  n: "Silenced Chorus",     d: "Defeat Tisiphone & Alecto." },
   { id: "rich",         n: "Charon’s Hoard",      d: "Hold 200 coins at once." },
   { id: "fragments_9",  n: "Book of Life",        d: "Reclaim all 9 fragments across Hell." },
+  { id: "names_9",      n: "Nine Names",          d: "Bring down nine different foes who carry a name." },
+  { id: "perfect_10",   n: "The Last Instant",    d: "Parry ten blows in the last instant." },
+  { id: "fin_25",       n: "No Second Stroke",    d: "End 25 staggered enemies with a finishing strike." },
+  { id: "fin_boss",     n: "Upon Its Shoulders",  d: "Land a finishing strike on a guardian." },
+  { id: "daily_1",      n: "One Day in Hell",      d: "Finish a Daily Descent." },
+  { id: "daily_mark",   n: "Better Than the Guide", d: "Finish a Daily Descent above Virgil’s mark." },
+  { id: "altar_5",      n: "Keeper of the Flame",  d: "Hold five altars until they burn." },
+  { id: "dry_feet",     n: "Dry Feet",             d: "Outrun a flood without being touched by it." },
+  { id: "hunt_5",       n: "Huntsman",             d: "Bring down five marked foes." },
+  { id: "pair_1",       n: "Two Relics, One Hand", d: "Wear two Boss Relics at once." },
+  { id: "mercy_1",      n: "Left as It Was",       d: "Spare something you could have taken." },
+  { id: "saved_by_soul", n: "Someone Remembered",  d: "Be saved from death by a soul you helped." },
+  { id: "nine_souls",   n: "Nine Conversations",   d: "Be kind to the soul in every circle." },
+  { id: "taker",        n: "Heavy Pockets",        d: "Take eight things that were not yours, in one descent." },
+  { id: "end_shade",    n: "Ending: The Shade",    d: "Reach the end, and find out what is there." },
+  { id: "end_stars",    n: "Ending: The Stars",    d: "Reach the end having given more than you took." },
+  { id: "end_throne",   n: "Ending: The Throne",   d: "Reach the end with your hands full." },
+  { id: "end_hand",     n: "Ending: The Open Hand", d: "Reach out to one man twice, forgive nearly everyone, and bring back all 9 fragments." },
   { id: "win_90",       n: "The Centre Falls",    d: "Defeat Lucifer and rescue Beatrice’s name." }
 ];
 
@@ -313,10 +334,11 @@ const DEF_KEYS = {
   roll: "KeyK",
   parry: "KeyL",
   use: "KeyE",
-  swap: "KeyQ",
-  salvage: "KeyR",
+  heal: "KeyF",
   sk1: "KeyU",
   sk2: "KeyI",
+  bag: "KeyV",
+  book: "KeyB",
   pause: "Escape"
 };
 

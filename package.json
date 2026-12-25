@@ -1,17 +1,17 @@
 {
   "name": "descension",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A standalone desktop and Android edition of Descension",
   "author": "Aarochnid",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "build": "node scripts/make-icon.cjs && node scripts/build.cjs",
-    "test": "npm run build && node scripts/smoke-test.cjs && node scripts/homer-test.cjs && node scripts/argenti-test.cjs && node scripts/argenti-defense-test.cjs && node scripts/filippo-test.cjs && node scripts/midas-test.cjs && node scripts/virgil-test.cjs && node scripts/cleopatra-test.cjs && node scripts/minos-test.cjs && node scripts/cerberus-test.cjs && node scripts/plutus-test.cjs && node scripts/furies-test.cjs && node scripts/geryon-test.cjs && node scripts/malacoda-test.cjs && node scripts/antaeus-test.cjs && node scripts/lucifer-test.cjs && node scripts/npcs-test.cjs && node scripts/loot-test.cjs && node scripts/relic-test.cjs && node scripts/lore-test.cjs && node scripts/feel-test.cjs && node scripts/loadout-test.cjs && node scripts/violence-test.cjs && node scripts/pilgrim-test.cjs && node scripts/terrain-test.cjs",
+    "test": "npm run build && node scripts/run-tests.cjs",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder --win portable --x64",
     "android:sync": "npm run build && npx cap sync android",
-    "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug && cd .. && node scripts/copy-apk.cjs"
+    "android:apk": "npm run android:sync && cd android && .\\gradlew.bat assembleDebug && cd .. && node scripts/copy-apk.cjs"
   },
   "devDependencies": {
     "@capacitor/android": "^6.2.1",

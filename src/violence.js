@@ -508,13 +508,13 @@ function drawVioDead() {
       // kneels, then topples forward onto his face
       const u = Math.max(0, Math.min(1, (z.t - 14) / 18));
       if (z.t < 14) ds(mkMnt("kneel", 0), z.x, G, z.f, VI_K);
-      else { X.translate(z.x | 0, G); X.rotate(z.f * u * 1.45); X.scale(z.f * VI_K, VI_K); X.drawImage(mkMnt("kneel", 0).cv, -32, -62, 64, 64); }
+      else { X.translate(z.x | 0, G); X.rotate(z.f * u * 1.45); X.scale(z.f * VI_K, VI_K); blit(X, mkMnt("kneel", 0), -32, -62); }
     } else if (z.k === "nes") {
       const u = Math.min(1, z.t / 30);
       ds(mkNes(u < 1 ? "hurt" : "dead", 0), z.x, G + u * 2, z.f, VI_K);
     } else {
       ds(mkNes("dead", 0), z.x, G, z.f, VI_K);
-      X.save(); X.translate(z.tx | 0, z.ty | 0); X.rotate(z.rot); X.scale(z.f * VI_K, VI_K); X.drawImage(mkNesTorso().cv, -32, -62, 64, 64); X.restore();
+      X.save(); X.translate(z.tx | 0, z.ty | 0); X.rotate(z.rot); X.scale(z.f * VI_K, VI_K); blit(X, mkNesTorso(), -32, -62); X.restore();
       if (z.ty >= G - 6) { X.fillStyle = "#5a0d0d"; X.beginPath(); X.ellipse(z.x + z.f * 20, G - 1, 10 + Math.min(14, z.t / 10), 2, 0, 0, 7); X.fill(); }
     }
     for (const q of z.parts) { X.fillStyle = q.c; X.fillRect(q.x | 0, q.y | 0, 2, 2); }
@@ -536,7 +536,7 @@ function vioDraw(e) {
   if (e.wu > 0) {
     X.fillStyle = (tm & 2) ? "#ffd86a" : "#ff4040";
     X.fillRect(e.x - 1, e.y - e.h - 15, 2, 5); X.fillRect(e.x - 1, e.y - e.h - 8, 2, 2);
-    if (e.mv === "gore") { X.fillStyle = "#ff4040"; X.font = "7px Cinzel,Georgia,serif"; X.textAlign = "center"; X.fillText("DODGE!", e.x, e.y - e.h - 18); }
+    if (e.mv === "gore") { X.fillStyle = "#ff4040"; X.font = FONT(7); X.textAlign = "center"; X.fillText("DODGE!", e.x, e.y - e.h - 18); }
   }
   // Argenti falling onto Nessus
   if (e.cutT > 0) {
