@@ -1,6 +1,6 @@
 # Descension desktop and Android app
 
-Descension is packaged as a standalone Windows desktop app using Electron and as an Android app using Capacitor. Both run the included game locally. The Android app includes touch controls, and save data stays on that device.
+Descension is packaged as a standalone Windows desktop app using Electron and as an Android app using Capacitor. Both run the included game locally, and it runs in any browser as one HTML file. Save data stays on the device; a save can be taken to another one (see "Moving a save").
 
 ## Windows
 
@@ -15,14 +15,14 @@ The executable is written to the workspace outputs folder. It can be copied and 
 
 ## Android
 
-With Android SDK tools and Java 17 installed, build the installable debug APK:
+With Android SDK tools and Java 17 or later installed, build the installable debug APK:
 
 ```sh
 npm install
 npm run android:apk
 ```
 
-The APK is copied to the workspace outputs folder as Descension-Android-debug.apk. On the phone, open the APK and allow installation from that source if Android asks. This debug APK is for sideloading; publishing on Google Play requires a signed release build.
+The APK is copied to the workspace outputs folder as Descension-Android-<version>.apk. Raise `versionCode` in `android/app/build.gradle` with every release, and sign with the same key as before, or phones refuse the update. On the phone, open the APK and allow installation from that source if Android asks. This debug APK is for sideloading; publishing on Google Play requires a signed release build.
 
 ## Run from source
 
@@ -31,7 +31,7 @@ npm install
 npm start
 ```
 
-Controls are shown on the title screen. On a computer, use A/D to move, W or Space to jump, J to attack, K to roll, E to swap with a ground weapon, and Q to swap stored weapons.
+Controls are shown on the title screen. On a computer, use A/D to move, W or Space to jump, J to attack, K to roll, L to parry, E to interact, F to drink a healing flask, U / I for skills, V for the inventory and B for Virgil's book.
 
 ## Descent structure
 
@@ -72,7 +72,7 @@ Cleopatra is the Lust 5 guardian: a whip fighter with a bespoke AI in `src/engin
 
 ## Touch controls & pause button
 
-- The on-screen buttons use the ornate round icon art in `src/assets/ui/*.png` (dash/dodge, parry, attack, pick up, switch, jump, menu). `scripts/build.cjs` inlines them into the single HTML file as `.ib-<name>` CSS classes, so replacing a PNG and rebuilding is all it takes to restyle a button.
+- The on-screen buttons use the ornate round icon art in `src/assets/ui/*.png` (dash/dodge, parry, attack, pick up, jump, menu); the skill and quick-heal buttons are drawn in CSS. `scripts/build.cjs` inlines them into the single HTML file as `.ib-<name>` CSS classes, so replacing a PNG and rebuilding is all it takes to restyle a button.
 - The action buttons sit in a fan around the thumb (sizes and positions are the `--s/--x/--y` values in `styles.css`). Left-handed mode mirrors the fan and puts the D-pad on the right.
 - The pause button is the Menu icon at the top right (60 px on touch screens, 46 px elsewhere). The original code hid it on the title screen and never showed it again; `syncMb()` in `ui.js` now shows it whenever a run is active. The HUD text at the top right moves left to stay clear of it (`hudRX`).
 - **Settings → On-screen Buttons → Button Opacity** (20-100%) fades every on-screen button, including the pause button. **Button Size** sits next to it. Dragging either slider fades the menu away so you can watch the real buttons change.
@@ -273,7 +273,7 @@ Their sprites and animations are drawn procedurally (`src/npart.js`); behaviour 
 
 **Equipped bar:** four clickable slots at the bottom of the screen (keys 3–6; on touch they sit at the right edge). In the inventory choose a flask, the book or the Portal Staff and press Equip; click the slot to use it. Trials and Endless have no timers (the Timed Door was removed); an Endless wave ends only when its enemies are cleared. Dropped items are drawn at half size.
 
-**Multi-kills:** every kill inside a 5-second window raises the chain: Kill, Double Kill, Triple Kill, Quadra Kill, Omni Kill, Ultra Kill, Bloodbath, Massacre, then Rampage, Carnage, Inferno, Hellstorm, Armageddon, Damnation and Legion ×N. A kill restarts the 5 s clock; taking a hit does not break the chain. From a Triple Kill up each kill also pays a small coin bonus (not from Boss Rush bosses).
+**Multi-kills:** every kill inside an 8-second window raises the chain: Kill, Double Kill, Triple Kill, Quadra Kill, Omni Kill, Ultra Kill, Bloodbath, Massacre, then Rampage, Carnage, Inferno, Hellstorm, Armageddon, Damnation and Legion ×N. A kill restarts the 8 s clock; taking a hit does not break the chain. From a Double Kill up each kill also pays a coin bonus (`chainPay`; not from Boss Rush bosses).
 
 **Dante's new design:** redrawn procedurally (`src/dante.js`) from the reference: tall pointed hood with an ember eye, layered dark mantle and robe with crimson trim, red sash and a long red scarf. New idle, walk, run, jump (rise, peak, fall), landing, dash, block, parry and plunge poses. Weapons are held in his front hand and swing with the pose: sword, cleaver, scythe, claws and whip alternate horizontal and vertical cuts (the combo's 2nd hit is vertical, rising attacks cut upward); the spear pierces.
 
@@ -281,8 +281,52 @@ Their sprites and animations are drawn procedurally (`src/npart.js`); behaviour 
 - Dante's sword is permanent (no durability, no weapon drops). Base: Hit Rate 80%, lifesteal 25% chance / 4% max HP. Upgrade base damage at Virgil's Echo (20 levels, +10% each).
 - Six Boss Relics, dropped by their bosses as pickups. They go to a separate Special inventory tab and are never auto-equipped: summon Virgil and awaken them there (first time free, later switches cost 100 coins + 3 Imp's Blood). One active at a time; stats additive; Hit Rate clamped 0-100%.
 - Virgil's Book summons the Echo as a world NPC; walk up and press E for Sword, Relics, Craft & Brew, Sell and Pack. The inventory shows a read-only Special section.
-- Non-boss enemies have ~32% less HP, ~15% less damage and appear in larger numbers. Bosses are unchanged.
+- Non-boss enemies come in small bands instead of crowds, each of them worth a fight (`NB_HP`, `NB_DM`), and leave behind `FEW` times as much, chains of kills included (`chainPay`): the coins of a trial add up to about what they always did, its materials to about two thirds. Bosses are unchanged.
 - Tests: `scripts/relic-test.cjs`.
+
+## HUD, records and saves
+
+- **Foes left:** normal trials and Endless waves show how many foes remain (living, arriving through portals, still to come). When none is on screen an arrow at the edge points to the nearest one, and to the gate once it opens (`drawFoeHud` in `src/render.js`).
+- **Trailing damage:** health that was just lost, by Dante or a boss, stays visible for a moment and drains away (`hpTrail`).
+- **Records:** Boss Rush times each fight and keeps the best time per guardian and difficulty (`rushRecord` in `src/engine.js`, shown in the Boss Rush menu). Endless keeps the best wave cleared. Both live in `STATS`.
+- **Quick heal** is a normal action (`heal`): F, the ✚ touch button, or Select / Back on a gamepad, and it can be rebound.
+- **Hit-pause:** a key pressed during a short hit-pause is acted on when it ends. Freezes longer than 8 frames still swallow input.
+- **Clocks:** `simT` counts simulation steps (60 per second) and drives anything that is not drawing; `tm` is the animation clock and also runs at 60 per second on any display (`drawTicks`).
+
+## The great update: what is where
+
+Every file in `src/` begins with a few lines that say what it does. New since 1.3.0:
+
+| What | Where | Tests |
+|---|---|---|
+| **Swordsmanship:** perfect parry, finisher, launcher, dash cut, charged blow | `moves.js` | `moves`, `feel` |
+| **Foes** in bands with a part to play, a quarry in every circle, eighteen named ones | `foes.js` | `foes`, `npcs`, `npcs-fuzz` |
+| **Trials** ask for one of four things: slay all, hold the altar, outrun the flood, hunt the marked one | `goals.js` | `goals` |
+| **The land:** hills, pits, climbs, high roads; hazards and things that break | `terrain.js`, `stage.js` | `land`, `terrain`, `stage` |
+| **The nine circles** painted anew, light, weather, blood; an arena for every guardian that turns at half health | `world.js`, `picture.js`, `arena.js` | `arena` |
+| **Story:** engraved scenes before and after each guardian, one soul per circle, 16 decisions, four endings | `story.js`, `scene.js`, `engrave.js`, `places.js`, `faces.js`, `finale.js` | `story`, `engrave` |
+| **Journeys** between two circles | `way.js` | `way` |
+| **Sound:** score, ambience, blows and voices, all of it computed, no sound files | `score.js`, `synth.js`, `band.js` | `score`, `synth` |
+| **Daily Descent:** five trials a day, the same for everyone | `daily.js` | `daily` |
+| **Cloaks** for guardians, feats and endings | `cloak.js` | `cloak` |
+| **Lessons** in the first circle: the world stops before the first blows and names the button | `teach.js` | `teach` |
+| **The map** of the nine circles: best times, what was missed, and the way to any trial | `map.js` | `map` |
+| **Comfort:** text size, colours for three kinds of colour blindness, held instead of tapped buttons, slower speed | `options.js` | `comfort` |
+| **Controllers:** every button can be changed, menus work without a mouse, rumble | `pad.js` | `pad` |
+
+- A new source file is added to `scripts/sources.cjs`; all of them share one scope, so a name may be used only once (the build says so).
+- Records live in `STATS` for all slots together: `tb` best times (`difficulty:trial`), `cl` trials passed unhurt, `dry` floods outrun with dry feet, `learnt` lessons.
+- The typeface of the titles is Cinzel (SIL Open Font License 1.1), `src/assets/fonts`.
+
+## Moving a save
+
+**Settings → Take this save along** turns the slot and all records into a short text (`DESCENSION1.…`, gzip and base64 with a checksum) that can be copied or kept as a file; **Bring a save here** reads it, or an older JSON export, and asks for a slot. What the slot held can be brought back once. Records of both devices are joined: the higher count, the faster time (`joinRec` in `src/saves.js`). Old exports without inventory, sword and skills leave the slot's own alone.
+
+A code of eight signs in place of the text is possible with a small service of your own. It is switched off; `server/README.md` says how to switch it on. Tests: `scripts/saves-test.cjs`.
+
+## Tests
+
+`npm test` builds, then `scripts/run-tests.cjs` runs every `scripts/*-test.cjs` several at a time. To run some of them: `node scripts/run-tests.cjs homer minos`; `TEST_LANES=4` sets how many at once. The longest suites run in parts (`PARTS`, `TEST_PART`). `scripts/harness.cjs` loads the game into a page that is not there; `scripts/page-test.cjs` does the same with the built `index.html`.
 
 ## Lore codex
 Story text from the Descension Lore Bible lives in `src/lore.js`. The prologue summarises it; the pause menu's Lore tab holds the codex. Premise and Dante's motive start unlocked; each guardian's entry (and related story entries, such as the Argenti rivalry and the Lucifer ending) unlock the first time that boss is defeated, and the lesser damned unlock on their first kill. Unlocks are saved per slot. Tests: `scripts/lore-test.cjs`.

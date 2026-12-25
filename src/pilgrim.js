@@ -50,12 +50,9 @@ function runNext() {
   run.embers += boss ? 4 : 1;
   run.i++;
   if (run.i >= RUN_STAGES.length) { runFinish(1); return; }
-  const nx = RUN_STAGES[run.i], wasBoss = boss, guardian = boss && n === 10;
+  const nx = RUN_STAGES[run.i], wasBoss = boss;
   if (wasBoss) p.hp = p.mhp;
-  const go = () => {
-    if (guardian && typeof openBoonModal === "function") openBoonModal(nx);   // boon, then the next stage
-    else triggerTransition(() => load(nx, 1, 1));
-  };
+  const go = () => goDown(nx, () => load(nx, 1, 1));
   if (wasBoss) runSkillOffer(go); else go();
 }
 

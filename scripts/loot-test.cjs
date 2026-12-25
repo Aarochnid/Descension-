@@ -1,82 +1,4 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const assert = require('node:assert');
-
-const root = path.resolve(__dirname, '..');
-const readSrc = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
-
-// Minimal DOM & Canvas mock for headless simulation
-function makeCtx() {
-  return {
-    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '', textAlign: 'left',
-    lineCap: 'butt', lineJoin: 'miter', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
-    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
-    fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {},
-    moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, bezierCurveTo() {},
-    fill() {}, stroke() {}, fillText() {}, drawImage() {}, rect() {}, clip() {},
-    createLinearGradient() { return { addColorStop() {} }; },
-    createRadialGradient() { return { addColorStop() {} }; },
-    getImageData() { return { data: new Uint8ClampedArray(128 * 128 * 4) }; },
-    putImageData() {}
-  };
-}
-
-function makeEl(id) {
-  const el = {
-    id, hidden: false, textContent: '', innerHTML: '', value: 'extreme',
-    style: { setProperty() {}, width: '' },
-    dataset: {},
-    classList: { toggle() {}, add() {}, remove() {} },
-    querySelector() { return makeEl('sub'); },
-    querySelectorAll() { return []; },
-    addEventListener() {},
-    remove() {},
-    getContext() { return makeCtx(); },
-    getBoundingClientRect() { return { left: 0, width: 168 }; }
-  };
-  return el;
-}
-
-const elements = new Map();
-const getEl = id => {
-  if (!elements.has(id)) elements.set(id, makeEl(id));
-  return elements.get(id);
-};
-
-const store = new Map();
-const sandbox = {
-  console, Math, Date, JSON, Array, Object, Set, Map, Number, String, Boolean, Error, Uint8Array,
-  isFinite,
-  performance: { now: () => Date.now() },
-  localStorage: {
-    getItem: k => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v))
-  },
-  document: {
-    hidden: false,
-    body: makeEl('body'),
-    documentElement: makeEl('html'),
-    getElementById: getEl,
-    createElement: tag => makeEl(tag),
-    querySelectorAll: () => [],
-    addEventListener() {}
-  },
-  navigator: { getGamepads: () => [], vibrate: () => {} },
-  addEventListener() {},
-  requestAnimationFrame() {},
-  setTimeout: () => 0,
-  prompt: () => '',
-  alert: () => {}
-};
-sandbox.window = sandbox;
-sandbox.self = sandbox;
-
-const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
-for (const f of files) {
-  vm.runInContext(readSrc(f), ctx, { filename: f });
-}
+const { vm, ctx } = require('./harness.cjs');
 vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 
@@ -108,12 +30,12 @@ vm.runInContext(`{
   // ---- drops ----
   fresh(2); let got = {};
   for (let i = 0; i < 600; i++) { dr = []; const e = sp('imp', 200, 0, 0); en = []; kill(e); for (const d of dr) if (d.it) got[d.it] = (got[d.it] || 0) + 1; }
-  ok(got['m:imp:0'] > 80 && got['m:imp:0'] < 260, 'imp part ~28%: ' + got['m:imp:0']);
-  ok(got['s_heart'] > 50 && got['s_heart'] < 140, "Imp's Heart ~15%: " + got['s_heart']);
+  ok(got['m:imp:0'] > 270 && got['m:imp:0'] < 400, 'imp part ~56%: ' + got['m:imp:0']);
+  ok(got['s_heart'] > 125 && got['s_heart'] < 240, "Imp's Heart ~30%: " + got['s_heart']);
   ok(!got['m:imp:3'], 'default foes have no unique material');
-  for (const [t, sp1] of [['brute', 's_spine'], ['wraith', 's_eye']]) { let c = 0; for (let i = 0; i < 600; i++) { dr = []; const e = sp(t, 200, 0, 0); en = []; kill(e); if (dr.some(d => d.it === sp1)) c++; } ok(c > 50 && c < 140, sp1 + ' ~15%: ' + c); }
+  for (const [t, sp1] of [['brute', 's_spine'], ['wraith', 's_eye']]) { let c = 0; for (let i = 0; i < 600; i++) { dr = []; const e = sp(t, 200, 0, 0); en = []; kill(e); if (dr.some(d => d.it === sp1)) c++; } ok(c > 125 && c < 240, sp1 + ' ~30%: ' + c); }
   let uniq = 0, orb = 0; for (let i = 0; i < 1500; i++) { dr = []; const e = sp('illusionist', 200, 0, 0); en = []; kill(e); if (dr.some(d => d.it === 'orb')) orb++; if (dr.some(d => d.it === 'm:illusionist:3')) uniq++; }
-  ok(orb > 30 && orb < 100, 'Blue Orb ~4%: ' + orb); ok(uniq > 40, 'Illusionist unique material drops');
+  ok(orb > 85 && orb < 190, 'Blue Orb ~9%: ' + orb); ok(uniq > 40, 'Illusionist unique material drops');
   for (const t of NP_KEYS) { let any = 0; for (let i = 0; i < 300; i++) { dr = []; const e = sp(t, 200, -1, 0); en = []; kill(e); if (dr.some(d => d.it && d.it.startsWith('m:' + t))) any = 1; } ok(any, t + ' drops its own materials'); }
   // pickup
   fresh(2); dr = [{ x: p.x, it: 'm:imp:1' }]; run(3); ok(invCount('m:imp:1') === 1 && !dr.some(d => d.it), 'items are picked up by walking over them');
@@ -157,7 +79,7 @@ vm.runInContext(`{
 
   // ---- Endless Grinding ----
   fresh(2); invAdd('staff', 1, { ch: 3 }); staffUse(); ok(epor, 'portal'); p.x = epor.x; P['KeyE'] = 1; for (const k of Object.keys(SET.keys)) if (SET.keys[k] === 'KeyE') P['KeyE'] = 1;
-  endlessStart(); ok(mode === 'endless' && endless.wave === 1 && en.length >= 8, 'portal -> endless wave 1: ' + en.length);
+  endlessStart(); ok(mode === 'endless' && endless.wave === 1 && en.length >= 5 && en.length <= 12, 'portal -> endless wave 1: ' + en.length);
   const sizes = [];
   for (let w = 1; w <= 12; w++) { endless.wave = w; endlessWave(); sizes.push(en.length + qm + portals.length); if (w % 5 === 0) { const b = en.find(e => e.boss); ok(b && /^Echo of /.test(b.bossName) && b.echo, 'wave ' + w + ' boss is an Echo: ' + (b && b.bossName)); } }
   ok(sizes[3] > sizes[0] && sizes[8] > sizes[3], 'waves grow: ' + sizes.join(','));
@@ -193,6 +115,8 @@ vm.runInContext(`{
   if (dr.some(d => d.g)) throw new Error('boss rush bosses must not drop coins');
   console.log('Boss Rush: no boss coins -> ok');
   // Multi-kill ladder
+  for (let n = 2; n < 40; n++) { let now = 0, was = 0; for (let k = 1; k <= n; k++) now += chainPay(k); for (let k = 3; k <= n * FEW; k++) was += Math.min(10, k); if (Math.abs(now - was) > 10) throw new Error('a chain of ' + n + ' brings ' + now + ' coins, and through the old crowds it was ' + was); }
+  { mode = 'descent'; load(3, 1, 0); streak = 0; const gd = p.gd, L = [0, 1, 2].map(() => sp('imp', 400, 0, 0)); for (const e of L) kill(e); if (p.gd - gd !== chainPay(2) + chainPay(3)) throw new Error('three in a row pay ' + (p.gd - gd)); }
   mode = 'descent'; load(1, 1, 0); streak = 0; streakT = 0;
   const names = ['Kill', 'Double Kill', 'Triple Kill', 'Quadra Kill', 'Omni Kill', 'Ultra Kill', 'Bloodbath', 'Massacre'];
   for (let i = 0; i < names.length; i++) {
@@ -200,9 +124,9 @@ vm.runInContext(`{
     if (mkName(streak) !== names[i]) throw new Error('kill ' + (i + 1) + ' should read ' + names[i] + ', got ' + mkName(streak));
   }
   if (mkName(20) !== 'Legion \u00d7' + (20 - MK_TIERS.length + 1)) throw new Error('long chains keep counting');
-  run(200); if (streak !== names.length) throw new Error('chain must survive 3.3 s');
+  run(300); if (streak !== names.length) throw new Error('chain must survive 5 s');
   p.hp = p.mhp; hurt(1, 0); hitstop = 0; if (streak !== names.length) throw new Error('taking a hit must not break the chain');
-  run(110); if (streak !== 0) throw new Error('chain must reset 5 s after the last kill (' + streak + ')');
+  run(190); if (streak !== 0) throw new Error('chain must reset 8 s after the last kill (' + streak + ')');
   console.log('Multi-kills -> ok');
   console.log('LOOT TESTS PASSED');
 }`, ctx);

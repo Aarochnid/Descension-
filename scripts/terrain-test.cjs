@@ -1,82 +1,4 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const assert = require('node:assert');
-
-const root = path.resolve(__dirname, '..');
-const readSrc = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
-
-// Minimal DOM & Canvas mock for headless simulation
-function makeCtx() {
-  return {
-    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '', textAlign: 'left',
-    lineCap: 'butt', lineJoin: 'miter', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
-    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
-    fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {},
-    moveTo() {}, lineTo() {}, rect() {}, clip() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, bezierCurveTo() {},
-    fill() {}, stroke() {}, fillText() {}, drawImage() {},
-    createLinearGradient() { return { addColorStop() {} }; },
-    createRadialGradient() { return { addColorStop() {} }; },
-    getImageData() { return { data: new Uint8ClampedArray(128 * 128 * 4) }; },
-    putImageData() {}
-  };
-}
-
-function makeEl(id) {
-  const el = {
-    id, hidden: false, textContent: '', innerHTML: '', value: 'extreme',
-    style: { setProperty() {}, width: '' },
-    dataset: {},
-    classList: { toggle() {}, add() {}, remove() {} },
-    querySelector() { return makeEl('sub'); },
-    querySelectorAll() { return []; },
-    addEventListener() {},
-    remove() {},
-    getContext() { return makeCtx(); },
-    getBoundingClientRect() { return { left: 0, width: 168 }; }
-  };
-  return el;
-}
-
-const elements = new Map();
-const getEl = id => {
-  if (!elements.has(id)) elements.set(id, makeEl(id));
-  return elements.get(id);
-};
-
-const store = new Map();
-const sandbox = {
-  console, Math, Date, JSON, Array, Object, Set, Map, Number, String, Boolean, Error, Uint8Array,
-  isFinite,
-  performance: { now: () => Date.now() },
-  localStorage: {
-    getItem: k => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v))
-  },
-  document: {
-    hidden: false,
-    body: makeEl('body'),
-    documentElement: makeEl('html'),
-    getElementById: getEl,
-    createElement: tag => makeEl(tag),
-    querySelectorAll: () => [],
-    addEventListener() {}
-  },
-  navigator: { getGamepads: () => [], vibrate: () => {} },
-  addEventListener() {},
-  requestAnimationFrame() {},
-  setTimeout: () => 0,
-  prompt: () => '',
-  alert: () => {}
-};
-sandbox.window = sandbox;
-sandbox.self = sandbox;
-
-const ctx = vm.createContext(sandbox);
-const files = ['data.js', 'audio.js', 'atlas.js', 'sprites.js', 'engine.js', 'minos.js', 'cerberus.js', 'plutus.js', 'furies.js', 'geryon.js', 'malacoda.js', 'antaeus.js', 'lucifer.js', 'npart.js', 'dante.js', 'npcs.js', 'relic.js', 'lore.js', 'loot.js', 'violence.js', 'loadout.js', 'pilgrim.js', 'terrain.js', 'render.js', 'ui.js'];
-for (const f of files) {
-  vm.runInContext(readSrc(f), ctx, { filename: f });
-}
+const { vm, ctx } = require('./harness.cjs');
 vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hit to land (Hit Rate is tested in relic-test)
 
 // Terrain: one-way ledges, drop-through, relic caches, enemies hopping up (src/terrain.js)
@@ -87,13 +9,14 @@ vm.runInContext(`{
   diff = 'normal'; mode = 'descent'; kitReset();
   load(12, 1, 0);
   if (!ledges.length) throw new Error('a normal trial has ledges');
-  if (!ledges.every(L => L.y === G - LEDGE_LOW || L.y === G - LEDGE_HIGH)) throw new Error('ledge heights');
+  if (!ledges.every(L => (G - L.y - LEDGE_LOW) % LEDGE_STEP === 0 && G - L.y <= LEDGE_LOW + 3 * LEDGE_STEP)) throw new Error('ledge heights');
   load(15, 1, 0); if (ledges.length) throw new Error('boss arenas have no ledges');
-  load(1, 1, 0); if (ledges.length) throw new Error('trial 1 stays flat');
+  load(1, 1, 0); if (ledges.length || pits.length || LAND) throw new Error('trial 1 stays flat');
   console.log('Generation -> ok');
 
   load(12, 1, 0); en = []; portals = []; qm = 0; p.hp = p.mhp = 9999; p.inv = 0;
-  const L = { x: 200, w: 100, y: G - LEDGE_LOW }; ledges = [L];
+  const flat = () => { LAND = null; pits = []; hazards = []; props = []; };
+  const L = { x: 200, w: 100, y: G - LEDGE_LOW }; ledges = [L]; flat();
   // jump up through it from below and land on top
   p.x = 250; p.y = G; p.vy = 0; p.onL = null;
   hitstop = 0; hold('jump', 1); tap('jump'); run(1); for (const k in P) delete P[k]; run(20); hold('jump', 0);
@@ -116,7 +39,7 @@ vm.runInContext(`{
   console.log('Relic cache -> ok');
 
   // enemies: land on ledges and hop up after Dante
-  load(12, 1, 0); en = []; portals = []; qm = 0; p.hp = p.mhp = 9999; ledges = [L];
+  load(12, 1, 0); en = []; portals = []; qm = 0; p.hp = p.mhp = 9999; ledges = [L]; flat();
   p.x = 250; p.y = L.y; p.vy = 0; p.onL = L;
   sp('imp', 270, 0); const imp = en[en.length - 1]; imp.cd = 0; en = [imp];
   let up = 0; run(240, () => { p.x = 250; p.y = L.y; p.vy = 0; p.onL = L; p.inv = 999; if (imp.y === L.y) up = 1; });

@@ -19,48 +19,15 @@ const AN_K = 2.0;                                       // draw scale: 80 units 
 const AN_UW = 170, AN_UH = 135, AN_AX = 66, AN_AY = 122; // canvas units and the anchor (body centre, feet)
 const AN_L1 = 20, AN_L2 = 20, AN_A1 = 18, AN_A2 = 17;   // thigh, shin, upper arm, forearm
 
-// Same snap-to-pixel + 1px outline pass as the other bosses, for a w x h canvas.
-function anCrisp(c, w, h) {
-  const d = c.getImageData(0, 0, w, h), a = d.data, T = w * h, o = new Uint8Array(T);
-  for (let i = 0; i < T; i++) { o[i] = a[i * 4 + 3] > 110 ? 1 : 0; a[i * 4 + 3] = o[i] ? 255 : 0; }
-  for (let i = 0; i < T; i++) if (o[i]) {
-    const u = i >= w && !o[i - w], l = (i % w) > 0 && !o[i - 1], dn = i < T - w && !o[i + w], r = (i % w) < w - 1 && !o[i + 1];
-    const q = u || l ? 1.3 : dn || r ? 0.66 : 1;
-    if (q !== 1) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.min(255, a[i * 4 + k] * q);
-  }
-  for (let i = 0; i < T; i++) if (!o[i]) {
-    const x = i % w, y = (i / w) | 0;
-    if ((x > 0 && o[i - 1]) || (x < w - 1 && o[i + 1]) || (y > 0 && o[i - w]) || (y < h - 1 && o[i + w])) { a[i * 4] = 8; a[i * 4 + 1] = 8; a[i * 4 + 2] = 20; a[i * 4 + 3] = 255; }
-  }
-  c.putImageData(d, 0, 0);
-}
+const AN_LOOK = { hi: 1.3, lo: 0.66, out: [8, 8, 20], white: "rgba(235,245,255,0.8)" };
 
-function anSpr(k, fn) {
-  let s = SC[k];
-  if (!s) {
-    const w = AN_UW * 2, h = AN_UH * 2, cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.lineCap = "round"; c.lineJoin = "round";
-    c.scale(2, 2); c.translate(AN_AX, AN_AY);
-    fn(c);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    anCrisp(c, w, h);
-    const fc = document.createElement("canvas");
-    fc.width = w; fc.height = h;
-    const fx = fc.getContext("2d");
-    fx.drawImage(cv, 0, 0);
-    fx.globalCompositeOperation = "source-atop"; fx.fillStyle = "rgba(235,245,255,0.8)"; fx.fillRect(0, 0, w, h);
-    s = SC[k] = { cv, fl: fc, big: 1 };
-  }
-  return s;
-}
+function anSpr(k, fn) { return SC[k] || mkSprite(k, AN_UW, AN_UH, AN_AX, AN_AY, fn, AN_LOOK); }
 
 function dsAnt(s, x, y, f, k = AN_K, flash = 0) {
   X.save();
   X.translate(x | 0, y | 0);
   X.scale(f * k, k);
-  X.drawImage(flash ? s.fl : s.cv, -AN_AX, -AN_AY, AN_UW, AN_UH);
+  blit(X, s, -AN_AX, -AN_AY, flash);
   X.restore();
 }
 
@@ -510,7 +477,7 @@ function antGrab(e) {
     p.atk = 0; p.roll = 0; p.plunge = 0; p.parry = 0; p.guard = 0; p.hs = 0;
     SFX.hurt(); SFX.roar(); sh = Math.max(sh, 12); hitstop = Math.max(hitstop, 5);
     burst(p.x, p.y - 22, 14, AN_C.iceHi);
-    say("Antaeus seizes you! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + "!");
+    say(`Antaeus seizes you! ${mashAsk()}!`);
   } else { e.whiff = 1; sh = Math.max(sh, 6); }
 }
 function antHands(e) {
@@ -524,7 +491,7 @@ function stepAntGrab(g, e) {
   const h = antHands(e);
   p.x = Math.max(8, Math.min(LW - 8, h[0])); p.y = Math.min(G, h[1] + 24); p.f = -e.f;
   if (g.pop > 0) g.pop--;
-  if (prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, AN_C.iceHi); }
+  if (tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, AN_C.iceHi); }
   g.prog = Math.max(0, g.prog - g.decay);
   if (g.t % 30 === 0) {
     const k = g.ticks++;

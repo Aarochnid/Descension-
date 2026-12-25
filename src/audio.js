@@ -1,8 +1,7 @@
-// Procedural Web Audio API SFX & Adaptive Circle/Boss Soundscape (zero external assets)
+// The mixing desk, and the plain sounds that are made on the spot with a few oscillators. Music, air, blows, steps and voices are played by src/band.js.
 const SFX = (() => {
-  let ctx = null, master = null, sfxGain = null, musGain = null, noiseBuf = null, rev = null;
-  let pad = null, musKey = "", nextBeat = 0, beatN = 0, bellN = 0, nextBell = 0, nextChoir = 0;
-  let lastStepAt = 0, lastHeartbeatAt = 0, musTick = 0, unlocked = 0;
+  let ctx = null, master = null, sfxGain = null, musGain = null, airGain = null, desk = null, noiseBuf = null, rev = null;
+  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0;
 
   const ensure = () => {
     if (typeof window === "undefined") return null;
@@ -19,15 +18,20 @@ const SFX = (() => {
         // a little glue and a cavern reverb (generated impulse, no files)
         const comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -16; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22;
-        master.connect(comp);
-        comp.connect(ctx.destination);
+        const lim = ctx.createDynamicsCompressor();   // the last guard: whatever happens at once, nothing crackles
+        lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09;
+        master.connect(comp); comp.connect(lim); lim.connect(ctx.destination);
         rev = ctx.createConvolver();
         const rl = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, rl, ctx.sampleRate);
         for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < rl; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.2); }
         rev.buffer = ir;
         const wet = ctx.createGain(); wet.gain.value = 0.55; rev.connect(wet); wet.connect(master);
         const sSend = ctx.createGain(); sSend.gain.value = 0.16; sfxGain.connect(sSend); sSend.connect(rev);
-        const mSend = ctx.createGain(); mSend.gain.value = 0.5; musGain.connect(mSend); mSend.connect(rev);
+        const mSend = ctx.createGain(); mSend.gain.value = 0.4; musGain.connect(mSend); mSend.connect(rev);
+        airGain = ctx.createGain(); airGain.connect(master);
+        // the music passes a door that can be closed (paused, or dead), and steps back when somebody speaks
+        const duck = ctx.createGain(), muf = ctx.createBiquadFilter(), vox = ctx.createGain(); muf.type = "lowpass"; muf.frequency.value = 18000; muf.Q.value = 0.5; duck.connect(muf); muf.connect(musGain); vox.connect(sfxGain);
+        desk = { ctx, sfx: sfxGain, mus: duck, duck, muf, air: airGain, vox, rev, wet };
         const len = Math.floor(ctx.sampleRate * 0.5);
         noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
         const d = noiseBuf.getChannelData(0);
@@ -45,10 +49,12 @@ const SFX = (() => {
     const m = typeof SET !== "undefined" ? (SET.mute ? 0 : SET.volM ?? 0.8) : 0.8;
     const s = typeof SET !== "undefined" ? (SET.volS ?? 0.85) : 0.85;
     const b = typeof SET !== "undefined" ? (SET.volB ?? 0.55) : 0.55;
+    const a = typeof SET !== "undefined" ? (SET.volA ?? 0.7) : 0.7;
     const t = ctx.currentTime;
     master.gain.setTargetAtTime(m, t, 0.02);
     sfxGain.gain.setTargetAtTime(s, t, 0.02);
-    musGain.gain.setTargetAtTime(b, t, 0.03);
+    musGain.gain.setTargetAtTime(b * 1.35, t, 0.03);
+    airGain.gain.setTargetAtTime(a * 1.15, t, 0.03);
   };
 
   const unlock = () => {
@@ -98,29 +104,6 @@ const SFX = (() => {
   };
 
   const R0 = Math.random;
-  // an "ah" choir: detuned saws through two vowel formants, slow swell
-  const choir = (f0, dur, vol) => {
-    const c = ensure();
-    if (!c || !unlocked || c.state !== "running") return;
-    const t = c.currentTime, g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.4); g.gain.linearRampToValueAtTime(0.0001, t + dur);
-    const f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter();
-    f1.type = f2.type = "bandpass"; f1.frequency.value = 730; f2.frequency.value = 1090; f1.Q.value = f2.Q.value = 6;
-    f1.connect(g); f2.connect(g); g.connect(musGain);
-    for (const dt of [-9, 0, 8]) for (const m of [1, 1.5]) {
-      const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f0 * m; o.detune.value = dt;
-      o.connect(f1); o.connect(f2); o.start(t); o.stop(t + dur + 0.05);
-    }
-  };
-
-  const CIRCLE_NOTES = [110, 116.5, 98, 123.5, 103.8, 130.8, 92.5, 116.5, 87.3];
-  // Four-note shapes keep the shared sound palette while giving each circle a recognizable identity.
-  const CIRCLE_MOTIFS = [
-    [0, 1, 4, 2], [0, 3, 1, 5], [0, 2, 0, 4],
-    [0, 4, 5, 3], [0, 1, 3, 6], [0, 5, 2, 6],
-    [0, 1, 0, 4], [0, 3, 6, 2], [0, 2, 5, 1]
-  ];
-
   return {
     unlock,
     applyVol,
@@ -144,9 +127,9 @@ const SFX = (() => {
         osc("sine", 280, 110, 0.08, 0.08);
       }
     },
-    hit(heavy, crit) {
-      osc("triangle", heavy ? 140 : 190, 42, heavy ? 0.14 : 0.09, heavy ? 0.24 : 0.16);
-      noise(0.08, "lowpass", heavy ? 1200 : 1700, 1, 0.18);
+    hit(heavy, crit, e) {   // e: who is struck. Flesh, hide, bone, armour, gold, ice and stone each answer in their own way.
+      if (BAND.blow(e, heavy, crit)) { if (heavy) osc("sine", 120, 40, 0.16, 0.2); }
+      else { osc("triangle", heavy ? 140 : 190, 42, heavy ? 0.14 : 0.09, heavy ? 0.24 : 0.16); noise(0.08, "lowpass", heavy ? 1200 : 1700, 1, 0.18); }
       if (crit) {
         osc("sawtooth", 520, 880, 0.09, 0.12);
         osc("sine", 1040, 620, 0.14, 0.12, sfxGain, 0.02);
@@ -165,6 +148,7 @@ const SFX = (() => {
       noise(0.06, "highpass", 2400, 2, 0.12);
     },
     hurt() {
+      if (BAND.blow(null, 1)) { osc("sawtooth", 150, 52, 0.22, 0.14); return; }
       osc("sawtooth", 150, 52, 0.22, 0.24);
       noise(0.16, "lowpass", 650, 1.5, 0.2);
     },
@@ -173,13 +157,16 @@ const SFX = (() => {
       noise(0.24, "highpass", 1400, 1.2, 0.2);
     },
     jump() { osc("sine", 180, 360, 0.11, 0.11); },
-    land() { osc("sine", 110, 45, 0.08, 0.12); noise(0.06, "lowpass", 360, 1, 0.08); },
+    land(k) {   // 1: Dante comes down, 2: with a plunging blade; nothing: something heavy strikes the ground
+      if (k) { osc("sine", 110, 45, 0.08, 0.1 * k); if (k > 1) BAND.slam(); if (!BAND.step(1)) noise(0.06, "lowpass", 360, 1, 0.08); return; }
+      osc("sine", 96, 33, 0.3, 0.26); if (!BAND.slam()) noise(0.14, "lowpass", 420, 1, 0.16);
+    },
     roll() { noise(0.14, "bandpass", 520, 1.2, 0.14); osc("sine", 220, 95, 0.11, 0.07); },
     step() {
       const now = performance.now();
       if (now - lastStepAt < 180) return;
       lastStepAt = now;
-      noise(0.035, "lowpass", 340, 1, 0.045);
+      if (!BAND.step()) noise(0.035, "lowpass", 340, 1, 0.045);
     },
     coin() {
       osc("sine", 1046, 1318, 0.08, 0.11);
@@ -194,24 +181,23 @@ const SFX = (() => {
       osc("triangle", 520, 760, 0.11, 0.12);
       osc("sine", 1040, 800, 0.08, 0.045, sfxGain, 0.1);
       noise(0.06, "highpass", 2200, 1.4, 0.035, sfxGain, 0.02);
+      BAND.grunt();
     },
     roar() {
+      if (BAND.cry() || BAND.growl()) return;
       osc("sawtooth", 96, 44, 0.45, 0.22);
       osc("triangle", 144, 58, 0.4, 0.16);
       noise(0.38, "lowpass", 420, 2, 0.16);
     },
-    bossIntro(bi, circle) {
-      const root = CIRCLE_NOTES[circle % CIRCLE_NOTES.length];
-      const tones = [1, 1.189, 1.498];
-      const lead = tones[bi % tones.length];
-      osc("sine", root * lead * 1.5, root * lead * 0.75, 0.72, 0.105);
-      osc(bi % 2 ? "triangle" : "sawtooth", root * lead * 0.5, root * lead * 0.42, 0.48, 0.075, sfxGain, 0.08);
-      noise(0.26, circle === 8 ? "highpass" : circle === 2 ? "bandpass" : "lowpass", 520 + circle * 180, 1.2, 0.055, sfxGain, 0.02);
+    bossIntro(bi) {   // a gong for the one who stands up
+      if (!BAND.play("i|gong|36", { g: 0.7, rate: 0.9 + (bi % 5) * 0.06, far: 0.4 })) { osc("sine", 82, 41, 1.4, 0.2); osc("triangle", 164 + bi * 4, 82, 0.9, 0.06); }
+      osc("sine", 62, 30, 0.9, 0.22); noise(0.26, "lowpass", 620, 1.2, 0.07, sfxGain, 0.02);
     },
     phase() {
       osc("sawtooth", 130, 260, 0.32, 0.18);
       osc("sine", 196, 392, 0.42, 0.14, sfxGain, 0.08);
       noise(0.3, "bandpass", 800, 1.5, 0.16);
+      BAND.cry();
     },
     fuse() {
       [392, 493.88, 587.33, 783.99].forEach((f, i) => osc("sine", f, f * 1.01, 0.35, 0.11, sfxGain, i * 0.06));
@@ -224,9 +210,48 @@ const SFX = (() => {
       if (pk === "ice") osc("sine", 1180, 580, 0.14, 0.09);
       else if (pk === "verse") osc("triangle", 480, 720, 0.16, 0.08);
       else if (pk === "coin") osc("sine", 880, 1174, 0.1, 0.09);
-      else if (pk === "thunder") { noise(0.32, "lowpass", 1100, 1.1, 0.2); osc("sawtooth", 240, 55, 0.3, 0.11); }
+      else if (pk === "thunder") { noise(0.12, "highpass", 1800, 0.7, 0.12); for (let i = 0; i < 7; i++) noise(0.5, "lowpass", 900 - i * 110, 0.8, 0.3 * (1 - i * 0.12) * (0.6 + R0() * 0.5), sfxGain, i * 0.17 + R0() * 0.06); osc("sine", 70, 34, 1.1, 0.2, sfxGain, 0.05); }
       else noise(0.14, "bandpass", 640, 1.6, 0.1);
     },
+    click() { noise(0.02, "highpass", 3000, 1, 0.12); osc("square", 1900, 900, 0.03, 0.04); },
+    // ----- Dante's swordsmanship (src/moves.js) -----
+    skid() { noise(0.17, "bandpass", 1500, 0.9, 0.06); noise(0.12, "lowpass", 420, 1, 0.05, sfxGain, 0.02); },
+    perfect() { [1, 2.02, 3.01, 4.24, 6.3].forEach((m, i) => osc("sine", 880 * m, 878 * m, 1.1 / (1 + i * 0.6), 0.13 / (1 + i * 0.7))); osc("sine", 70, 34, 0.5, 0.2); noise(0.05, "highpass", 3400, 1, 0.12); },
+    charge() { osc("sine", 82, 236, 0.42, 0.07); osc("triangle", 164, 470, 0.42, 0.03, sfxGain, 0.03); },
+    ready() { osc("triangle", 1320, 1760, 0.12, 0.09); osc("sine", 2640, 2640, 0.24, 0.05, sfxGain, 0.02); },
+    heavySwing() { noise(0.2, "bandpass", 420, 0.8, 0.2); osc("sine", 260, 70, 0.2, 0.1); },
+    heavy() { osc("sine", 128, 30, 0.4, 0.3); osc("triangle", 88, 40, 0.24, 0.2); noise(0.2, "lowpass", 760, 0.8, 0.24); noise(0.3, "highpass", 2400, 0.7, 0.05, sfxGain, 0.05); },
+    cut() { noise(0.16, "highpass", 1900, 1.4, 0.16); noise(0.2, "bandpass", 900, 0.9, 0.12, sfxGain, 0.02); osc("sawtooth", 640, 170, 0.13, 0.05); },
+    launch() { osc("sine", 170, 620, 0.17, 0.13); noise(0.14, "bandpass", 1200, 1, 0.1); },
+    finish(k) {   // 0 = the blade is drawn back, 1 = it bites, 2 = the end
+      if (!k) { noise(0.3, "highpass", 2800, 2.4, 0.06); osc("sine", 120, 60, 0.3, 0.12); return; }
+      noise(0.07, "highpass", 2300, 1.6, 0.2); osc("sawtooth", 420, 90, 0.12, 0.09); osc("sine", 150, 36, 0.3, 0.26); noise(0.22, "lowpass", 640, 1, 0.18, sfxGain, 0.01);
+      if (k > 1) { osc("sine", 62, 30, 0.7, 0.28, sfxGain, 0.02); [1, 1.5, 2.4].forEach((m, i) => osc("sine", 330 * m, 326 * m, 0.8, 0.05 / (1 + i), sfxGain, 0.05)); }
+    },
+    spot() { osc("sawtooth", 210, 95, 0.17, 0.05); osc("square", 330, 480, 0.07, 0.022, sfxGain, 0.02); },   // a foe has seen him
+    gulp() { osc("sine", 160, 58, 0.2, 0.13); noise(0.12, "lowpass", 520, 1, 0.1, sfxGain, 0.05); },
+    clang(v = 1) { [1, 2.76, 5.4, 8.93].forEach((m, i) => osc("sine", 410 * m, 408 * m, 0.7 / (1 + i * 0.7), 0.1 * v / (1 + i * 0.6))); noise(0.03, "highpass", 2600, 1, 0.12 * v); },
+    smash(kind) {
+      if (kind === "urn") { for (let i = 0; i < 4; i++) osc("triangle", 1500 + R0() * 1600, 700, 0.07, 0.06, sfxGain, i * 0.022); noise(0.12, "highpass", 2400, 1, 0.13); }
+      else if (kind === "bonepile") { BAND.play("h|bone|1", { g: 0.6, rate: 1.1 }); BAND.play("h|bone|2", { g: 0.5, rate: 0.9, at: 0.07 }); for (let i = 0; i < 5; i++) osc("square", 620 + R0() * 500, 380, 0.035, 0.05, sfxGain, i * 0.03); noise(0.06, "bandpass", 1500, 2, 0.1); }
+      else if (kind === "chest") { BAND.play("h|wood|0", { g: 0.8, rate: 0.8 }); osc("triangle", 210, 90, 0.1, 0.2); noise(0.12, "bandpass", 900, 1.4, 0.18); noise(0.05, "highpass", 2600, 1, 0.08, sfxGain, 0.05); }
+      else if (kind === "brazier") { SFX.clang(0.8); noise(0.35, "lowpass", 900, 0.8, 0.14, sfxGain, 0.04); }
+      else { BAND.play("h|stone|1", { g: 0.7, rate: 0.7 }); osc("triangle", 130, 44, 0.16, 0.2); noise(0.24, "lowpass", 700, 1, 0.22); for (let i = 0; i < 4; i++) noise(0.05, "bandpass", 700 + R0() * 900, 3, 0.09, sfxGain, 0.06 + i * 0.05 * R0() + i * 0.03); }
+    },
+    // ----- arenas and endings (src/arena.js, src/ends.js) -----
+    turn(kind) {   // the ground changes under the fight
+      if (kind === "flood") { noise(1.7, "lowpass", 520, 0.7, 0.24); noise(1.3, "bandpass", 900, 0.6, 0.1, sfxGain, 0.25); osc("sine", 64, 38, 1.2, 0.18); for (let i = 0; i < 5; i++) osc("sine", 190 + R0() * 160, 90, 0.16, 0.05, sfxGain, 0.4 + i * 0.17); }
+      else if (kind === "freeze") { for (let i = 0; i < 4; i++) BAND.play("h|ice|" + i % 3, { g: 0.7, rate: 0.5 - i * 0.09, at: i * 0.21, far: 0.5 }); for (let i = 0; i < 12; i++) osc("triangle", 1900 + R0() * 2600, 1500 + R0() * 900, 0.09, 0.045, sfxGain, i * 0.055 + R0() * 0.05); noise(1.2, "highpass", 3600, 0.8, 0.07); osc("sine", 98, 48, 1.1, 0.16); }
+      else if (kind === "burn") { noise(1.4, "lowpass", 1100, 0.6, 0.24); noise(0.9, "bandpass", 2400, 1, 0.08, sfxGain, 0.08); osc("sawtooth", 74, 52, 0.8, 0.08); }
+      else if (kind === "chime") { [1, 1.5, 2, 2.52, 3.02].forEach((m, i) => osc("sine", 392 * m, 390 * m, 1.6 - i * 0.2, 0.06, sfxGain, i * 0.09)); }
+      else if (kind === "gale") { noise(2.2, "bandpass", 420, 0.7, 0.2); noise(1.8, "bandpass", 1250, 1.8, 0.07, sfxGain, 0.3); }
+      else if (kind === "groan") { osc("sawtooth", 92, 58, 1.1, 0.07); osc("sawtooth", 121, 76, 1, 0.05, sfxGain, 0.1); osc("sawtooth", 71, 49, 1.3, 0.05, sfxGain, 0.22); noise(1, "bandpass", 480, 1.4, 0.07); }
+      else { osc("triangle", 92, 30, 0.7, 0.26); noise(0.9, "lowpass", 480, 0.8, 0.28); for (let i = 0; i < 7; i++) noise(0.07, "bandpass", 500 + R0() * 900, 2.4, 0.1, sfxGain, 0.12 + i * 0.09 + R0() * 0.05); }
+    },
+    verse(i) { const f = 293.66 * Math.pow(2, [0, 2, 3, 7, 8, 12, 14, 15, 19][(i * 5) % 9] / 12); osc("triangle", f, f * 0.998, 0.7, 0.07); osc("sine", f * 2, f * 2, 0.35, 0.03); },   // a plucked string for every letter
+    gild(u) { const f = 660 * (1 + u); osc("sine", f, f * 1.02, 0.4, 0.05); osc("sine", f * 2.76, f * 2.76, 0.25, 0.025, sfxGain, 0.03); },
+    oar() { noise(0.55, "lowpass", 620, 0.7, 0.14); noise(0.34, "bandpass", 1500, 1.4, 0.05, sfxGain, 0.16); osc("sine", 150, 90, 0.3, 0.03, sfxGain, 0.05); },
+    creak() { osc("sawtooth", 130 + R0() * 60, 84 + R0() * 40, 0.22, 0.05); noise(0.14, "bandpass", 760 + R0() * 500, 5, 0.12); },
     ui() { osc("triangle", 520, 440, 0.045, 0.07); },
     hover() { osc("sine", 980, 1240, 0.035, 0.025); },
     // The Furies (src/furies.js)
@@ -243,64 +268,17 @@ const SFX = (() => {
     ach() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => osc("triangle", f, f, 0.26, 0.1, sfxGain, i * 0.07));
     },
-    tickMusic(ci, boss, enraged, playing, lowHp) {
+    // ----- the desk -----
+    desk(any) { return desk && (any || unlocked && ctx.state === "running") ? desk : null; },   // any: also while it is asleep
+    tick(lowHp) {   // once for every picture
       if (!ctx || !unlocked || ctx.state !== "running") return;
-      musTick++;
-      const now = ctx.currentTime;
-      if (playing && lowHp && performance.now() - lastHeartbeatAt > 950) {
+      if (lowHp && performance.now() - lastHeartbeatAt > 950) {
         lastHeartbeatAt = performance.now();
         osc("sine", 64, 38, 0.12, 0.13);
         osc("sine", 58, 34, 0.14, 0.09, sfxGain, 0.16);
       }
-      const root = CIRCLE_NOTES[ci % CIRCLE_NOTES.length];
-      const mode = !playing ? "menu" : boss ? (enraged ? "rage" : "boss") : "trial";
-      // the drone: two detuned saws and a sub through a slowly breathing low-pass
-      if (!pad) {
-        const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 380; f.Q.value = 3;
-        const g = ctx.createGain(); g.gain.value = 0.0001;
-        const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 160; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
-        const os = [["sawtooth", 1, -7], ["sawtooth", 1, 7], ["sine", 0.5, 0], ["triangle", 1.5, 3]].map(([t, m, d]) => {
-          const o = ctx.createOscillator(); o.type = t; o.frequency.value = root * m; o.detune.value = d; o.connect(f); o.start(); return [o, m];
-        });
-        f.connect(g); g.connect(musGain);
-        pad = { f, g, os };
-      }
-      const key = mode + ci;
-      if (key !== musKey) {
-        musKey = key; nextBeat = now + 0.1; beatN = 0; bellN = 0; nextBell = now + 1.2; nextChoir = now + 4;
-        for (const [o, m] of pad.os) o.frequency.setTargetAtTime(root * m, now, 0.6);
-        pad.g.gain.setTargetAtTime(mode === "menu" ? 0.028 : mode === "trial" ? 0.04 : 0.05, now, 0.8);
-        pad.f.frequency.setTargetAtTime(mode === "rage" ? 900 : mode === "boss" ? 620 : 380, now, 1.2);
-      }
-      const at = t => Math.max(0, t - now);
-      const SC = [1, 1.0595, 1.189, 1.335, 1.498, 1.587, 1.782, 2]; // phrygian: the old church mode of dread
-      // a slow, sparse bell melody (all modes) and a distant choir (outside boss fights)
-      if (now >= nextBell) {
-        const motif = CIRCLE_MOTIFS[ci % CIRCLE_MOTIFS.length];
-        const offset = mode === "rage" ? 3 : mode === "boss" ? 2 : 0;
-        const degree = motif[(bellN++ + offset) % motif.length];
-        const n = root * 4 * SC[degree];
-        osc("sine", n, n, 2.2, mode === "menu" ? 0.03 : 0.035, musGain, 0);
-        osc("triangle", n * 2.01, n * 2, 1.1, 0.012, musGain, 0);
-        if (R0() < 0.35) osc("sine", n * 1.498, n * 1.498, 1.8, 0.018, musGain, 0.18);
-        nextBell = now + (mode === "trial" || mode === "menu" ? 1.6 + R0() * 2.2 : 2.4 + R0() * 1.6);
-      }
-      if ((mode === "trial" || mode === "menu") && now >= nextChoir) {
-        choir(root * 2 * SC[[0, 2, 4][(R0() * 3) | 0]], 5.5, 0.045);
-        nextChoir = now + 7 + R0() * 6;
-      }
-      if (mode === "boss" || mode === "rage") {
-        const bpm = mode === "rage" ? 138 : 112, spb = 60 / bpm / 2; // eighth notes
-        while (nextBeat < now + 0.15) {
-          const d = at(nextBeat), b = beatN % 16;
-          if (b % 4 === 0) { osc("sine", 130, 38, 0.32, 0.2, musGain, d); noise(0.05, "lowpass", 600, 1, 0.08, musGain, d); }
-          if (b === 4 || b === 12) noise(0.16, "bandpass", 1700, 0.9, 0.09, musGain, d);
-          if (mode === "rage" || b % 2 === 0) noise(0.03, "highpass", 7000, 1, 0.025, musGain, d);
-          const deg = [0, 0, 1, 0, 3, 0, 1, 2][(beatN >> 1) % 8];
-          if (b % 2 === 0) osc("sawtooth", root * 0.5 * SC[deg], root * 0.5 * SC[deg] * 0.98, spb * 1.8, 0.05, musGain, d);
-          beatN++; nextBeat += spb;
-        }
-      } else nextBeat = now + 0.1;
+      if (faults > 4) return;   // a fault in the music may silence the music, never stop the game
+      try { BAND.tick(moodNow()); } catch (e) { faults++; console.error("sound:", e); }
     }
   };
 })();

@@ -7,32 +7,13 @@ const NPW = 170, NPH = 140, NPAX = 85, NPAY = 112;
 const NPN = { idle: 4, walk: 8, wu: 3, atk: 4, hurt: 2, cast: 4, sp: 4, sp2: 3, fly: 4, dive: 3, charge: 4, kick: 3, bite: 4, chew: 4, spit: 3 };
 const npSin = Math.sin, npCos = Math.cos, npMax = Math.max;
 
-function npSpr(k, fn) {
-  let s = SC[k];
-  if (!s) {
-    const w = NPW * 2, h = NPH * 2, cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.lineCap = "round"; c.lineJoin = "round";
-    c.scale(2, 2); c.translate(NPAX, NPAY);
-    fn(c);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    lcCrisp(c, w, h);
-    const fc = document.createElement("canvas");
-    fc.width = w; fc.height = h;
-    const fx = fc.getContext("2d");
-    fx.drawImage(cv, 0, 0);
-    fx.globalCompositeOperation = "source-atop"; fx.fillStyle = "rgba(255,240,240,0.78)"; fx.fillRect(0, 0, w, h);
-    s = SC[k] = { cv, fl: fc };
-  }
-  return s;
-}
+function npSpr(k, fn) { return SC[k] || mkSprite(k, NPW, NPH, NPAX, NPAY, fn, LC_LOOK); }
 function dsNp(s, x, y, f, flash, al, sc) {
   X.save();
   if (al != null && al < 1) X.globalAlpha = Math.max(0, al);
   X.translate(x | 0, y | 0);
   X.scale(f * (sc || 1), sc || 1);
-  X.drawImage(flash ? s.fl : s.cv, -NPAX, -NPAY, NPW, NPH);
+  blit(X, s, -NPAX, -NPAY, flash);
   X.restore();
 }
 

@@ -19,46 +19,14 @@ const LC_C = {
 const LC_K = 1.05;                                        // draw scale (the body is ~42 units tall = ~59 px; Dante is ~32)
 const LC_UW = 150, LC_UH = 130, LC_AX = 75, LC_AY = 112; // canvas units and the anchor (centre, baseline)
 
-function lcCrisp(c, w, h) {
-  const d = c.getImageData(0, 0, w, h), a = d.data, T = w * h, o = new Uint8Array(T);
-  for (let i = 0; i < T; i++) { o[i] = a[i * 4 + 3] > 110 ? 1 : 0; a[i * 4 + 3] = o[i] ? 255 : 0; }
-  for (let i = 0; i < T; i++) if (o[i]) {
-    const u = i >= w && !o[i - w], l = (i % w) > 0 && !o[i - 1], dn = i < T - w && !o[i + w], r = (i % w) < w - 1 && !o[i + 1];
-    const q = u || l ? 1.25 : dn || r ? 0.7 : 1;
-    if (q !== 1) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.min(255, a[i * 4 + k] * q);
-  }
-  for (let i = 0; i < T; i++) if (!o[i]) {
-    const x = i % w, y = (i / w) | 0;
-    if ((x > 0 && o[i - 1]) || (x < w - 1 && o[i + 1]) || (y > 0 && o[i - w]) || (y < h - 1 && o[i + w])) { a[i * 4] = 10; a[i * 4 + 1] = 6; a[i * 4 + 2] = 18; a[i * 4 + 3] = 255; }
-  }
-  c.putImageData(d, 0, 0);
-}
-function lcSpr(k, fn) {
-  let s = SC[k];
-  if (!s) {
-    const w = LC_UW * 2, h = LC_UH * 2, cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.lineCap = "round"; c.lineJoin = "round";
-    c.scale(2, 2); c.translate(LC_AX, LC_AY);
-    fn(c);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    lcCrisp(c, w, h);
-    const fc = document.createElement("canvas");
-    fc.width = w; fc.height = h;
-    const fx = fc.getContext("2d");
-    fx.drawImage(cv, 0, 0);
-    fx.globalCompositeOperation = "source-atop"; fx.fillStyle = "rgba(255,240,240,0.78)"; fx.fillRect(0, 0, w, h);
-    s = SC[k] = { cv, fl: fc, big: 1 };
-  }
-  return s;
-}
+const LC_LOOK = { hi: 1.25, lo: 0.7, out: [10, 6, 18], white: "rgba(255,240,240,0.78)" };   // also Dante and the circle NPCs
+function lcSpr(k, fn) { return SC[k] || mkSprite(k, LC_UW, LC_UH, LC_AX, LC_AY, fn, LC_LOOK); }
 function dsLuc(s, x, y, f, k = LC_K, flash = 0, al = 1) {
   X.save();
   if (al < 1) X.globalAlpha = Math.max(0, al);
   X.translate(x | 0, y | 0);
   X.scale(f * k, k);
-  X.drawImage(flash ? s.fl : s.cv, -LC_AX, -LC_AY, LC_UW, LC_UH);
+  blit(X, s, -LC_AX, -LC_AY, flash);
   X.restore();
 }
 

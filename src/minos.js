@@ -13,48 +13,14 @@ const MN_AL = 12;       // arm segment length (long, lanky arms)
 const MN_U = 96, MN_OX = 28, MN_OY = 24;   // his own 96x96-unit canvas (the shared 64-unit one is too small for a swung hammer); pose space is shifted by (MN_OX, MN_OY)
 const MN_AX = MN_CX + MN_OX, MN_AY = 62 + MN_OY;   // sprite anchor: body centre, feet
 
-// Same snap-to-pixel + 1px outline pass as crisp(), for a canvas of N px.
-function mnCrisp(c, N) {
-  const d = c.getImageData(0, 0, N, N), a = d.data, T = N * N, o = new Uint8Array(T);
-  for (let i = 0; i < T; i++) { o[i] = a[i * 4 + 3] > 110 ? 1 : 0; a[i * 4 + 3] = o[i] ? 255 : 0; }
-  for (let i = 0; i < T; i++) if (o[i]) {
-    const u = i >= N && !o[i - N], l = (i % N) > 0 && !o[i - 1], dn = i < T - N && !o[i + N], r = (i % N) < N - 1 && !o[i + 1];
-    const q = u || l ? 1.45 : dn || r ? 0.6 : 1;
-    if (q !== 1) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.min(255, a[i * 4 + k] * q);
-  }
-  for (let i = 0; i < T; i++) if (!o[i]) {
-    const x = i % N, y = (i / N) | 0;
-    if ((x > 0 && o[i - 1]) || (x < N - 1 && o[i + 1]) || (y > 0 && o[i - N]) || (y < N - 1 && o[i + N])) { a[i * 4] = 10; a[i * 4 + 1] = 4; a[i * 4 + 2] = 6; a[i * 4 + 3] = 255; }
-  }
-  c.putImageData(d, 0, 0);
-}
-
-function mnSpr(k, fn) {
-  let s = SC[k];
-  if (!s) {
-    const N = MN_U * 2, cv = document.createElement("canvas");
-    cv.width = cv.height = N;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.scale(2, 2); c.translate(MN_OX, MN_OY);
-    fn(c);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    mnCrisp(c, N);
-    const fc = document.createElement("canvas");
-    fc.width = fc.height = N;
-    const fx = fc.getContext("2d");
-    fx.drawImage(cv, 0, 0);
-    fx.globalCompositeOperation = "source-atop"; fx.fillStyle = "rgba(255,240,220,0.85)"; fx.fillRect(0, 0, N, N);
-    s = SC[k] = { cv, fl: fc, big: 1 };
-  }
-  return s;
-}
+function mnSpr(k, fn) { return SC[k] || mkSprite(k, MN_U, MN_U, MN_OX, MN_OY, fn, LOOK, "butt"); }
 
 // Draw a Minos sprite: the anchor (body centre, feet) lands on (x, y).
 function dsMin(s, x, y, f, k = MN_K, flash = 0) {
   X.save();
   X.translate(x | 0, y | 0);
   X.scale(f * k, k);
-  X.drawImage(flash ? s.fl : s.cv, -MN_AX, -MN_AY, MN_U, MN_U);
+  blit(X, s, -MN_AX, -MN_AY, flash);
   X.restore();
 }
 
@@ -343,7 +309,7 @@ function minJudge(e) {
     p.atk = 0; p.roll = 0; p.plunge = 0; p.parry = 0; p.guard = 0; p.hs = 0; p.inv = 0;
     SFX.roar(); sh = Math.max(sh, 5);
     burst(p.x, p.y - 24, 14, "#cdb8ee");
-    say("Minos judges you! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + " to resist!");
+    say(`Minos judges you! ${mashAsk()} to resist!`);
   } else { e.mi = 2; e.mt = 0; e.whiff = 1; }
 }
 
@@ -352,7 +318,7 @@ function stepJudge(g, e) {
   p.vx = 0; p.vy = 0; p.atk = 0; p.roll = 0; p.guard = 0; p.parry = 0; p.plunge = 0; p.hs = 0; p.jbuf = 0; p.inv = 0; p.y = G;
   p.f = Math.sign(e.x - p.x) || 1;
   if (g.pop > 0) g.pop--;
-  if (prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#cdb8ee"); }
+  if (tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, "#cdb8ee"); }
   g.prog = Math.max(0, g.prog - g.decay);
   if (g.prog >= 100) {
     p.grab = null; p.inv = 70; p.vy = -3;
@@ -497,7 +463,8 @@ function minDeath(e) {
 function minShards(z) {
   const N = MN_U * 2;
   let d = null;
-  try { d = z.s.cv.getContext("2d").getImageData(0, 0, N, N).data; } catch (err) { d = null; }
+  z.full = sFull(z.s);
+  try { d = z.full.getContext("2d").getImageData(0, 0, N, N).data; } catch (err) { d = null; }
   const solid = (x, y) => !d || d[(((y | 0) * N + (x | 0)) * 4) + 3] > 0;
   let x0 = N, y0 = N, x1 = 0, y1 = 0;
   if (d) { for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) if (d[(y * N + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
@@ -576,7 +543,7 @@ function drawShat() {
       X.save();
       X.translate(h.wx, h.wy); X.rotate(h.ang); X.scale(z.f * MN_K * 0.5, MN_K * 0.5); X.translate(-h.cx, -h.cy);
       X.beginPath(); X.moveTo(h.q[0][0], h.q[0][1]); X.lineTo(h.q[1][0], h.q[1][1]); X.lineTo(h.q[2][0], h.q[2][1]); X.closePath(); X.clip();
-      X.drawImage(z.s.cv, 0, 0);
+      X.drawImage(z.full, 0, 0);
       X.restore();
     }
     X.restore();

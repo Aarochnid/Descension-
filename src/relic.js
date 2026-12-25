@@ -1,9 +1,10 @@
 // ===== Dante's permanent sword and the six Boss Relics =====
-// The sword is always in hand, never drops, never breaks. Its damage is upgraded at Virgil's Echo; a Boss Relic (one at a time)
-// changes how it looks and fights. Every modifier is ADDITIVE on top of the base value (Hit Rate 80%, lifesteal 25% / 4% max HP).
+// The sword is always in hand, never drops, never breaks. Its damage is upgraded at Virgil's Echo; a Boss Relic changes how it looks and
+// fights. Dante can wear two at once: the first gives the sword its look, the drawbacks of the second count half, and each of the
+// fifteen pairs has a power of its own (PAIR, below). Every modifier is ADDITIVE on top of the base value (Hit Rate 80%, lifesteal 25% / 4% max HP).
 // Hit Rate is the chance a swing connects with a foe. A swing that misses does nothing: no damage, no on-hit effects, no lifesteal.
 
-var SWS = { lv: 0, rel: null, own: [] };         // upgrade level, active relic, relics ever acquired (never lost)
+var SWS = { lv: 0, rel: null, rel2: null, own: [] };   // upgrade level, the two relics worn, relics ever acquired (never lost)
 const SW_BASE = { d: 13, r: 44, cd: 22, kb: 4.5, hr: 80, lsc: 25, lsh: 4 };
 const SW_MAX = 20, SW_STEP = 10;                  // +10% base damage per upgrade level
 const SW_EXT = { med: 0.30, high: 0.50 };         // slash extension tiers: reach bonus
@@ -47,11 +48,18 @@ const RELIC_IDS = ["midas", "cerberus", "tisiphone", "argenti", "malacoda", "luc
 const pct1 = x => Math.round(x * 10) / 10;
 
 function swRelic() { return SWS.rel ? RELIC[SWS.rel] : null; }
+const swWorn = () => SWS.rel ? SWS.rel2 ? [SWS.rel, SWS.rel2] : [SWS.rel] : [];
+const swHas = k => SWS.rel === k || SWS.rel2 === k;
+function swMods() {   // the two relics' numbers together
+  const m = { dmg: 0, as: 0, hr: 0, lsc: 0, lsh: 0, dmgx: 1 };
+  swWorn().forEach((k, i) => { const q = RELIC[k].mod; for (const n in q) if (n === "dmgx") m.dmgx *= i ? 1 + (q.dmgx - 1) / 2 : q.dmgx; else m[n] += i && q[n] < 0 ? q[n] / 2 : q[n]; });
+  return m;
+}
 // Recompute the sword's live statistics from the upgrade level and the active relic.
 function swRecalc() {
-  const R0 = swRelic(), m = R0 ? R0.mod : {}, lv = Math.min(SW_MAX, SWS.lv | 0);
+  const R0 = swRelic(), m = swMods(), lv = Math.min(SW_MAX, SWS.lv | 0);
   let dm = (1 + lv * SW_STEP / 100) * (1 + (m.dmg || 0) / 100);
-  if (m.dmgx) dm *= m.dmgx;
+  dm *= m.dmgx;
   SWD.d = SW_BASE.d * dm;
   SWD.hr = Math.max(0, Math.min(100, pct1(SW_BASE.hr + (m.hr || 0)))) / 100;
   SWD.lsc = Math.max(0, Math.min(100, pct1(SW_BASE.lsc + (m.lsc || 0)))) / 100;
@@ -68,16 +76,17 @@ const swUpCost = () => SWS.lv >= SW_MAX ? 0 : 25 + 16 * SWS.lv + SWS.lv * SWS.lv
 function swSave() { try { sSet(slotKey("inf_sw"), JSON.stringify(SWS)); } catch (e) {} }
 function swLoad() {
   let o = null; try { o = JSON.parse(sGet(slotKey("inf_sw"), "null")); } catch (e) {}
-  SWS = { lv: 0, rel: null, own: [] };
+  SWS = { lv: 0, rel: null, rel2: null, own: [] };
   if (o && typeof o === "object") {
     SWS.lv = Math.max(0, Math.min(SW_MAX, o.lv | 0));
     SWS.own = Array.isArray(o.own) ? o.own.filter(k => RELIC[k]) : [];
     SWS.used = Array.isArray(o.used) ? o.used.filter(k => SWS.own.includes(k)) : [];
-    SWS.rel = o.rel && RELIC[o.rel] && SWS.own.includes(o.rel) ? o.rel : null;
+    const worn = k => k && RELIC[k] && SWS.own.includes(k) ? k : null;
+    SWS.rel = worn(o.rel); SWS.rel2 = SWS.rel && o.rel2 !== o.rel ? worn(o.rel2) : null;
   }
   swRecalc();
 }
-function swReset() { SWS = { lv: 0, rel: null, own: [] }; swRecalc(); swSave(); }
+function swReset() { SWS = { lv: 0, rel: null, rel2: null, own: [] }; swRecalc(); swSave(); }
 
 // ---------- relics: acquiring, switching, upgrading ----------
 function swGrant(k) {   // the relic goes into the Special inventory; it is NOT activated: Dante must do that at Virgil's Echo
@@ -90,15 +99,29 @@ function swGrant(k) {   // the relic goes into the Special inventory; it is NOT 
 }
 function swDropRelic(e, k) { if (!SWS.own.includes(k) && !dr.some(d => d.rel === k)) { dr.push({ x: e.x, rel: k }); say(`${RELIC[k].n} falls from the guardian`); } }
 function swCanSwitch() { return p.gd >= SW_SWITCH.gold && invCount("s_blood") >= SW_SWITCH.blood; }
+function swPay(k) {   // the first awakening of a new relic is free
+  if (!SWS.own.includes(k)) return 0;
+  if (SWS.used && SWS.used.includes(k) && !swCanSwitch()) { say(`Needs ${SW_SWITCH.gold} coins and ${SW_SWITCH.blood} Imp’s Blood`); return 0; }
+  if (SWS.used && SWS.used.includes(k)) { p.gd -= SW_SWITCH.gold; invTake("s_blood", SW_SWITCH.blood); }
+  SWS.used = SWS.used || []; if (!SWS.used.includes(k)) SWS.used.push(k);
+  return 1;
+}
+function swPair(k) {   // the second relic; null takes it off (free)
+  if (k === SWS.rel2 || (k && (!SWS.rel || k === SWS.rel))) return 0;
+  if (k && !swPay(k)) return 0;
+  SWS.rel2 = k; swRecalc(); swSave(); lootSave();
+  const q = swPairing();
+  if (q) { unlockAch("pair_1"); say(`${q.n}: ${q.t}`); }
+  burst(p.x, p.y - 26, 18, k ? RELIC[k].c : "#a99eaa"); SFX.fuse && SFX.fuse();
+  return 1;
+}
 function swSwitch(k) {   // k = relic id, or null for the plain sword (free)
   if (k === SWS.rel) return 0;
-  if (k) {
-    if (!SWS.own.includes(k)) return 0;
-    if (SWS.used && SWS.used.includes(k) && !swCanSwitch()) { say(`Needs ${SW_SWITCH.gold} coins and ${SW_SWITCH.blood} Imp’s Blood`); return 0; }
-    if (SWS.used && SWS.used.includes(k)) { p.gd -= SW_SWITCH.gold; invTake("s_blood", SW_SWITCH.blood); }   // the first awakening of a new relic is free
-    SWS.used = SWS.used || []; if (!SWS.used.includes(k)) SWS.used.push(k);
-  }
+  if (k && k === SWS.rel2) SWS.rel2 = SWS.rel;   // the two change places
+  else if (k && !swPay(k)) return 0;
+  if (!k) SWS.rel2 = null;
   SWS.rel = k; swRecalc(); swSave(); lootSave();
+  if (k) unlockAch("relic_1");
   burst(p.x, p.y - 26, 18, k ? RELIC[k].c : "#a99eaa"); SFX.fuse && SFX.fuse();
   say(k ? `${RELIC[k].n} awakened` : "The sword returns to plain steel");
   return 1;
@@ -107,6 +130,7 @@ function swUpgrade() {
   const c = swUpCost();
   if (!c || p.gd < c) return 0;
   p.gd -= c; SWS.lv++; swRecalc(); swSave();
+  if (SWS.lv >= 10) unlockAch("sword_10");
   burst(p.x, p.y - 26, 14, "#e0b030"); SFX.fuse && SFX.fuse();
   say(`Sword upgraded: damage ${SWD.d.toFixed(1)}`);
   return 1;
@@ -124,13 +148,17 @@ function relicOnKill(e) {
 
 // ---------- the swing: reach extension, Hit Rate, status effects, lifesteal ----------
 // Chooses this swing's reach multiplier (1 = normal). Tiers: medium +30%, high-medium +50%; the Chained Blade adds +15% to each.
-function swExt() {
-  const k = SWS.rel, R0 = swRelic(); if (!R0) return 1;
-  const add = k === "malacoda" ? R0.ext.bonus / 100 : 0;
+function relicExt(k) {
+  const add = k === "malacoda" ? RELIC[k].ext.bonus / 100 : 0;
   if (k === "tisiphone" && R() < 0.20) return 1 + SW_EXT.med;
   if (k === "argenti" && R() < 0.257) return 1 + SW_EXT.high;
-  if (k === "malacoda" && R() < R0.ext.chance / 100) return 1 + (R() < 0.5 ? SW_EXT.med : SW_EXT.high) + add;
+  if (k === "malacoda" && R() < RELIC[k].ext.chance / 100) return 1 + (R() < 0.5 ? SW_EXT.med : SW_EXT.high) + add;
   return 1;
+}
+function swExt() {
+  let x = 1; for (const k of swWorn()) x = Math.max(x, relicExt(k));
+  const q = swPairing(); if (x === 1 && q && q.ext && R() < q.ext) x = 1 + SW_EXT.med;
+  return x;
 }
 const SW_IMM = {
   burn: e => e.t === "hound" || e.t === "wrath" || e.t === "lesser" || !!e.mal || e.fur === 2 || e.fur === 3,
@@ -160,12 +188,12 @@ function swTick(e) {
   if (e.bld > 0) {
     e.bld--;
     if (e.bt % 12 === 0) fx.push({ x: e.x + (R() - 0.5) * 8, y: e.y - R() * e.h * 0.6, vx: 0, vy: 0.6, l: 16, c: "#b01428" });
-    if (e.bld % 30 === 0 && swDot(e, e.boss ? 0.004 : 0.02, 2, "#b01428")) { kill(e); return 1; }
+    if (e.bld % 30 === 0) { const q = swPairing(); if (q && q.bleed) q.bleed(e); if (swDot(e, (e.boss ? 0.004 : 0.02) * (q && q.dot || 1), 2, "#b01428")) { kill(e); return 1; } }
   }
   if (e.acd > 0) {
     e.acd--;
     if (e.bt % 9 === 0) fx.push({ x: e.x + (R() - 0.5) * 10, y: e.y - R() * e.h, vx: 0, vy: -0.3, l: 14, c: "#8ee020" });
-    if (e.acd % 30 === 0 && swDot(e, e.boss ? 0.004 : 0.025, 2, "#8ee020")) { kill(e); return 1; }
+    if (e.acd % 30 === 0) { const q = swPairing(); if (swDot(e, (e.boss ? 0.004 : 0.025) * (q && q.dot || 1), 2, "#8ee020")) { kill(e); return 1; } }
   }
   return 0;
 }
@@ -190,15 +218,50 @@ var acidRings = [];
 
 // A successful hit landed on e (damage dealt = d): the active relic's on-hit effects
 function swOnHit(e, d) {
-  const k = SWS.rel; p.shc = (p.shc | 0) + 1;
-  if (!k) return;
-  if (k === "midas") { if (p.shc % 5 === 0 && R() < 0.10) swGold(e); }
+  p.shc = (p.shc | 0) + 1;
+  const q = swPairing();
+  for (const k of swWorn()) relicHit(k, e, q);
+  if (q && q.hit && !e.dead) q.hit(e, d);
+}
+function relicHit(k, e, q) {
+  if (k === "midas") { if (p.shc % (q ? 3 : 5) === 0 && R() < (q ? 0.16 : 0.10)) swGold(e); }   // with a second relic the gold comes more readily
   else if (k === "cerberus") { if (R() < 0.25) swStatus(e, "acid", 180); if (R() < 0.05) swAcidSpray(e); }
   else if (k === "tisiphone") { e.bks = (e.bks | 0) + 1; if (e.bks >= 5) { e.bks = 0; if (swStatus(e, "burn", 300)) fx.push({ x: e.x, y: e.y - e.h - 8, vx: 0, vy: -0.6, l: 30, c: "#ff7a1c", t: "IGNITED" }); } }
   else if (k === "argenti") { if (R() < 0.10) swStatus(e, "bleed", 420); }
   else if (k === "malacoda") { if (R() < 0.10) swStatus(e, "bleed", 300); if (R() < 0.10) swStatus(e, "burn", 300); }
   else if (k === "lucifer") { if (R() < 0.15) swStatus(e, "burn", 420); }
 }
+
+// ---------- two relics worn together ----------
+// hit(e, d): on every blow that lands · ext: extra chance of an extended slash · swing(): when a slash is extended · bleed(e): each time a wound bleeds
+// dot: acid and bleeding hurt this much more · kill(e): when a foe falls
+const extended = () => p.extM > 1 && p.atk > 0;
+function pairBurst(e, d, r, col, kind, name) {   // a blast around the foe that was struck
+  burst(e.x, e.y - e.h / 2, 20, col, kind); flashLight(e.x, e.y - e.h / 2, r * 2, kind === "blood" ? "fire" : "gold", 16); sh = Math.max(sh, 5); SFX.fire && SFX.fire();
+  if (name) fx.push({ x: e.x, y: e.y - e.h - 14, vx: 0, vy: -0.6, l: 36, c: col, t: name });
+  for (const o of en.slice()) if (!o.dead && !o.ghost && !o.lcl && Math.abs(o.x - e.x) < r + o.w / 2 && Math.abs(o.y - e.y) < 60) kitStrike(o, d * (o === e ? 1 : 0.7), 0.3);
+}
+const PAIR = {
+  "cerberus+midas": { n: "Aqua Regia", c: "#c8e040", t: "acid eats gold: a golden foe takes half again as much from every blow", hit(e, d) { if (e.gld > 0) { swStatus(e, "acid", 240); kitStrike(e, d * 0.5, 0); } } },
+  "midas+tisiphone": { n: "Molten Crown", c: "#ffb030", t: "a burning foe may turn to gold, and what dies golden breaks into coins", hit(e) { if (e.bn > 0 && R() < (e.boss ? 0.04 : 0.14)) swGold(e); }, kill(e) { if (e.gld > 0 && mode !== "bossrush") for (let i = 0; i < 4; i++) dr.push({ x: e.x + (R() - 0.5) * 40, g: 2 + (ci >> 1) }); } },
+  "argenti+midas": { n: "Blood Money", c: "#f0a040", t: "wounds bleed coins", bleed(e) { if (R() < 0.3 && (e.coinB | 0) < 6 && mode !== "bossrush") { e.coinB = (e.coinB | 0) + 1; dr.push({ x: e.x + (R() - 0.5) * 20, g: 1 + (ci >> 1) }); } } },
+  "malacoda+midas": { n: "Gilded Chains", c: "#e8c860", t: "an extended slash may gild whatever it touches", hit(e) { if (extended() && R() < (e.boss ? 0.10 : 0.35)) swGold(e); } },
+  "lucifer+midas": { n: "Crown of Dawn", c: "#ffe9a0", t: "a golden foe that is struck bursts into light", hit(e, d) { if (e.gld > 0 && !(e.dawn > simT)) { e.dawn = simT + 90; pairBurst(e, d * 0.8, 74, "#fff0b0", "spark", "DAWN"); } } },
+  "cerberus+tisiphone": { n: "Caustic Fire", c: "#d0e030", t: "acid on a burning foe explodes", hit(e, d) { if (e.acd > 0 && e.bn > 0) { e.acd = 0; e.bn = 1; pairBurst(e, d * 1.9, 56, "#c8f040", "ember", "CAUSTIC"); } } },
+  "argenti+cerberus": { n: "Rot", c: "#a0b040", t: "wounds fester: acid and bleeding hurt 60% more, and one brings the other", dot: 1.6, hit(e) { if (e.bld > 0 && R() < 0.3) swStatus(e, "acid", 180); else if (e.acd > 0 && R() < 0.3) swStatus(e, "bleed", 240); } },
+  "cerberus+malacoda": { n: "Venom Chain", c: "#a8d850", t: "an extended slash may spray acid", hit(e) { if (extended() && R() < 0.4) swAcidSpray(e); } },
+  "cerberus+lucifer": { n: "Holy Venom", c: "#e0f0a0", t: "a foe that dies in acid gives you back 6% of your health", kill(e) { if (e.acd > 0) heal(p.mhp * 0.06); } },
+  "argenti+tisiphone": { n: "Boiling Blood", c: "#ff5a30", t: "a foe that burns and bleeds boils over", hit(e, d) { if (e.bld > 0 && e.bn > 0) { e.bld = 0; e.bn = 1; pairBurst(e, d * 2, 52, "#ff5030", "blood", "BOILING"); } } },
+  "malacoda+tisiphone": { n: "Whip of the Furies", c: "#ff8a30", t: "slashes extend more often, and an extended slash sets fire", ext: 0.15, hit(e) { if (extended()) swStatus(e, "burn", 180); } },
+  "lucifer+tisiphone": { n: "Sunfire", c: "#ffd060", t: "a burning foe that dies passes its fire to all near it", kill(e) { if (e.bn > 0) for (const o of en) if (o !== e && !o.dead && Math.abs(o.x - e.x) < 96) swStatus(o, "burn", 300); } },
+  "argenti+malacoda": { n: "Barbed Chain", c: "#c86070", t: "an extended slash always wounds, and drags the foe closer", hit(e) { if (extended()) { swStatus(e, "bleed", 300); if (!e.boss) e.x = offPit(e.x + Math.sign(p.x - e.x) * Math.min(16, Math.max(0, Math.abs(e.x - p.x) - 20)), 8); } } },
+  "argenti+lucifer": { n: "Crimson Halo", c: "#ff9aa0", t: "at full health every blow carries light: 35% more damage", hit(e, d) { if (p.hp >= p.mhp) kitStrike(e, d * 0.35, 0); } },
+  "lucifer+malacoda": { n: "Morning Star", c: "#fff0b0", t: "an extended slash throws a blade of light through everything before you", swing() { lightWave(SWD.d * 1.1); } },
+};
+const swPairing = () => SWS.rel && SWS.rel2 ? PAIR[[SWS.rel, SWS.rel2].sort().join("+")] : null;
+function pairSwing() { const q = swPairing(); if (q && q.swing) q.swing(); }
+function pairKill(e) { const q = swPairing(); if (q && q.kill && !e.lcl) q.kill(e); }
+
 // Lifesteal, rolled on a successful hit; at most one activation per swing
 function swLifesteal() {
   if (p.lsDone || R() >= SWD.lsc) return;
@@ -281,7 +344,7 @@ function swIcon(key, z) {   // a small picture of the sword (or of one relic's s
   const o = { k: "sword", rk: "sword_" + (key || "base"), c: key ? RELIC[key].c : "#a99eaa" };
   const cv = document.createElement("canvas"); cv.width = cv.height = 16 * z;
   const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
-  g.translate(8 * z, 8 * z); g.rotate(0.785); g.drawImage(ws(o).cv, 0, 0, 128, 128, -9.2 * z, -10.6 * z, 18.4 * z, 18.4 * z);
+  g.translate(8 * z, 8 * z); g.rotate(0.785); blit(g, ws(o), -9.2 * z, -10.6 * z, 0, 18.4 * z / 64);
   return swIconCache[k] = cv;
 }
 
@@ -370,23 +433,26 @@ function swStatsHTML() {
   return `<div class="rstat"><b>Dante’s Sword</b><div class="rchips">${chip("Damage", SWD.d.toFixed(1))}${chip("Hit Rate", swHitRatePct() + "%")}${chip("Lifesteal", lc + "% · " + lh + "% HP")}${chip("Atk Speed", (as >= 0 ? "+" : "") + as + "%")}</div></div>`;
 }
 function relicCardHTML(k, act) {
-  const R0 = RELIC[k], own = SWS.own.includes(k), on = SWS.rel === k;
-  const tag = on ? `<em class="on" style="color:${R0.c}">Active</em>` : own ? `<em>Owned</em>` : `<em class="no">Not found</em>`;
+  const R0 = RELIC[k], own = SWS.own.includes(k), on = swHas(k), first = !(SWS.used && SWS.used.includes(k)), ok = first || swCanSwitch() ? "" : "disabled";
+  const cost = first ? "free" : SW_SWITCH.gold + "c + " + SW_SWITCH.blood + " blood";
+  const tag = on ? `<em class="on" style="color:${R0.c}">${SWS.rel === k ? "Worn first" : "Worn second"}</em>` : own ? `<em>Owned</em>` : `<em class="no">Not found</em>`;
   const body = own ? `<div class="rs">${R0.lines.join(" · ")}</div>` : `<div class="muted">${R0.how}</div>`;
   let btn = "";
   if (own && !on) {
-    if (act) { const first = !(SWS.used && SWS.used.includes(k)); btn = `<button data-r="${k}" ${first || swCanSwitch() ? "" : "disabled"}>${first ? "Awaken" : SWS.rel ? "Switch" : "Reactivate"}<small>${first ? "free" : SW_SWITCH.gold + "c + " + SW_SWITCH.blood + " blood"}</small></button>`; }
+    if (act) btn = `<button data-r="${k}" ${ok}>${first ? "Awaken" : SWS.rel ? "Switch" : "Reactivate"}<small>${cost}</small></button>` + (SWS.rel ? `<button data-r2="${k}" ${ok}>${SWS.rel2 ? "As second" : "Add second"}<small>${cost}</small></button>` : "");
     else btn = `<small class="muted">at Virgil</small>`;
-  }
+  } else if (act && k === SWS.rel2) btn = `<button data-r="${k}">Make first<small>free</small></button><button data-r2="none">Take off<small>free</small></button>`;
   return `<div class="rl${on ? " act" : ""}${own ? "" : " lock"}" style="${on ? `border-color:${R0.c}` : ""}"><span data-sw="${own ? k : "lock"}"></span><div class="ri"><b style="color:${own ? R0.c : "#8a8090"}">${own ? R0.n : "Unknown Relic"}</b>${tag}${body}</div><div class="ra">${btn}</div></div>`;
 }
 function swTabHTML(act) {
   let h = swStatsHTML();
-  h += `<p class="rnote">One relic active at a time · first awakening free · switching costs ${SW_SWITCH.gold} coins + ${SW_SWITCH.blood} Imp’s Blood (you carry ${invCount("s_blood")})</p>`;
+  const q = swPairing();
+  if (q) h += `<div class="rpair" style="border-color:${q.c}"><b style="color:${q.c}">${q.n}:</b> ${q.t}.</div>`;
+  h += `<p class="rnote">Two relics can be worn: the first shapes the sword, the second one’s drawbacks count half, and every pair has a power of its own · first awakening free · a change costs ${SW_SWITCH.gold} coins + ${SW_SWITCH.blood} Imp’s Blood (you carry ${invCount("s_blood")})</p>`;
   const steel = `<div class="rl${!SWS.rel ? " act" : ""}" style="${!SWS.rel ? "border-color:#a99eaa" : ""}"><span data-sw="base"></span><div class="ri"><b>Plain steel</b>${!SWS.rel ? `<em class="on" style="color:#a99eaa">Active</em>` : ""}<div class="rs">Hit Rate 80% · Lifesteal 25% / 4% max HP</div></div><div class="ra">${act && SWS.rel ? `<button data-r="none">Sheathe<small>free</small></button>` : ""}</div></div>`;
-  const order = RELIC_IDS.slice().sort((x, y) => (SWS.rel === y) - (SWS.rel === x) || SWS.own.includes(y) - SWS.own.includes(x));
+  const rank = k => k === SWS.rel ? 0 : k === SWS.rel2 ? 1 : SWS.own.includes(k) ? 2 : 3, order = RELIC_IDS.slice().sort((x, y) => rank(x) - rank(y));
   if (!SWS.rel) h += steel;
-  for (const k of order) { if (SWS.rel && k !== SWS.rel && !h.includes("data-sw=\"base\"") && !SWS.own.includes(k) && false) {} h += relicCardHTML(k, act); if (k === SWS.rel) h += steel; }
+  for (const k of order) { h += relicCardHTML(k, act); if (k === (SWS.rel2 || SWS.rel)) h += steel; }
   return h;
 }
 function swWireIcons(root) {

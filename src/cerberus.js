@@ -23,49 +23,16 @@ const CB_POOL = 600;                             // acid pools last 10 seconds
 const CB_HEAL = 0.2;                             // a full feed restores 20% of max health
 let cerDead = [], cerPend = null;                // corpses on the floor; the pending Phase II arrival (trial 10)
 
-// Same snap-to-pixel + 1px outline pass as crisp(), for a w x h canvas.
-function cbCrisp(c, w, h) {
-  const d = c.getImageData(0, 0, w, h), a = d.data, T = w * h, o = new Uint8Array(T);
-  for (let i = 0; i < T; i++) { o[i] = a[i * 4 + 3] > 110 ? 1 : 0; a[i * 4 + 3] = o[i] ? 255 : 0; }
-  for (let i = 0; i < T; i++) if (o[i]) {
-    const u = i >= w && !o[i - w], l = (i % w) > 0 && !o[i - 1], dn = i < T - w && !o[i + w], r = (i % w) < w - 1 && !o[i + 1];
-    const q = u || l ? 1.4 : dn || r ? 0.62 : 1;
-    if (q !== 1) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.min(255, a[i * 4 + k] * q);
-  }
-  for (let i = 0; i < T; i++) if (!o[i]) {
-    const x = i % w, y = (i / w) | 0;
-    if ((x > 0 && o[i - 1]) || (x < w - 1 && o[i + 1]) || (y > 0 && o[i - w]) || (y < h - 1 && o[i + w])) { a[i * 4] = 8; a[i * 4 + 1] = 3; a[i * 4 + 2] = 6; a[i * 4 + 3] = 255; }
-  }
-  c.putImageData(d, 0, 0);
-}
+const CB_LOOK = { hi: 1.4, lo: 0.62, out: [8, 3, 6], white: "rgba(255,240,220,0.85)" };   // also Plutus, Geryon and Malacoda
 
-function cbSpr(k, fn) {
-  let s = SC[k];
-  if (!s) {
-    const w = CB_UW * 2, h = CB_UH * 2, cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
-    const c = cv.getContext("2d", { willReadFrequently: true });
-    c.lineCap = "round"; c.lineJoin = "round";
-    c.scale(2, 2); c.translate(CB_AX, CB_AY);
-    fn(c);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    cbCrisp(c, w, h);
-    const fc = document.createElement("canvas");
-    fc.width = w; fc.height = h;
-    const fx = fc.getContext("2d");
-    fx.drawImage(cv, 0, 0);
-    fx.globalCompositeOperation = "source-atop"; fx.fillStyle = "rgba(255,240,220,0.85)"; fx.fillRect(0, 0, w, h);
-    s = SC[k] = { cv, fl: fc, big: 1 };
-  }
-  return s;
-}
+function cbSpr(k, fn) { return SC[k] || mkSprite(k, CB_UW, CB_UH, CB_AX, CB_AY, fn, CB_LOOK); }
 
 // Draw a Cerberus sprite: the anchor (body centre, feet) lands on (x, y).
 function dsCer(s, x, y, f, k = CB_K, flash = 0) {
   X.save();
   X.translate(x | 0, y | 0);
   X.scale(f * k, k);
-  X.drawImage(flash ? s.fl : s.cv, -CB_AX, -CB_AY, CB_UW, CB_UH);
+  blit(X, s, -CB_AX, -CB_AY, flash);
   X.restore();
 }
 
@@ -543,7 +510,7 @@ function cerDevour(e) {
     p.atk = 0; p.roll = 0; p.plunge = 0; p.parry = 0; p.guard = 0; p.hs = 0;
     SFX.hurt(); SFX.roar(); sh = Math.max(sh, 10); hitstop = Math.max(hitstop, 4);
     burst(p.x, p.y - 22, 14, "#a11");
-    say("Cerberus swallows you! Mash " + (SET.keys.atk || "KeyJ").replace(/^Key|^Digit/, "") + " to escape!");
+    say(`Cerberus swallows you! ${mashAsk()} to escape!`);
     e.dCd = e.rg ? 420 : 540;
   } else { e.whiff = 1; e.mi = 4; e.mt = 0; e.dCd = 240; }
 }
@@ -566,7 +533,7 @@ function stepCerGrab(g, e) {
   p.x = Math.max(8, Math.min(LW - 8, m[0] - e.f * 4)); p.y = Math.min(G, m[1] + 20); p.f = -e.f;
   if (g.t % 20 === 0) { sh = Math.max(sh, 3); burst(p.x, p.y - 14, 3, "#a11"); }
   if (g.pop > 0) g.pop--;
-  if (prAct("atk")) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, CB_C.acidLt); }
+  if (tapped()) { g.prog += g.gain; g.taps++; g.pop = 5; SFX.ui(); burst(p.x, p.y - 22, 3, CB_C.acidLt); }
   g.prog = Math.max(0, g.prog - g.decay);
   if (g.prog >= 100) {
     p.grab = null; p.inv = 70; p.vx = e.f * 4.5; p.vy = -4.5; p.hs = 8; p.y = Math.min(G, p.y);
@@ -746,7 +713,7 @@ function cerTick() {
   if (cerPend && st === "play" && p.x >= cerPend.x && p.hp > 0) {
     const hp = cerPend.hp; cerPend = null;
     const e = spawnBoss(5, p.x, hp);
-    say(BQ[5][0]);
+    say(BQ[5][0]); BAND.speak(5, 0);
     return e;
   }
   stepCerDead();
