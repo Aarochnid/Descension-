@@ -57,9 +57,16 @@ function cloakCheck() {   // has one been earned since the last look?
 function cloakHTML() {
   return `<h3>Cloaks <small>(${CLOAKS.filter(cloakHas).length} / ${CLOAKS.length})</small></h3><p class="muted">What he has earned he may wear. It changes nothing but the view.</p><div class="ccards">` + CLOAKS.map(K => { const has = cloakHas(K); return `<button data-ck="${K.id}" class="${DT.id === K.id ? "on" : ""}"${has ? "" : " disabled"}><canvas width="96" height="148"></canvas><b>${has ? K.n : "???"}</b><small>${has ? K.d : cloakHow(K)}</small></button>`; }).join("") + "</div>";
 }
+const CKPIC = {};   // the pictures already painted
 function cloakWire(root) {
-  const now = CLOAKS.find(q => q.id === DT.id) || CLOAKS[0], B = [...root.querySelectorAll("[data-ck]")];
-  bigFigure(() => { for (const b of B) { const K = CLOAKS.find(q => q.id === b.dataset.ck), cv = b.querySelector("canvas"); cloakPut(K); cloakPic(cv, cloakHas(K)); } }, 2.4); cloakPut(now);
+  const B = [...root.querySelectorAll("[data-ck]")], todo = [];
+  for (const b of B) { const K = CLOAKS.find(q => q.id === b.dataset.ck), cv = b.querySelector("canvas"), key = K.id + (cloakHas(K) ? 1 : 0); if (CKPIC[key]) cv.getContext("2d").drawImage(CKPIC[key], 0, 0); else todo.push([K, cv, key]); }
+  const one = () => {   // each is painted once, and one at a time, so that the menu does not stand still
+    const q = todo.shift(); if (!q || !B[0].isConnected || M.hidden) return;
+    const now = CLOAKS.find(k => k.id === DT.id) || CLOAKS[0];
+    bigFigure(() => { cloakPut(q[0]); cloakPic(q[1], cloakHas(q[0])); }, 2.4); cloakPut(now); CKPIC[q[2]] = q[1]; setTimeout(one, 0);
+  };
+  setTimeout(one, 0);
   for (const b of B) b.onclick = () => { cloakWear(b.dataset.ck); saveMeta(); SFX.unlock(); SFX.ui(); for (const q of B) q.classList.toggle("on", q === b); };
 }
 function cloakPic(cv, has) {   // Dante in it, or only its outline

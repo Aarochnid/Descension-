@@ -71,6 +71,7 @@ function openAchModal() {
   const got = ACH_DEFS.filter(a => ACH[a.id]).length;
   MODAL.innerHTML = `<div class="mbox">
     <h2>Achievements (${got} / ${ACH_DEFS.length})</h2>
+    <div class="abar"><i style="width:${100 * got / ACH_DEFS.length}%"></i></div>
     <div class="alist">
       ${ACH_DEFS.map(a => `<p class="${ACH[a.id] ? "done" : "locked"}"><b>${ACH[a.id] ? "★" : "☆"} ${a.n}</b><br><small>${a.d}</small></p>`).join("")}
     </div>
@@ -86,7 +87,7 @@ function openBossRushModal() {
     <h2>Boss Rush</h2>
     <p class="muted">Challenge any circle guardian directly or run the full gauntlet of 18 bosses. Best times are for ${DIFFS[diff].n}.</p>
     <div class="rgrid">
-      ${BD.map((_, i) => `<button data-ri="${i}">${i + 1}. ${BS[i >> 1][i & 1]}<br><small>${rushBest(i) ? "Best " + fmtTime(rushBest(i)) : "No time yet"}</small></button>`).join("")}${caeRushBtn()}${achRushBtn()}${alRushBtn()}${caiRushBtn()}
+      ${BD.map((_, i) => `<button data-ri="${i}" style="--ac:${BD[i].a}"${rushBest(i) ? ' class="won"' : ""}>${i + 1}. ${BS[i >> 1][i & 1]}<br><small>${rushBest(i) ? "Best " + fmtTime(rushBest(i)) : "No time yet"}</small></button>`).join("")}${caeRushBtn()}${achRushBtn()}${alRushBtn()}${caiRushBtn()}
     </div>
     <div class="macts" style="margin-top:8px"><button data-ri="close">Back</button></div>
   </div>`;
@@ -390,7 +391,7 @@ function showTitle() {
   cont.hidden = !hasProgress;
   document.getElementById("mapBtn").hidden = !hasProgress;
   cont.textContent = `CONTINUE · LEVEL ${cl} (SLOT ${slotIdx + 1})`;
-  { const b = document.getElementById("newGame"); b.textContent = "BEGIN THE DESCENT"; b.dataset.sure = ""; }
+  { const b = document.getElementById("newGame"); b.textContent = "BEGIN THE DESCENT"; b.dataset.sure = ""; b.classList.toggle("primary", !hasProgress); }
   document.querySelectorAll("#slotRow button").forEach(b => b.classList.toggle("on", +b.dataset.sl === slotIdx));
   renderDiffRow();
 }

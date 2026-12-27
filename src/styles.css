@@ -214,7 +214,7 @@ kbd { display: inline-block; min-width: 1.2em; padding: 1px 6px 0; border: 1px s
   transition: opacity 0.35s;
 }
 #ld.out { opacity: 0; pointer-events: none; }
-#ld h1 { margin: 0; font-size: min(14vw, 72px); letter-spacing: 0.12em; color: #8a1c1c; text-shadow: 0 0 18px #5a0d0d, 0 2px 0 var(--gold); }
+#ld h1 { margin: 0; font-size: min(10.5vw, 72px); letter-spacing: 0.12em; color: #8a1c1c; text-shadow: 0 0 18px #5a0d0d, 0 2px 0 var(--gold); }
 #ld p, #ld small { margin: 0; color: #c9ba95; text-align: center; padding: 0 12px; font-size: 14px; zoom: var(--txt); }
 #lb { width: min(70vw, 320px); height: 6px; border: 1px solid var(--gold); }
 #lb i { display: block; height: 100%; width: 0; background: var(--gold); }
@@ -457,3 +457,115 @@ body[data-teach="parry"] #t .ib-parry, body[data-teach="roll"] #t .ib-dash, body
 .le{background:#0d0809;border:1px solid #3a2626;border-radius:4px;padding:6px 10px;margin:4px 0;text-align:left}
 .le summary{cursor:pointer;font-weight:600}.le p{margin:6px 0;font-size:15px;line-height:1.5;opacity:.95}
 .le.lock{opacity:.5}.le.lock small{opacity:.8}
+
+/* ===== Panels and buttons, second pass: one frame for every window, the way out always in sight, the chief button marked, thumbs given room ===== */
+#m:not([hidden]), #modal:not([hidden]) { animation: panel-in 0.16s ease-out; }   /* on the window, not on the panel, which is written anew at every click */
+@keyframes panel-in { from { opacity: 0; } }
+#mp, .mbox {
+  --gc: #f0c060;
+  background:
+    linear-gradient(var(--gc), var(--gc)) left 4px top 4px / 22px 1px no-repeat, linear-gradient(var(--gc), var(--gc)) left 4px top 4px / 1px 22px no-repeat,
+    linear-gradient(var(--gc), var(--gc)) right 4px top 4px / 22px 1px no-repeat, linear-gradient(var(--gc), var(--gc)) right 4px top 4px / 1px 22px no-repeat,
+    linear-gradient(var(--gc), var(--gc)) left 4px bottom 4px / 22px 1px no-repeat, linear-gradient(var(--gc), var(--gc)) left 4px bottom 4px / 1px 22px no-repeat,
+    linear-gradient(var(--gc), var(--gc)) right 4px bottom 4px / 22px 1px no-repeat, linear-gradient(var(--gc), var(--gc)) right 4px bottom 4px / 1px 22px no-repeat,
+    radial-gradient(ellipse at 50% 0, #3a1218f7 0%, #170a0cf7 46%, #0d0607f7 100%);
+  box-sizing: border-box; border: 1px solid #a57c2c; border-radius: 3px; padding: 16px;
+  box-shadow: 0 0 0 3px #0a0405, 0 0 0 4px #5e202b, 0 0 44px #7a121866, 0 18px 40px #000c;
+}
+.mbox h2 { color: #f0d99c; font-size: 22px; line-height: 1.2; letter-spacing: 0.06em; text-align: center; text-shadow: 0 2px #3c1118, 0 0 18px #a51d3788; }
+.mbox h2::after { content: ""; display: block; height: 1px; margin: 8px auto 0; width: 72%; background: linear-gradient(90deg, transparent, #9b2634, #ffae4a, #9b2634, transparent); }
+.mbox h2 + .muted { text-align: center; }
+#mc h3 { display: flex; align-items: center; gap: 10px; color: #e6bd55; }
+#mc h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #6a4a2a, transparent); }
+.mbox, #mc, .alist, .ecl { scrollbar-width: thin; scrollbar-color: #8a6a3a transparent; }
+
+#mp button, .mbox button { min-height: 36px; }
+#mp .map button { min-height: 0; }
+#mp button:active, .mbox button:active { transform: translateY(1px); }
+#mp .map button:active:not(:disabled) { transform: translate(-50%, -50%) scale(1.06); }
+.mbox button.primary, #mp #mr {
+  --gc: #ffd27a; --bf: linear-gradient(180deg, #7a1c2a 0%, #45101a 60%, #28090f 100%);
+  border-color: #c9963f; color: #fff0c4; font-size: 14px; letter-spacing: 0.12em;
+}
+.mbox button.primary { min-height: 44px; }
+.mbox button.primary:hover, #mp #mr:hover { --bf: linear-gradient(180deg, #9a2838 0%, #5c1622 60%, #38101a 100%); }
+#mp footer { padding-top: 8px; border-top: 1px solid #4a2a24; }
+#mp footer button { flex: 1; }
+/* what cannot be had yet is dim, but it can be read */
+#mp button:disabled, .mbox button:disabled { opacity: 1; --gc: #4a3626; --bf: linear-gradient(180deg, #171012, #0d090a); border-color: #33211f; color: #9c8c70; text-shadow: none; }
+#mp .map button:disabled { opacity: 0.4; }
+.mbox .rgrid button b { font-weight: 600; }
+
+/* tabs are tabs: joined to the line beneath them */
+#mp nav, .tabs { gap: 3px !important; border-bottom: 1px solid #8a6a3a; }
+#mp nav button, .tabs button { border-bottom-color: transparent; border-radius: 3px 3px 0 0; }
+#mp nav button.on, .tabs button.on { color: #fff0c4; box-shadow: inset 0 -3px 0 #ffb54a, inset 0 0 12px #ff6a3a33; }
+
+/* the way out stays at the foot of the window however long the page is */
+.mbox > .ivr:last-child, .mbox > .macts:last-child:not(:has(> .skc)):not(:has(> :nth-child(4))) {
+  position: sticky; bottom: -16px; z-index: 2; margin: 0 -16px -16px !important; padding: 10px 16px 14px;
+  background: linear-gradient(180deg, #0d060700, #0d0607f7 22%);
+}
+.mbox > :not(.ecl, .alist) { flex-shrink: 0; }
+
+/* Boss Rush: each guardian in his own colour, gold once beaten */
+.rgrid button[data-ri] { position: relative; padding-left: 14px; text-align: left; }
+.rgrid button[data-ri]::before { content: ""; position: absolute; left: 4px; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: var(--ac, #c9963f); }
+.rgrid button.won small { color: #ffe07a; }
+/* Achievements */
+.abar { height: 8px; border: 1px solid #8a6a3a; background: #0c0506; }
+.abar i { display: block; height: 100%; background: linear-gradient(90deg, #9b2634, #ffae4a); }
+.alist p { border-color: #3a2626; background: #120a0b; padding: 8px 10px; border-radius: 2px; }
+.alist p.locked { opacity: 1; color: #a39475; }
+.alist p.done { background: linear-gradient(90deg, #3a1a14, #1c0e0e); border-color: #b8873a; }
+.alist p.done b { color: #ffe07a; }
+
+/* inventory and cards */
+.ivg .slot.sel { box-shadow: 0 0 10px #ff9a4a66, inset 0 0 10px #ff6a3a33 !important; }
+.skc { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; border-color: #6a4a2a; background: linear-gradient(180deg, #221013, #0d0809); }
+.skc br { display: none; }
+.skc > div { display: grid; gap: 6px; margin-top: auto; }
+.skc button { width: 100%; margin: 0; }
+
+/* title: the ways to play, then the rest */
+#title .play-panel .actions { gap: 7px; }
+#title #slotRow button, #title #diffRow button { min-height: 34px; padding: 6px 12px; }
+#title #slotRow button { flex: 1; }
+#title #diffRow button { flex: 1 1 28%; padding-inline: 4px; }
+#title #continueGame, #title #newGame { font-size: 14px; }
+#title #continueGame { letter-spacing: 0.08em; padding-inline: 6px; white-space: nowrap; }
+#title #mapBtn[hidden] + #dailyBtn { grid-column: 1 / -1; }
+#title .play-back { width: 100%; position: sticky; bottom: 0; z-index: 1; }
+
+@media (pointer: coarse) {
+  #mp button, .mbox button { min-height: 44px; }
+  #mp nav button { padding-inline: 4px; }
+  #mp .map button { min-height: 0; }
+  #title button, #title #slotRow button, #title #diffRow button { min-height: 44px; }
+}
+@media (max-height: 480px) {   /* a phone on its side: every line counts */
+  #mp, .mbox { padding: 10px 14px; gap: 6px; max-height: calc(98dvh / var(--txt)); }
+  .mbox h2 { font-size: 18px; margin: 0; }
+  .mbox h2::after { margin-top: 4px; }
+  .mbox > .ivr:last-child, .mbox > .macts:last-child:not(:has(> .skc)):not(:has(> :nth-child(4))) { bottom: -10px; margin: 0 -14px -10px !important; padding: 8px 14px 10px; }
+  .mbox > .macts:last-child:not(:has(> .skc)):not(:has(> :nth-child(4))):has(> :nth-child(2)) { flex-direction: row-reverse; }
+  .mbox > .macts:has(> :nth-child(2)):not(:has(> .skc)) > button { flex: 1; }
+  .ivg { grid-template-columns: repeat(8, 1fr) !important; }
+  #title .play-panel, #title .play-panel .actions { max-width: none; }
+  #title .card:has(#playPanel:not([hidden])) { width: min(calc(92vw / var(--txt)), 580px); }
+  #title .card:has(#playPanel:not([hidden])) :is(.sigil, h1, .play-label) { display: none; }
+  #title .play-panel .actions { grid-template-columns: repeat(6, 1fr); }
+  #title .play-panel .actions button { grid-column: span 2; }
+  #title .play-panel .actions :is(.full, #mapBtn, #dailyBtn) { grid-column: span 3; }
+  #title .play-panel .actions #continueGame[hidden] + #newGame, #title .play-panel .actions #mapBtn[hidden] + #dailyBtn { grid-column: span 3; }
+  #title { padding-block: 5px; }
+  #title .card { max-height: calc(98dvh / var(--txt)); }
+  #title #playPanel button { min-height: 40px; padding-block: 5px; }
+  #title #continueGame { font-size: 12.5px; letter-spacing: 0.03em; }
+  #title #slotRow { margin-bottom: 6px; }
+  #title #diffRow button { flex: 1; }
+  #title .diff-desc { min-height: 1.3em; margin-bottom: 6px; }
+  #title #playPanel .play-back { position: sticky; bottom: 0; margin-top: 6px; }
+}
+@media (max-width: 480px) { .macts:has(> .skc) { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { #m:not([hidden]), #modal:not([hidden]) { animation: none; } }

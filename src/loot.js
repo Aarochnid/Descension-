@@ -299,6 +299,7 @@ function itemIcon(id, z) {
   #eqb .eqs:active{transform:scale(.92)}
     #ivb canvas{width:28px;height:28px;image-rendering:pixelated}
   #ivb:active{transform:scale(.92)}
+  @media (hover:none) and (pointer:coarse) and (min-width:740px){#eqb .eqs{width:40px;height:40px}#eqb .eqs canvas{width:28px;height:28px}#eqb .eqs i{font-size:9px}}
   body.scene #ivb,body.scene #eqb{display:none}
   @media (hover:none) and (pointer:coarse){#ivb{width:54px;height:54px;right:calc(max(8px,env(safe-area-inset-right)) + 68px)}}
   .ivg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0}
