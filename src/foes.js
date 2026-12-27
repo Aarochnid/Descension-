@@ -29,6 +29,7 @@ function bandSpawn(i) {
   for (let b = 0; b < bands; b++) {
     const x0 = from + (b + 0.3 + R() * 0.4) * span / bands;
     let form = i < 3 ? "ss" : i < 6 ? ["ss", "fs", "sss"][(R() * 3) | 0] : BANDS[(R() * BANDS.length) | 0];
+    if (i >= 3 && R() < 0.5) form += "s";
     if (i >= 40 && R() < 0.4) form += "s";
     const crown = i >= 4 && R() < (curse ? 0.55 : 0.2) ? (R() * form.length) | 0 : -1;
     [...form].forEach((q, j) => {
@@ -40,7 +41,7 @@ function bandSpawn(i) {
   if (i >= 4 && mode !== "endless" && (n === 3 || n === 8 ? R() < 0.85 : R() < 0.16)) spawnNamed(LW * (0.55 + R() * 0.25));
   bandN = en.length;
 }
-const bandQueue = i => i < 3 ? 2 : Math.min(9, 3 + Math.ceil(i * 0.07));   // how many more will come
+const bandQueue = i => i < 3 ? 2 : Math.min(11, 4 + Math.ceil(i * 0.07));   // how many more will come
 
 // When most of the trial has fallen, the rest arrive together, on both sides.
 function stepReinforce() {

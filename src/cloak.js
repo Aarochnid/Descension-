@@ -44,12 +44,12 @@ const CLOAKS = [
     on(c, A, k) { if (k) return; const [x, y] = A.S; for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) ckQuill(c, x - 4 - j * 1.4 - i * 0.8, y + 1 + j * 3.6, 2.9 - i * 0.26 - A.flow * 0.3, 14 - j * 2 - i * 0.8, ["#5a5278", "#8c84ac", "#d8d0ec"][(i + j) % 3], "#f4f0ff", 0.12); } },
   { id: "shade", n: "The Shade", a: "end_shade", d: "Mostly not there.", al: 0.55, eye: "#e0f0ff", c: { robe: ["#28343c", "#5a6c78", "#a8bcc8"], cloak: ["#34424c", "#7890a0", "#d8ecf8"], red: ["#4a5c68", "#90a8b8", "#e8f8ff"], scarf: ["#5a7080", "#a8c0d0", "#ffffff"], boot: ["#1c262c", "#44545e", "#90a8b8"] } }
 ];
-const cloakHas = K => !!(K.b != null ? STATS.byBoss[K.b] : K.a ? ACH[K.a] : 1);
-const cloakHow = K => K.b != null ? `Bring down ${bossName(K.b)}` : (ACH_DEFS.find(q => q.id === K.a) || {}).d || "";
-function cloakPut(K) { Object.assign(DT, DT0, K.c); DT.on = K.on || null; DT.eye = K.eye || "#ffb347"; DT.al = K.al || 1; DT.id = K.id; for (const k in SC) if (k.startsWith("dt|")) delete SC[k]; }
+const cloakHas = K => K.has ? !!K.has() : !!(K.b != null ? STATS.byBoss[K.b] : K.a ? ACH[K.a] : 1);
+const cloakHow = K => K.how ? K.how : K.b != null ? `Bring down ${bossName(K.b)}` : (ACH_DEFS.find(q => q.id === K.a) || {}).d || "";
+function cloakPut(K) { Object.assign(DT, DT0, K.c); DT.on = K.on || null; DT.eye = K.eye || "#ffb347"; DT.al = K.al || 1; DT.id = K.id; DT.bare = K.bare || 0; DT.hair = K.hair || null; for (const k in SC) if (k.startsWith("dt|")) delete SC[k]; }
 function cloakWear(id) { const K = CLOAKS.find(q => q.id === id && cloakHas(q)) || CLOAKS[0]; META.cloak = K.id; cloakPut(K); }
 function cloakCheck() {   // has one been earned since the last look?
-  const known = STATS.cloaks || (STATS.cloaks = {}), L = CLOAKS.filter(K => (K.b != null || K.a) && cloakHas(K) && !known[K.id]); if (!L.length) return;
+  const known = STATS.cloaks || (STATS.cloaks = {}), L = CLOAKS.filter(K => (K.b != null || K.a || K.has) && cloakHas(K) && !known[K.id]); if (!L.length) return;
   for (const K of L) known[K.id] = 1; saveMeta();
   toastQueue.push(L.length > 1 ? { what: "NEW CLOAKS", n: String(L.length), d: "To be worn from the menu, under Cloaks" } : { what: "NEW CLOAK", n: L[0].n, d: "To be worn from the menu, under Cloaks" }); SFX.ach();
 }
@@ -66,4 +66,5 @@ function cloakPic(cv, has) {   // Dante in it, or only its outline
   const s = dtSprite("idle", 0, "", 0, 1), g = cv.getContext("2d"), k = s.cv.width / s.w; g.clearRect(0, 0, 96, 148); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   g.globalAlpha = has ? DT.al : 1; g.drawImage(s.cv, 30 * k, 3 * k, 46 * k, 71 * k, 0, 0, 96, 148); g.globalAlpha = 1; if (has) return; g.globalCompositeOperation = "source-atop"; g.fillStyle = "#2a1a1e"; g.fillRect(0, 0, 96, 148); g.globalCompositeOperation = "source-over";
 }
+CLOAKS.push(...SKINS2);
 cloakWear(META.cloak);

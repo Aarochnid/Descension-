@@ -90,10 +90,12 @@ function toppleBrazier(hz, s) {
 // ---------- things that break ----------
 const PROP_C = { urn: "#8a5a44", bonepile: "#d8c9a3", chest: "#7a4a2a", brazier: "#ff8a2a" };
 function hitProps(reach) {
+  caeHitLantern(reach);
   hitBraziers(reach);
   props = props.filter(pr => {
     const dx = (pr.x - p.x) * p.f;
     if (pr.gone || dx <= -10 || dx >= reach + 12 || Math.abs(p.y - G) >= 38) return true;
+    if (pr.sec) { alStrikeTree(pr); return true; }   // the trunk that hides him
     pr.hp--;
     if (pr.kind === "pillar") { crackPillar(pr, p.f); return true; }
     burst(pr.x, G - 14, 9, PROP_C[pr.kind]);
@@ -134,7 +136,7 @@ function stepProps() {
 }
 // A heavy blow on the floor at x: pillars near it crack, chains and lamps swing, dust falls.
 function quake(x, k = 1) {
-  for (const pr of props) if (pr.kind === "pillar" && !pr.fall && Math.abs(pr.x - x) < 90 * k) { pr.cr++; pr.sk = 10; burst(pr.x, G - 40, 6, WC[ci].led[1], "chip"); if (pr.cr >= 3) { fellPillar(pr, Math.sign(p.x - pr.x) || 1); pr.fall.foe = 1; } }
+  for (const pr of props) if (pr.kind === "pillar" && !pr.sec && !pr.fall && Math.abs(pr.x - x) < 90 * k) { pr.cr++; pr.sk = 10; burst(pr.x, G - 40, 6, WC[ci].led[1], "chip"); if (pr.cr >= 3) { fellPillar(pr, Math.sign(p.x - pr.x) || 1); pr.fall.foe = 1; } }
   for (const L of ledges) if (Math.abs(L.x + L.w / 2 - x) < 220 * k) L.sv = (L.sv || 0) + (R() - 0.5) * 1.6 * k;
   for (const q of lamps) if (Math.abs(q.x - x) < 240 * k) q.v += (R() - 0.5) * 0.09 * k;
   for (let i = 0; i < 6 * k; i++) burst(x + (R() - 0.5) * 200, G - 150 - R() * 40, 1, WC[ci].dust, "chip");
@@ -209,6 +211,7 @@ function drawProp(pr) {
     if (pr.kind === "brazier") { flame(pr.x, G - 17, 22, "fire", pr.x); glow(pr.x, G - 26, 34, "#ff8a3a", 0.4); }
     return;
   }
+  if (pr.split != null) { alDrawSplit(pr); return; }
   const s = pillarSprite(ci, Math.min(2, pr.cr), pr.h), hh = Math.round(pr.h / 12) * 12, jx = pr.sk > 0 ? Math.sin(pr.sk * 2.4) * 1.4 : 0;
   X.save(); X.translate(pr.x + jx, G + 1);
   if (pr.gone) { X.beginPath(); X.moveTo(-30, 4); X.lineTo(-30, -14); X.lineTo(-8, -11); X.lineTo(-3, -17); X.lineTo(4, -10); X.lineTo(9, -15); X.lineTo(30, -12); X.lineTo(30, 4); X.clip(); }   // the stump

@@ -13,8 +13,8 @@ vm.runInContext(`{
   for (const l of [1, 2, 4, 13, 27, 38, 46, 58, 69, 77, 89]) for (let k = 0; k < 4; k++) {
     load(l, 1, 0);
     const all = en.length + (goal && goal.late ? goal.late.length : 0);   // an altar sends those who stand around it away until it is lit
-    ok(all >= 2 && all <= 48, 'trial ' + l + ' holds ' + all + ' foes');
-    ok(qm <= 9, 'a few more to come, not a crowd: ' + qm);
+    ok(all >= 2 && all <= 55, 'trial ' + l + ' holds ' + all + ' foes');
+    ok(qm <= 11, 'a few more to come, not a crowd: ' + qm);
     const B = {}; for (const e of en) if (e.band && !e.perch) (B[e.band] = B[e.band] || []).push(e);
     for (const b in B) { const X0 = B[b].filter(e => !e.nm && !e.qry).map(e => e.x); if (!X0.length) continue; ok(Math.max(...X0) - Math.min(...X0) < 330, 'trial ' + l + ': a band stands together (' + Math.round(Math.max(...X0) - Math.min(...X0)) + ')'); ok(B[b].length <= 9, 'a band is small: ' + B[b].length); }
     if (l < 3) ok(en.every(e => e.t === 'imp'), 'the first trials hold imps only');

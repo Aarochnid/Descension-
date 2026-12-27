@@ -202,6 +202,9 @@ const SFX = (() => {
     fuse() {
       [392, 493.88, 587.33, 783.99].forEach((f, i) => osc("sine", f, f * 1.01, 0.35, 0.11, sfxGain, i * 0.06));
     },
+    hooves() {   // a horse, far off
+      for (const t of [0, 0.09, 0.3, 0.39]) { osc("sine", 96, 48, 0.07, 0.1, sfxGain, t); noise(0.05, "lowpass", 420, 1, 0.08, sfxGain, t); }
+    },
     gate() {
       osc("triangle", 82, 48, 0.55, 0.2);
       noise(0.45, "lowpass", 260, 2, 0.14);

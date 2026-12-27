@@ -22,6 +22,7 @@ const LC_UW = 150, LC_UH = 130, LC_AX = 75, LC_AY = 112; // canvas units and the
 const LC_LOOK = { hi: 1.25, lo: 0.7, out: [10, 6, 18], white: "rgba(255,240,240,0.78)" };   // also Dante and the circle NPCs
 function lcSpr(k, fn) { return SC[k] || mkSprite(k, LC_UW, LC_UH, LC_AX, LC_AY, fn, LC_LOOK); }
 function dsLuc(s, x, y, f, k = LC_K, flash = 0, al = 1) {
+  if (seOn()) k *= SE_LK;
   X.save();
   if (al < 1) X.globalAlpha = Math.max(0, al);
   X.translate(x | 0, y | 0);
@@ -316,11 +317,16 @@ function lucHit(o) {
 // ===== Phase I attacks =====
 function lcFace(e) { e.f = Math.sign(p.x - e.x) || e.f; }
 function lcHand(e) { const P = lcPts(lcPose(e)); return lcWorld(e, [P.F.h[0], P.F.h[1]]); }
-function lcBeam(e) {
+// Light Beams: Divine Descent laid on its side. A band of light lies just above the floor, then a beam crosses the whole hall; only a jump clears it.
+function lcBeam(e) {   // the marker: dl frames of warning, the last 16 brighter
   lcFace(e);
-  const h = lcHand(e), g = e.ph === 2;
-  pj.push({ x: e.x + e.f * 18, y: G - 7, vx: e.f * 9.5, vy: 0, dm: lcDm(e, 0.85), l: 120, rw: 24, pk: "lbeam", np: 1, nr: 1, lc: 1, sy: h[1], sx: h[0] });
-  SFX.cast && SFX.cast("light"); sh = Math.max(sh, 3); burst(h[0], h[1], 6, LC_C.goldHi);
+  const h = lcHand(e), dl = e.mi === 0 ? 44 : 36;
+  pj.push({ x: LW / 2, y: G - 16, vx: 0, vy: 0, dm: lcDm(e, 1.1), l: 14, rw: 12, col: 1, hz: 1, np: 1, nr: 1, dl, pk: "lhz", lc: 1 });
+  SFX.telegraph(); burst(h[0], h[1], 4, LC_C.goldHi);
+}
+function lcBeamFire(e) {
+  const h = lcHand(e);
+  SFX.cast && SFX.cast("light"); SFX.land(); sh = Math.max(sh, 8); lucFlash = Math.max(lucFlash, 6); burst(h[0], h[1], 8, LC_C.goldHi);
 }
 // Flaming sword: held, dashes in and slashes. `hit` checks reach at the slash frame. A parry is handled by hurt() (it staggers him within 65 px).
 function lcSlash(e, m, kb, burnF, frostF, inv) {
@@ -472,8 +478,8 @@ let lucBoom = [];
 // sq = [pose, frame] per step, fr = frames (scaled by e.asp unless listed in fix), hit = first damaging step (steps before it are shortened when chained), warn = steps that
 // show the warning flash and can be staggered, hy = height to rise to at the start of a step, al = [from,to] opacity (teleport fades), ev = per-step event, tick = every frame in a step.
 const LUC_M = {
-  beams: { sq: [["aim", 0], ["shoot", 0], ["aim", 1], ["shoot", 0], ["aim", 1], ["shoot", 0], ["idle", 0]], fr: [34, 10, 24, 10, 24, 10, 34], hit: 1, warn: [0, 2, 4], gap: 230,
-    ev: { 1: e => lcBeam(e), 3: e => lcBeam(e), 5: e => lcBeam(e) }, tick: (e, i) => { if (i === 0 || i === 2 || i === 4) lcFace(e); } },
+  beams: { sq: [["aim", 0], ["shoot", 0], ["aim", 1], ["shoot", 0], ["aim", 1], ["shoot", 0], ["idle", 0]], fr: [44, 12, 36, 12, 36, 12, 30], hit: 1, warn: [0, 2, 4], gap: 230,
+    ev: { 0: e => lcBeam(e), 1: e => lcBeamFire(e), 2: e => lcBeam(e), 3: e => lcBeamFire(e), 4: e => lcBeam(e), 5: e => lcBeamFire(e) }, tick: (e, i) => { if (i === 0 || i === 2 || i === 4) lcFace(e); } },
   sword: { sq: [["sword0", 0], ["sword0", 2], ["sword1", 0], ["slashA", 0], ["slashA", 1], ["idle", 0]], fr: [36, 16, 8, 8, 14, 30], hit: 3, warn: [0, 1, 2], gap: 150, fu: [0.42, 0.4, 1],
     mv: [0, 0, 7.5, 3, 0, 0], stop: 34, ev: { 0: e => { if (e.mfu) lcTpTo(e, p.x - (Math.sign(p.x - e.x) || e.f) * 58); }, 3: e => lcSlash(e, 1.25, 1.4, 240, 0, 45) } },
   descent: { sq: [["raise", 0], ["point", 0], ["point", 1], ["idle", 0]], fr: [42, 58, 22, 34], hit: 2, warn: [0, 1], gap: 0, hy: { 0: 118, 3: 0 },
@@ -670,6 +676,7 @@ function lucThrone() {
   X.restore();
 }
 function lucFx(e) {   // behind the sprite
+  if (seOn()) seLucWings(e);
   const ph2 = e.ph === 2, g = ph2 ? LC_C.blue : LC_C.goldHi;
   const al = e.al == null ? 1 : e.al;
   if (e.tf) {   // blue flames engulf him
@@ -800,6 +807,18 @@ function drawLucProj(o) {
     X.fillStyle = "rgba(255,226,120,0.55)"; X.fillRect(Math.min(x0, o.x), o.y - 8, L, 16);
     X.fillStyle = "#fff"; X.fillRect(Math.min(x0, o.x), o.y - 1.5, L, 3);
     X.beginPath(); X.arc(o.x, o.y, 7, 0, 7); X.fillStyle = "#fffbe0"; X.fill();
+  } else if (k === "lhz") {   // Light Beams: a band that tracks and locks, then a beam across the whole hall
+    if (o.dl > 0) {
+      const lock = o.dl <= 16, a = 0.4 + 0.25 * Math.sin(tm / (lock ? 1.6 : 3));
+      X.globalAlpha = a; X.fillStyle = lock ? "#fff6b0" : "#ffe27a"; X.fillRect(0, o.y - 1.5, LW, 3);
+      X.globalAlpha = lock ? 0.28 : 0.1; X.fillStyle = "#ffeaa0"; X.fillRect(0, o.y - o.rw * 0.6, LW, o.rw * 1.2);
+      X.globalAlpha = a; X.strokeStyle = "#fff"; X.lineWidth = 1; X.strokeRect(2, o.y - o.rw - (lock ? 0 : 3), LW - 4, (o.rw + (lock ? 0 : 3)) * 2);
+    } else {
+      const w = o.rw * (0.7 + 0.3 * Math.sin(tm)), g = X.createLinearGradient(0, o.y - w, 0, o.y + w);
+      g.addColorStop(0, "rgba(255,226,120,0)"); g.addColorStop(0.5, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,226,120,0)");
+      X.fillStyle = g; X.fillRect(0, o.y - w, LW, w * 2);
+      X.fillStyle = "#fff"; X.fillRect(0, o.y - 2.5, LW, 5);
+    }
   } else if (k === "lcol") {   // Divine Descent: a marker on the floor, then a pillar of light from the sky
     if (o.dl > 0) {
       const lock = o.dl <= 16, a = 0.45 + 0.25 * Math.sin(tm / 2);

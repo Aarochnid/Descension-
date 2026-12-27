@@ -153,7 +153,7 @@ vm.runInContext(`{
     m = ph === 1 ? fresh1() : fresh2(); m.rec = 0; m.hCd = 0; m.fCd = 0; p.hp = p.mhp = 1e6;
     const seen = new Set();
     for (let f = 0; f < 60 * 240 && seen.size < moves.length; f++) {
-      st = 'play'; m.rec = Math.min(m.rec, 30); if (m.mv) seen.add(m.mv);
+      st = 'play'; m.under = 0; m.rec = Math.min(m.rec, 30); if (m.mv) seen.add(m.mv);
       if (p.grab && p.grab.dev) p.grab.prog = 100;
       if (ph === 2 && m.hp > m.mh * 0.7 && m.feasts < 2) m.hp = m.mh * 0.7;
       if (!p.grab) p.x = Math.max(30, Math.min(LW - 30, m.x + m.f * (60 + (f % 240)))); p.inv = 0; p.psn = 0; if (p.hp < 9e5) p.hp = 1e6;

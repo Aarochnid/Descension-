@@ -222,6 +222,7 @@ const WAY = [
 const wayName = c => `Circle ${RM[c]} · ${CI[c][0]}`;
 // Plays the road into the circle of trial nx, if a new circle begins there, and then goes on with then().
 function goDown(nx, then) {
+  if (seOn()) { if (nx === 1) seOpening(then); else if (st === "title") then(); else triggerTransition(then); return; }   // no road cards: only the first, where the Angel comes down
   const c = ((nx - 1) / 10) | 0, show = SET.way ?? 2, go = () => wayPlay(c, then);
   if ((c === ci && nx > 1) || !show || (show === 1 && (STATS.ways || [])[c])) { if (st === "title") then(); else triggerTransition(then); return; }
   if (st === "title") { go(); trans = 14; transNext = null; } else triggerTransition(go);   // nothing to fade out of on the title screen

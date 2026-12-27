@@ -203,6 +203,7 @@ function drawScrollDrop(d, y) {
 
 // HUD (screen space): two skill boxes under the weapon slots, plus scroll counts.
 function drawKitHud(x, y) {
+  if (seOn()) { seKitHud(x, y); return; }
   const keys = hands === "touch" ? ["I", "II"] : [cap("sk1"), cap("sk2")];
   for (let i = 0; i < 2; i++) {
     const bx = x + i * 28, id = kit.k[i], sk = id && SK[id];
@@ -224,6 +225,7 @@ function drawKitHud(x, y) {
 
 // ----- modals -----
 function openSkillModal(nx) {
+  if (seOn()) { goDown(nx, () => load(nx, 1)); return; }
   if (!MODAL) { triggerTransition(() => load(nx)); return; }
   paused = 1; modalMode = "skill"; pendingNextLv = nx;
   const pool = Object.keys(SK).filter(k => !kit.k.includes(k)).sort(() => R() - 0.5).slice(0, 3);

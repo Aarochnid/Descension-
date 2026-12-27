@@ -170,6 +170,7 @@ function pitStepP() {
   return 1;
 }
 function pitOut() {
+  if (achPitFall()) return;   // the flashing hole of Achilles (src/achilles.js)
   const q = p.pit || pitAt(p.x), d = Math.max(8, Math.round(p.mhp * 0.1)), x = p.safeX || offPit(p.x, 22);
   hitless = 0; p.hp = Math.max(1, p.hp - d);   // it never takes the last of him
   Object.assign(p, { pit: null, plunge: 0, atk: 0, roll: 0, x, y: G, vx: 0, vy: 0, inv: 90, hs: 12, onL: null, f: q && q[0] < x ? -1 : 1 });

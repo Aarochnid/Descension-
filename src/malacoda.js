@@ -187,6 +187,7 @@ function malInit(e) {
   const rf = e.bossTeam === "malacoda" ? 1 : 0;       // reinforcements are spawned with the team tag (see malSummon)
   Object.assign(e, { mal: 1, mv: 0, cmb: [], cn: 0, rec: 50, am: "idle", af: 0, alt: 0, fvy: 0, asp: 1, rf: rf || 0, ent: 0, gd: 0, gCd: 200, fcd: 260, dir: Math.random() < 0.5 ? 1 : -1, sw: 60, sum: 0, apT: 0, lc: "", sx: 0, ld: 0, sg: 0, bar: 0 });
   e.w = 26; e.h = 54; e.sp *= 1.45;                  // fast and agile
+  e.dm = Math.round(e.dm * 0.88);                   // a little gentler: his blows hurt 12% less
   if (!rf) { e.hp = e.mh = Math.round(e.mh * 0.88); e.bossName = "Malacoda"; }   // slightly less health than the other guardians
 }
 

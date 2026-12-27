@@ -78,7 +78,7 @@ vm.runInContext(`{
   load(1, 1, 0); en = []; dr = []; for (let i = 0; i < 30; i++) { const v = sp('imp', 300, 0, 0); kill(v); } ok(!dr.some(d => d.w), 'enemies no longer drop weapons');
 
   // --- balance: few foes, each of them tougher; bosses are unchanged
-  load(1, 1, 0); en = []; const nb = sp('brute', 300, 0, 0); ok(nb.hp > ET.brute.hp * 1.1 && nb.hp < ET.brute.hp * 1.6, 'foes are few, and each is worth a fight (' + nb.hp + ')'); ok(nb.dm > ET.brute.dm && nb.dm < ET.brute.dm * 1.5, 'and its blows count (' + nb.dm + ')');
+  load(1, 1, 0); en = []; const nb = sp('brute', 300, 0, 0); ok(nb.hp >= ET.brute.hp && nb.hp < ET.brute.hp * 1.3, 'common foes fall sooner than bosses (' + nb.hp + ')'); ok(nb.dm > ET.brute.dm * 0.5 && nb.dm < ET.brute.dm, 'and their blows are moderately low (' + nb.dm + ')');
   load(5, 1, 0); const bb = en.find(e => e.boss); ok(bb && bb.hp === Math.round(210 * (DIFFS[diff].bossHp)) , 'boss HP unchanged (' + (bb && bb.hp) + ')');
   console.log('RELIC TESTS PASSED');
 }`, ctx);

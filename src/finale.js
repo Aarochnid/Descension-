@@ -105,6 +105,7 @@ function shotsEnd(id) {
 // ---------- the last card ----------
 let finale = null;   // { id, pic }: how it has ended
 function tellEnd(then) {
+  if (seOn()) { seEnding(then); return; }
   const id = endOf(), L = shotsEnd(id), fin = pic => { finale = { id, pic }; STATS.ends = STATS.ends || {}; STATS.ends[id] = (STATS.ends[id] || 0) + 1; saveMeta(); unlockAch("end_" + id); then(); };
   finale = finalePic = null; if ((SET.story ?? 1) === 0) { triggerTransition(() => fin(null)); return; }
   const end = L[L.length - 1], was = end.step; end.step = t => { if (was) was(t); const e = SCP["cut|" + end.k]; if (e && cutDone(e)) finalePic = e.out; };

@@ -67,7 +67,7 @@ function litBy(x, y, f) {
   lite0.a = Math.min(1, best * 1.5); lite0.side = (L0.x >= x ? 1 : -1) * f; lite0.pal = L0.pal;
   return lite0;
 }
-const PK_LIGHT = { flame: "fire", mfire: "fire", fbolt: "fire", ice: "ice", ispike: "ice", awave: "ice", vbolt: "ice", vwave: "ice", vsmite: "ice", hbolt: "gold", coin: "gold", goldchunk: "gold", goldwave: "gold", goldspike: "gold", pcoin: "gold", blood: "blood", venom: "venom", cacid: "venom", npk: "soul", verse: "gold" };
+const PK_LIGHT = { flame: "fire", mfire: "fire", fbolt: "fire", ice: "ice", ispike: "ice", awave: "ice", vbolt: "ice", vwave: "ice", vsmite: "ice", hbolt: "gold", coin: "gold", goldchunk: "gold", goldwave: "gold", goldspike: "gold", pcoin: "gold", blood: "blood", thornroot: "blood", thornarc: "blood", alfire: "ice", alcres: "blood", venom: "venom", cacid: "venom", npk: "soul", verse: "gold" };
 function gatherLights() {
   for (const o of pj) { const pl = PK_LIGHT[o.pk || "flame"]; if (pl && !(o.dl > 16) && !o.harmless) light(o.x, o.col ? G - 30 : o.y, o.col ? 86 : 58, pl, o.col ? 0.95 : 0.72); }
   for (const e of en) if (e.bn > 0) light(e.x, e.y - e.h * 0.5, 54, "fire", 0.5 + 0.12 * Math.sin(tm / 3 + e.x));

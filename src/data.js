@@ -186,7 +186,7 @@ const AD = {
   agrip: "Crushing Grip: dodge-only grab; mash attack to escape, the crush grows",
   afrozen: "Frozen Earth: marked ice spikes erupt where you stand (dodge only)",
   aboulder: "Glacial Boulder: a thrown ice boulder (parry it and it shatters)",
-  lbeams: "Triple Light Beams: three beams along the floor, high damage (jump only)",
+  lbeams: "Triple Light Beams: three horizontal beams of light just above the floor, jump over them",
   lsword: "Flaming Sword Slash: a dash and a slash, high damage and burning for 4 s (parry or dodge)",
   ldescent: "Divine Descent: he flies above you and fires a light beam straight down (dodge)",
   lrain: "Sword Rain: swords cover the arena; only the gap in the formation is safe",

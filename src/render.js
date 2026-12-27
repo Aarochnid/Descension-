@@ -46,6 +46,34 @@ function ov(a, b) {
   });
 }
 
+// Argenti's Thorn Burst and Thorn Sweep: cracks glow where a root is coming, then a red thorny root bursts up. Looks only.
+function drawThornRoot(o) {
+  if (o.dl > 0) {
+    const q = 1 - Math.min(1, o.dl / 54);
+    X.save();
+    glow(o.x, G - 4, 16 + q * 12, "#c01028", 0.5 + 0.3 * Math.sin(tm / 2));
+    X.globalAlpha = 0.5 + 0.4 * q; X.fillStyle = "#e0364a"; X.fillRect(o.x - 0.7, G - 70, 1.4, 70);
+    X.strokeStyle = "#ff5265"; X.lineWidth = 1; X.beginPath();
+    for (const [dx, h] of [[-11, 3], [-5, 5 + q * 6], [2, 7 + q * 9], [9, 4 + q * 5]]) { X.moveTo(o.x, G - 1); X.lineTo(o.x + dx * 0.6, G - 2); X.lineTo(o.x + dx, G - h); }
+    X.stroke();
+    X.restore();
+    return;
+  }
+  const u = Math.max(0, Math.min(1, o.l / 12, (o.n - o.l + 2) / 4)), top = 74 * u, sway = t => Math.sin(t * 7 + o.x) * 4 * t;
+  X.save(); X.lineCap = "round"; X.lineJoin = "round";
+  glow(o.x, G - 30, 44, "#c01028", 0.4 * u);
+  for (const [dx, k, w] of [[-6, 0.55, 4], [6, 0.68, 4], [0, 1, 7]]) {   // two side shoots and the main root
+    const h = top * k, at = t => [o.x + dx * (1 - t * 0.3) + sway(t), G - h * t];
+    for (const [c, f] of [["#3a0610", 1], ["#9a1020", 0.62], ["#e0364a", 0.2]]) {   // tapering, segment by segment
+      X.strokeStyle = c;
+      for (let i = 0; i < 6; i++) { X.lineWidth = Math.max(0.6, w * f * (1 - i / 7)); X.beginPath(); X.moveTo(...at(i / 6)); X.lineTo(...at((i + 1) / 6)); X.stroke(); }
+    }
+    X.fillStyle = "#c02038";
+    for (let i = 1; i < 5; i++) { const [x, y] = at(i / 5), s = i & 1 ? 1 : -1; X.beginPath(); X.moveTo(x, y - 3); X.lineTo(x + s * (w + 3), y - 5); X.lineTo(x, y + 2); X.fill(); }
+  }
+  X.restore();
+}
+
 function drawProjectile(o) {
   if (o.lc) { drawLucProj(o); return; }
   if (o.pk === "npk") { npProjDraw(o); return; }
@@ -60,6 +88,7 @@ function drawProjectile(o) {
   if (o.pk === "awave") { drawIceWave(o); return; }
   if (o.pk === "aboulder") { drawIceBoulder(o); return; }
   if (o.pk === "mspike" || o.pk === "narrow") { drawVioProj(o); return; }
+  if (o.pk === "alfire" || o.pk === "alcres") { alDrawProj(o); return; }
   const pk = o.pk || "flame";
   const hc = SET.hcProj;
   if (o.col) {
@@ -121,6 +150,7 @@ function drawProjectile(o) {
       }
       return;
     }
+    if (o.pk === "thornroot") { drawThornRoot(o); return; }
     const gore = o.pk === "gore";   // a geyser of the river of blood; otherwise a pillar of fire
     if (o.dl > 0) {
       const q = 1 - Math.min(1, o.dl / 54);
@@ -218,6 +248,14 @@ function drawProjectile(o) {
     X.fillStyle = "#7ed957"; X.beginPath(); X.arc(o.x, o.y, 5, 0, 7); X.fill();
     X.fillStyle = "#d9ffaa"; X.fillRect(o.x - 1, o.y - 1, 2, 2);
     if (hc) X.stroke();
+  } else if (pk === "thornarc") { // Argenti's red crescent wave slash, horns trailing
+    X.save(); X.translate(o.x, o.y); X.rotate(Math.atan2(o.vy, o.vx)); X.scale(1.45, 1.45);
+    const arc = (r, back, c) => { X.fillStyle = c; X.beginPath(); X.moveTo(-r * 0.55, -r); X.quadraticCurveTo(r * 1.25, 0, -r * 0.55, r); X.quadraticCurveTo(r * back, 0, -r * 0.55, -r); X.fill(); };
+    X.globalAlpha = 0.28; X.translate(-7, 0); arc(16, 0.3, "#ff2a40"); X.translate(7, 0);
+    X.globalAlpha = 1; arc(17, 0.3, "#5a0a14"); arc(15, 0.45, "#d01828"); arc(12, 0.75, "#ff5265");
+    X.strokeStyle = "#ffd1d8"; X.lineWidth = 1; X.beginPath(); X.moveTo(-5, -11); X.quadraticCurveTo(14, 0, -5, 11); X.stroke();
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 16, 0, 7); X.stroke(); }
+    X.restore();
   } else if (pk === "blood") {
     X.fillStyle = "#b81828"; X.beginPath(); X.arc(o.x, o.y, o.rw > 9 ? 8 : 5, 0, 7); X.fill();
     X.fillStyle = "#ff7888"; X.fillRect(o.x - 2, o.y - 2, 3, 3);
@@ -386,7 +424,13 @@ function argDraw(e, y, front) {
     X.beginPath(); X.arc(e.x + e.f * 6, y - 30, 24 * pul, e.f > 0 ? -1.2 : Math.PI - 1.2, e.f > 0 ? 1.2 : Math.PI + 1.2); X.stroke();
     X.globalAlpha = a * 0.25; X.fillStyle = "#9fe4ff"; X.beginPath(); X.arc(e.x, y - 30, 22, 0, 7); X.fill();
     X.globalAlpha = a; X.fillStyle = "#cfefff"; X.font = FONT(7); X.textAlign = "center";
-    X.fillText("PARRY", e.x, y - e.h - 20);
+    if (e.arg === 3) { // Violence: a bolder tag and a white glint off the blade, so the short tell is not missed
+      X.font = FONT(10, 1); inkText("PARRY", e.x, y - e.h - 20);
+      const gx = e.x + e.f * 16, gy = y - 30, r = 6 + 7 * a * pul;
+      X.fillStyle = "#ffffff"; X.beginPath();
+      for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4, q = i & 1 ? r * 0.22 : r; X.lineTo(gx + Math.cos(an) * q, gy + Math.sin(an) * q); }
+      X.fill();
+    } else X.fillText("PARRY", e.x, y - e.h - 20);
     X.restore();
   }
 }
@@ -425,6 +469,9 @@ function dE(e) {
   if (Math.abs(e.x - cam - W / 2) > W / 2 + 70) return;
   if (e.lcl) { lucCloneDraw(e); return; }
   if (e.nx && !e.boss) { npcDraw(e); return; }
+  if (e.ach) { achDraw(e); return; }
+  if (e.alx) { alDraw(e); return; }
+  if (e.cae) { caeDraw(e); return; }
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
   bossArrival(e, y);
   const luc = e.boss && e.luc, ant = e.boss && e.ant, mal = e.boss && e.mal, ger = e.boss && e.ger, fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
@@ -619,6 +666,7 @@ function dtNow() {
   if (p.guard > 0) return ["guard", dtQ((tm / 20) % 2, 4), ""];
   if (p.hs > 0) return ["hurt", dtQ(dtClamp(1 - p.hs / 8, 0, 1), 3) + (air ? 2 : 0), ""];
   if (air) { const i = p.vy < JUMP_V[1] ? 0 : p.vy < 0 ? 1 : 2; return ["jump", dtQ(i + dtClamp((p.vy - JUMP_V[i]) / (JUMP_V[i + 1] - JUMP_V[i]), 0, 1), 4), ""]; }
+  if (p.kneel > 0) return ["land", 0, ""];
   if (p.ld > 0 && (p.ld > 3 || Math.abs(p.vx) < 0.8)) return ["land", (6 - p.ld) / 6, ""];
   if (Math.abs(p.vx) > 0.8 && !(p.skd > 0)) return [p.rn > 25 ? "run" : "walk", Math.round((p.ph || 0) * 24) % 24 / 3, ""];
   if (p.chT > 0) return ["charge", dtQ(p.chT / CHARGE_T, 4), ""];
@@ -629,6 +677,7 @@ function dtNow() {
 const DW = { st: "", f: 1, lean: 0, top: -50, a: 0, h: 1, w: -1.95 };   // what was drawn last, so that the lean, the height and the sword of one pose flow into the next
 const DT_TURNS = { idle: 1, walk: 1, run: 1, land: 1, skid: 1, jump: 1, charge: 1 };
 function dPa() {
+  if (seOn()) { seDrawAngel(); return; }
   const w = p.w, f = p.f, two = DT_TWO[w.k] ? 1 : 0, [st, fr, v] = dtNow(), t = (fr + 0.5) / 8, ticks = Math.min(4, drawTicks);
   let sp = dtSprite(st, fr, v, two), sx = 1, sy = 1, dy = 0, side = f, tx = 1, sg = f;   // side: where the body faces; tx: how wide it is in a turn; sg: the sword hand, which sweeps across
   if (p.trn > 0 && DT_TURNS[st]) {
@@ -878,13 +927,14 @@ function draw() {
   gatherLights();
   drawPits(0);
   drawGround();
-  drawArenaFloor();
+  drawArenaFloor(); achDrawHole();
   drawDecals();
   drawHazards();
   drawAltar();
 
   // Exit gate
   ds(gt(0), LW - 24, G, 1);
+  if (seOn()) seDrawGate();
   if (gate) {
     X.globalAlpha = 0.6 + 0.3 * Math.sin(tm / 8);
     ds(gt(1), LW - 24, G, 1);
@@ -892,6 +942,7 @@ function draw() {
   }
 
   drawShadows();
+  alDrawPrints();
   for (const pr of props) if (Math.abs(pr.x - cam - W / 2) < W / 2 + 40) onLand(pr.x, () => { LITE = litBy(pr.x, G - 14, 1); drawProp(pr); LITE = null; });
 
   // Spawn portals
@@ -943,6 +994,8 @@ function draw() {
   drawPits(1);
   drawArenaFront();
   drawFlood();
+  if (seOn()) seDrawWorld();
+  caeDrawWorld(); achDrawWorld(); alDrawWorld();
   drawFx(); drawSoulName();
   drawFinPrompt(); drawTeachWorld();
   X.restore();
@@ -951,6 +1004,7 @@ function draw() {
   drawWeather(1);
   drawArenaVeil();
   { const fa = shatFlash(); if (fa) { X.save(); X.globalAlpha = fa; X.fillStyle = "#fff4ff"; X.fillRect(0, 0, W, H); X.restore(); } }
+  if (seOn()) seDrawScreen();
   lucOverlay();
   X.restore();
   if (pitFade > 0) { X.globalAlpha = Math.sin(pitFade / 22 * Math.PI) * 0.9; X.fillStyle = "#050203"; X.fillRect(0, 0, W, H); X.globalAlpha = 1; }
@@ -999,7 +1053,7 @@ function draw() {
   grow(W - hudRX, 4, () => {
   X.textAlign = "right"; X.fillStyle = "#d8c9a3"; X.font = FONT(8.5);
   X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - hudRX, 14);
-  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/18` : mode === "run" ? runHudLine() : daily ? `Daily Descent ${daily.i + 1} / ${daily.plan.st.length}` : mode === "endless" && endless ? `Endless · Wave ${endless.wave}` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
+  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/${bossRushIdx > 19 ? 21 : bossRushIdx > 17 ? 20 : 18}` : mode === "run" ? runHudLine() : daily ? `Daily Descent ${daily.i + 1} / ${daily.plan.st.length}` : mode === "endless" && endless ? `Endless · Wave ${endless.wave}` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
   X.fillStyle = "#e0b030";
   if (daily) drawDailyHud(); else X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}` + (curse ? " · Cursed" : ""), W - hudRX, 36);
   drawFoeHud(); drawTaleHud();
@@ -1042,6 +1096,7 @@ function draw() {
   // Boss HP bar (bosses have no stagger bar: only a parry staggers them)
   const bosses = en.filter(e => e.boss);
   grow(W / 2, 256, () => {
+  { X.save(); X.translate(W / 2, 256); X.scale(1.32, 1.32); X.translate(-W / 2, -256); }
   if (bosses.length === 1) {
     const b = bosses[0];
     const two = !!b.mid || !!b.luc; // Midas: ONE bar with two layers, one per phase. Gold layer on top (phase I), red layer beneath (phase II)
@@ -1069,9 +1124,9 @@ function draw() {
     }
     const ph2 = b.mid === 2 || b.ph === 2;
     X.strokeStyle = two && ph2 ? (b.luc ? "#6bd2ff" : "#ff5265") : "#c9a227"; X.strokeRect(130.5, 245.5, 219, 8);
-    if (two) { X.font = FONT(5.5); X.textAlign = "right"; X.fillStyle = ph2 ? (b.luc ? "#8fd4ff" : "#ff8a8a") : "#ffe07a"; X.fillText(ph2 ? "II" : "I", 127, 252); }
+    if (false) { X.font = FONT(5.5); X.textAlign = "right"; X.fillStyle = ph2 ? (b.luc ? "#8fd4ff" : "#ff8a8a") : "#ffe07a"; X.fillText(ph2 ? "II" : "I", 127, 252); }
     X.fillStyle = "#c9a227"; X.textAlign = "center"; X.font = FONT(8);
-    X.fillText((b.bossName || BS[ci][n / 5 - 1]) + (two && !b.luc ? ` · Phase ${ph2 ? "II" : "I"}` : "") + (b.stagger > 0 ? " · STAGGERED" : ""), W / 2, 241);
+    X.fillText(sePlain((b.bossName || BS[ci][n / 5 - 1]) + (two && !b.luc ? ` · Phase ${ph2 ? "II" : "I"}` : "")) + (b.stagger > 0 ? " · STAGGERED" : ""), W / 2, 241);
   } else if (bosses.length > 1) {
     X.textAlign = "center"; X.fillStyle = "#c9a227"; X.font = FONT(7);
     X.fillText(BS[ci][n / 5 - 1], W / 2, 229);
@@ -1080,9 +1135,10 @@ function draw() {
       X.fillStyle = "#000b"; X.fillRect(150, y, 180, 9);
       X.fillStyle = "#e8c89a"; X.fillRect(151, y + 1, 178 * hpTrail(b, b.mh) / b.mh, 7);
       X.fillStyle = i ? "#7b3d9d" : "#a11"; X.fillRect(151, y + 1, 178 * Math.max(0, b.hp) / b.mh, 7);
-      X.fillStyle = "#d8c9a3"; X.fillText(b.bossName, W / 2, y + 7);
+      X.fillStyle = "#d8c9a3"; X.fillText(sePlain(b.bossName), W / 2, y + 7);
     });
   }
+  X.restore();
   });
 
   X.textAlign = "center";
@@ -1090,9 +1146,9 @@ function draw() {
     const lead = en.find(e => e.boss), label = lead ? (lead.bossTeam ? BS[ci][n / 5 - 1] : lead.bossName) : "";
     X.globalAlpha = Math.min(1, ban / 40);
     X.fillStyle = "#d8c9a3"; X.font = FONT(17);
-    inkText(boss ? "Boss · " + label : `Circle ${RM[ci]} · ${nm}`, W / 2, 88, 350);
+    inkText(boss ? "Boss · " + sePlain(label) : `Circle ${RM[ci]} · ${nm}`, W / 2, 88, 350);
     X.font = FONT(9);
-    inkText(boss ? `Phase ${lead?.form || 1} — defeat the guardian` : `Level ${n} of 10${goal ? " · " + GOAL_NAME[goal.k] : ""}`, W / 2, 104);
+    inkText(boss ? "Defeat the guardian" : `Level ${n} of 10${goal ? " · " + GOAL_NAME[goal.k] : ""}`, W / 2, 104);
     X.font = READ(10.5);
     if (n === 1) inkText(CL[ci], W / 2, 120, 350);
     X.globalAlpha = 1;
@@ -1120,6 +1176,7 @@ function draw() {
   drawToast();
 
   if (st === "dead") ov("THOU HAST FALLEN", daily ? `The day ends with ${num(daily.s)} points. ${goOn()} to go on` : mode === "endless" ? `The Grinding ends, the coins are kept. ${goOn()} to go on` : mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0}, the Embers are kept. ${goOn()} to go on` : `${goOn()} to retry this trial` + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
+  if (st === "dead" && deathLine) drawSay(deathLine, 1); // Argenti's last word, above the dimmed screen
 
   drawFade();
 }
@@ -1128,10 +1185,10 @@ function shakeView() {
   const sk = (SET.sk ? 1 : 0) * (SET.skInt ?? 1);
   X.translate((R() - 0.5) * sh * sk, (R() - 0.5) * sh * sk); sh = Math.max(0, sh - drawTicks);
 }
-function drawSay() {   // what the game says to the player, in two lines if one is too long
+function drawSay(text = msg, al = Math.min(1, mt / 14)) {   // what the game says to the player, in two lines if one is too long
   grow(W / 2, 192, () => {
-    X.textAlign = "center"; X.font = READ(10.5); X.fillStyle = "#f0cf78"; X.globalAlpha = Math.min(1, mt / 14);
-    const L = wrapText(msg, 340, READ(10.5)); L.forEach((s, i) => inkText(s, W / 2, 192 + (i - L.length + 1) * 12)); X.globalAlpha = 1;
+    X.textAlign = "center"; X.font = READ(10.5); X.fillStyle = "#f0cf78"; X.globalAlpha = al;
+    const L = wrapText(text, 340, READ(10.5)); L.forEach((s, i) => inkText(s, W / 2, 192 + (i - L.length + 1) * 12)); X.globalAlpha = 1;
   });
 }
 function drawToast() {

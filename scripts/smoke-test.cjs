@@ -3,13 +3,13 @@ vm.runInContext('SWD.hr = 1;', ctx);   // tests that swing at foes want every hi
 
 // Run simulation assertions inside VM context
 vm.runInContext(`
-  if (Object.keys(DIFFS).join() !== 'easy,normal,hard,extreme' || DIFF_ORDER.join() !== Object.keys(DIFFS).join()) {
-    throw new Error('Expected easy, normal, hard and extreme difficulties');
+  if ([...Object.keys(DIFFS)].sort().join() !== 'easy,extreme,hard,normal,supereasy' || [...DIFF_ORDER].sort().join() !== [...Object.keys(DIFFS)].sort().join() || DIFF_ORDER.join() !== 'supereasy,easy,normal,hard,extreme') {
+    throw new Error('Expected super easy, easy, normal, hard and extreme difficulties');
   }
   if (diff !== 'normal') throw new Error('Fresh slot should default to Normal, got ' + diff);
   load(1, 1, 0);
   const scale = {};
-  for (const d of DIFF_ORDER) {
+  for (const d of DIFF_ORDER.filter(x => x !== 'supereasy')) {   // Super Easy has its own test (supereasy-test.cjs)
     diff = d;
     const e = sp('imp', 300, 0, 0);
     scale[d] = e;
@@ -84,7 +84,7 @@ vm.runInContext(`
   // 4b. Boss stagger: no poise bar, damage never staggers a boss, only a parry does (duration by difficulty)
   {
     const secs = { easy: 2.0, normal: 1.5, hard: 1.2, extreme: 0.9 };
-    for (const d of DIFF_ORDER) {
+    for (const d of DIFF_ORDER.filter(x => x !== 'supereasy')) {   // Super Easy has its own test (supereasy-test.cjs)
       diff = d;
       load(5, 1, 0);
       const b = en.find(e => e.boss);

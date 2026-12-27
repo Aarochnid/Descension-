@@ -452,7 +452,7 @@ function staffUse() {
 }
 
 // ---------- Endless Grinding Mode ----------
-function endlessCap() { return Math.min(14, 5 + (endless ? endless.wave : 0)); }
+function endlessCap() { return Math.min(16, 6 + (endless ? endless.wave : 0)); }
 function endlessStart() {
   const stash = { lv, hp: p.hp, w: p.w, s: p.s, mode, ngp };
   endless = { wave: 1, kills: 0, gold0: p.gd, best: 0, stash, theme: lv % 5 === 0 ? Math.max(1, lv - 1) : lv, clearT: 0 };
@@ -478,7 +478,7 @@ function endlessWave() {
     say(`Wave ${w} — ${en.find(b => b.boss)?.bossName || "Echo"}`);
   } else {
     en = [];
-    const total = Math.min(36, 4 + Math.ceil(w * 1.4)), first = Math.min(total, endlessCap());
+    const total = Math.min(40, 5 + Math.ceil(w * 1.6)), first = Math.min(total, endlessCap());
     const spawn = () => {
       const np = ci > 0 && R() < 0.5 ? npPickType(ci) : null, x = 260 + R() * (LW - 360);
       const t = np || (R() < 0.5 ? "imp" : R() < 0.6 ? "brute" : "wraith");

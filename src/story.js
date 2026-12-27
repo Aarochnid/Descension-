@@ -10,7 +10,7 @@ function taleLoad() {
 }
 function taleSave() { sSet(slotKey("inf_story"), JSON.stringify(tale)); }
 function taleReset(all) { const seen = tale.s; tale = taleNew(); if (!all) tale.s = seen; taleSave(); }   // a new descent: everybody is met again
-const taleOn = () => mode === "descent" && !daily;
+const taleOn = () => mode === "descent" && !daily && !seOn();
 const taleWant = k => (SET.story ?? 1) === 2 || (SET.story ?? 1) === 1 && !tale.s[k];
 
 // ---------- the guardians ----------
@@ -196,6 +196,7 @@ const taleTally = () => { const v = Object.values(tale.d); return { m: v.filter(
 
 // ---------- before and after a guardian ----------
 function tellBefore(nx, then) {   // the way into trial nx
+  if (seOn() && nx === 90 && mode === "descent") { seBossScene(then); return; }
   const g = nx % 10 === 5 ? 0 : nx % 10 === 0 ? 1 : -1, bi = (((nx - 1) / 10) | 0) * 2 + g;
   if (g < 0 || !taleOn() || !taleWant("b" + bi)) { if (st === "title") then(); else triggerTransition(then); return; }
   const go = () => { playScene(shotsBefore(bi), () => { tale.s["b" + bi] = 1; taleSave(); taleTold = bi; then(); }); scene.ci = bi >> 1; scene.song = "g" + bi; };

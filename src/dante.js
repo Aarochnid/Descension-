@@ -216,8 +216,9 @@ function dtDraw(c, q, still) {
   lcLine(c, [S[0] - 7, S[1] + 6, S[0] + 7, S[1] + 5.5, S[0] + 9.5, S[1] + 1.5], DT.red[1], 1.3);
   lcLine(c, [S[0] - 8, S[1] + 2.6, S[0] + 7.6, S[1] + 2.6], DT.cloak[0], 0.8);
   if (DT.on) DT.on(c, { S, H, head, hm, wob, flow }, 0);
-  // hood: tall, pointed, curving back at the tip; the face is only an ember in the dark
-  {
+  // hood: tall, pointed, curving back at the tip; the face is only an ember in the dark (a cloak with a bare head, src/skins2.js, takes it off)
+  if (DT.bare) dtBare(c, { S, H, head, hm, wob, flow });
+  else {
     const hb = q.hoodBack || 0, hx = head[0], hy = head[1], tip = [hx - 5 - hb * 10, hy - 20];
     lcPoly(c, [hx - 5, hy + 5.5, hx - 6.6, hy - 1.5, hx - 4.4, hy - 8, tip[0], tip[1], hx + 1.2, hy - 9.5, hx + 4.8, hy - 4, hx + 5.6, hy + 2.5, hx + 3, hy + 6], DT.cloak[1]);
     lcPoly(c, [hx - 5, hy + 5.5, hx - 6.6, hy - 1.5, hx - 4.4, hy - 8, tip[0], tip[1], hx - 2.6, hy - 6, hx - 3, hy + 3], DT.cloak[0]);
@@ -253,11 +254,14 @@ function dtFront(c, q) {
   lcPoly(c, [-10, S[1] + 2, -5, S[1] - 3.5, -2, S[1] - 3.5, -3, S[1] + 6.5, -7, S[1] + 6], DT.cloak[0]);
   lcLine(c, [-10, S[1] + 2, -7, S[1] + 6, 0, S[1] + 7.5, 7, S[1] + 6, 10, S[1] + 2], DT.red[1], 1.3); lcLine(c, [2, S[1] - 3.5, 5, S[1] - 3.5, 10, S[1] + 2], DT.cloak[2], 0.9);
   lcPoly(c, [-5, S[1] - 4.4, 5, S[1] - 4.4, 5.6, S[1] - 0.6, 0, S[1] + 1.6, -5.6, S[1] - 0.6], DT.scarf[1]); lcLine(c, [-5, S[1] - 4.4, 5, S[1] - 4.4], DT.scarf[2], 0.8);   // the scarf round his neck
+  if (DT.bare) dtBare(c, { S, H, head: [hx, hy], hm: [-8.6 - f, 8.6 + f, hem - 4], wob: () => 0, flow: 0, front: 1 });
+  else {
   lcPoly(c, [hx - 6.4, hy + 5, hx - 6.6, hy - 3, hx - 4, hy - 9.5, hx - 0.8, hy - 20, hx + 3.8, hy - 9.5, hx + 6.6, hy - 3, hx + 6.4, hy + 5, hx, hy + 7.6], DT.cloak[1]);   // the hood
   lcPoly(c, [hx - 6.4, hy + 5, hx - 6.6, hy - 3, hx - 4, hy - 9.5, hx - 0.8, hy - 20, hx - 1.6, hy - 8, hx - 4, hy + 2], DT.cloak[0]); lcLine(c, [hx - 0.8, hy - 20, hx + 3.8, hy - 9.5, hx + 6.6, hy - 3], DT.cloak[2], 0.9);
   lcPoly(c, [hx, hy - 7, hx + 3.8, hy - 3, hx + 3.8, hy + 2.4, hx, hy + 6, hx - 3.8, hy + 2.4, hx - 3.8, hy - 3], "#020103");
   for (const s of [-1.7, 1.7]) { lcDot(c, hx + s, hy - 0.2, 0.9, DT.eye); lcDot(c, hx + s, hy - 0.2, 1.7, DT.eye + "33"); }
-  if (DT.on) { const A = { S, H, head: [hx, hy], hm: [-8.6 - f, 8.6 + f, hem - 4], wob: () => 0, flow: 0 }; DT.on(c, A, 0); DT.on(c, A, 1); }
+  }
+  if (DT.on) { const A = { S, H, head: [hx, hy], hm: [-8.6 - f, 8.6 + f, hem - 4], wob: () => 0, flow: 0, front: 1 }; DT.on(c, A, 0); if (!DT.bare) DT.on(c, A, 1); }
 }
 
 // state, frame and style -> cached sprite (hand position attached)

@@ -505,7 +505,7 @@ function cerPool(hz) {
 // Phase II, attack 3: the lunge ends with Dante in the middle jaws. Only a dodge avoids it (roll, jump or distance); a parry does not help.
 function cerDevour(e) {
   const fwd = (p.x - e.x) * e.f;
-  if (fwd > -16 && fwd < 112 && Math.abs(p.y - e.y) < 40 && p.inv <= 0 && p.hp > 0 && !p.grab) {
+  if (fwd > -70 && fwd < 112 && Math.abs(p.y - e.y) < 40 && p.inv <= 0 && p.hp > 0 && !p.grab) {
     p.grab = { e, cer: 1, dev: 1, t: 0, prog: 0, max: 200, gain: 11 * (DIFFS[diff].grabEase || 1), decay: 0.5, taps: 0, pop: 0 };
     p.atk = 0; p.roll = 0; p.plunge = 0; p.parry = 0; p.guard = 0; p.hs = 0;
     SFX.hurt(); SFX.roar(); sh = Math.max(sh, 10); hitstop = Math.max(hitstop, 4);
@@ -657,6 +657,9 @@ function stepCer(e, dx, ad) {
   e.asp = e.rg ? 0.85 : 1;
   if (e.cfx && e.cfx.t > 0) e.cfx.t--;
   if (e.ent) { cerEntrance(e); return; }
+  // Stay beneath him for three seconds and he eats you: the lunge of the second form, now in both forms
+  if (Math.abs(p.x - e.x) < 64 && Math.abs(p.y - e.y) < 70 && p.hp > 0) e.under = (e.under || 0) + 1; else e.under = Math.max(0, (e.under || 0) - 2);
+  if (e.under >= 180 && !e.mv && !p.grab) { e.under = 0; e.cmb = ["devour"]; e.cn = 0; e.rec = 0; e.tn = 0; }
   if (e.feed > 0 && e.mv === "feed") e.feed = Math.max(1, e.feed - 1);
   if (e.mv) { cerMove(e, dx, ch); return; }
 

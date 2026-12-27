@@ -18,7 +18,7 @@ const RELIC = {
     lines: ["Slightly higher base damage (+4%)", "Attack speed +2%", "+30% gold drops", "Every 5 hits: 10% chance to turn the foe to gold (2 s, bosses 1 s)", "Lifesteal chance -1%, healing -1%", "Hit Rate -11%"]
   },
   cerberus: {
-    n: "Cerberus Tooth", boss: "Cerberus (Phase 2)", how: "Defeat Cerberus, Phase 2", c: "#8ee020", fx: ["#143a06", "#7ad020", "#e4ff90"],
+    n: "Cerberus Tooth", boss: "Cerberus (second form)", how: "Defeat the second form of Cerberus", c: "#8ee020", fx: ["#143a06", "#7ad020", "#e4ff90"],
     mod: { dmg: -1.2, hr: 0, lsc: 4, lsh: 12 },
     lines: ["25% on hit: Acidic damage for 3 s", "5% on hit: Acid Spray around the foe", "Lifesteal chance +4%, healing +12%", "Base damage -1.2%"]
   },
@@ -28,7 +28,7 @@ const RELIC = {
     lines: ["5 hits on one foe ignite it for 5 s", "20% per slash: medium-range extension", "Attack speed +1.5%", "Hit Rate -12.3%", "Cannot burn foes that are immune to fire"]
   },
   argenti: {
-    n: "Crimson Thorned Flesh", boss: "Filippo Argenti (Phase 3)", how: "Defeat Filippo Argenti, Phase 3", c: "#c02038", fx: ["#3a0610", "#b01a30", "#ff8a94"],
+    n: "Crimson Thorned Flesh", boss: "Filippo Argenti (final form)", how: "Defeat Filippo Argenti in his final form", c: "#c02038", fx: ["#3a0610", "#b01a30", "#ff8a94"],
     mod: { dmg: 5, as: -1.5, hr: -7.5, lsc: 10, lsh: 16 },
     lines: ["Base damage +5%", "10% on hit: Bleeding for 7 s", "25.7% per slash: high-medium-range extension", "Lifesteal chance +10%, healing +16%", "Attack speed -1.5%", "Hit Rate -7.5%"]
   },

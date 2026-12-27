@@ -41,7 +41,7 @@ function npPickType(c) {
 function npSpawn(t, x, forceVar, elite) {
   const T = NP[t], ngm = 1 + ngp * 0.35, df = DIFFS[diff];
   const m = (1 + ci * 0.26) * ngm * df.enemyHp * (elite ? 1.8 : 1) * NB_HP;
-  const dm = NB_DM * T.dm * (1 + ci * 0.12) * (1 + ngp * 0.25) * (df.dmgIn || 1) * (elite ? 1.25 : 1);
+  const dm = NB_DM * T.dm * (1 + ci * NB_DM_CIRC) * (1 + ngp * 0.25) * (df.dmgIn || 1) * (elite ? 1.25 : 1);
   const vi = forceVar >= 0 ? forceVar : (t === "wrath" ? (R() < 0.55 ? 0 : 1) : t === "golden" ? (R() * 3 | 0) : (R() * T.vars | 0));
   const poise = T.poise * (1 + ci * 0.15) * df.enemyPoise * (elite ? 1.5 : 1);
   const e = {

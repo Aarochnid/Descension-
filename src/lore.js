@@ -116,11 +116,24 @@ var LORE = [
 "h": "Defeat Homer"
 },
 {
+"id": "cae",
+"g": "Circle I · Limbo",
+"t": "Julius Caesar",
+"p": [
+"Conqueror, dictator, and the lover of a queen. Rome called him a god, and then answered him with knives on the Ides of March. In Limbo he is only a soldier who will not sit down. He wanders the grey halls with his spear, searching for Cleopatra, and he never learns that the way to her is down."
+],
+"u": {
+"cae": 1
+},
+"h": "A secret of Limbo"
+},
+{
 "id": "b2",
 "g": "Circle II · Lust",
 "t": "Cleopatra",
 "p": [
-"The queen who ruled men with desire and an iron will beneath it. Her whip was her scepter, and Rome's generals knelt to it. In Hell she is a gatekeeper to Minos, drawing the weak toward the bench with her dance. Hers is the sin of using love as a weapon. She does not truly want Dante; she wants to be wanted, and she has never been able to tell the two apart."
+"The queen who ruled men with desire and an iron will beneath it. Her whip was her scepter, and Rome's generals knelt to it. In Hell she is a gatekeeper to Minos, drawing the weak toward the bench with her dance. Hers is the sin of using love as a weapon. She does not truly want Dante; she wants to be wanted, and she has never been able to tell the two apart.",
+"Down in Lust, she still waits for her king."
 ],
 "u": {
 "b": 2

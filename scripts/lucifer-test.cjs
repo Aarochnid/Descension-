@@ -36,13 +36,15 @@ vm.runInContext(`{
 
   // ---- Attack 1: Triple Light Beams ----
   m = fresh(); go(m, 'beams'); const beams = new Set();
-  for (let f = 0; f < 220; f++) { st = 'play'; keep(); step(); for (const o of pj) if (o.pk === 'lbeam') beams.add(o); }
+  for (let f = 0; f < 220; f++) { st = 'play'; keep(); step(); for (const o of pj) if (o.pk === 'lhz') beams.add(o); }
   ok(beams.size === 3, 'three light beams: ' + beams.size);
-  m = fresh(); p.x = 200; lcBeam(m); let o = pj.find(b => b.pk === 'lbeam');
-  ok(o && o.np && o.nr && o.vx < 0 && o.dm >= m.dm * 0.7, 'beam: high damage, unparryable, jump-only, toward Dante');
-  o.x = 215; p.parry = 10; run(8, () => { p.parry = 10; }); ok(p.hp < 400, 'a parry does not stop a beam');
-  m = fresh(); p.x = 200; lcBeam(m); pj[0].x = 215; run(8, () => { p.inv = 0; p.roll = 5; }); ok(p.hp < 400, 'a roll does not clear a beam');
-  m = fresh(); p.x = 200; lcBeam(m); pj[0].x = 215; run(10, () => { p.y = G - 40; p.vy = 0; }); ok(p.hp === 400, 'jumping clears a beam');
+  const beamAt = (fn) => { m = fresh(); p.x = 200; p.y = G; lcBeam(m); const o = pj.find(b => b.pk === 'lhz'); let f = 0; run(70, () => { f++; p.inv = 0; fn(f, o); }); return o; };
+  let o = beamAt(() => {}); ok(o && o.np && o.nr && o.hz && o.dm >= m.dm * 0.7, 'beam: high damage, unparryable, horizontal'); ok(p.hp < 400, 'a standing player is hit: ' + p.hp);
+  ok(o.y > G - 30 && o.y < G - 8, 'the beam lies just above the floor: ' + o.y);
+  beamAt(() => { p.parry = 10; }); ok(p.hp < 400, 'a parry does not stop a beam');
+  beamAt(() => { p.roll = 5; }); ok(p.hp < 400, 'a roll does not clear a beam');
+  beamAt((f) => { if (f > 24) { p.y = G - 75; p.vy = 0; } }); ok(p.hp === 400, 'jumping clears a beam: ' + p.hp);
+  m = fresh(); p.x = 200; p.y = G; lcBeam(m); const bo = pj.find(b => b.pk === 'lhz'); p.y = G - 60; run(18, () => { p.y = G - 60; p.vy = 0; }); ok(Math.abs(bo.y - (G - 16)) < 0.01, 'the beam does not follow him: ' + bo.y);
   console.log('Attack 1 Triple Light Beams -> ok');
 
   // ---- Attack 2: Flaming Sword Slash ----

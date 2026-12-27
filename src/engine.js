@@ -72,7 +72,7 @@ try {
 let slotIdx = +sGet("inf_slot", 0) || 0;
 const slotKey = base => slotIdx === 0 ? base : `${base}_s${slotIdx}`;
 
-const NB_HP = 1.35, NB_DM = 1.25;   // non-boss balance: few foes, each of them worth a fight (bosses are untouched)
+const NB_HP = 1, NB_DM = 0.75, NB_DM_CIRC = 0.07;   // non-boss balance: softer foes, a few more of them (bosses are untouched)
 const FEW = 2.6;                    // how much more each of them leaves behind than when they came in crowds
 const chainPay = k => k < 2 ? 0 : [13, 18, 25][k - 2] || 10 * FEW;   // coins for the k-th kill of a chain: as much as that stretch of a chain through a crowd FEW times as large used to bring (3, 4 and so on, up to 10 for each)
 let qm = 0, sw = 0, vg = null, vgn = 0, st = "title", lv = 1, ci = 0, n = 1, boss = 0, LW = 480, cam = 0;
@@ -262,7 +262,7 @@ function sp(t, x, forceVar = -1, elite = 0) {
   const T = ET[t], ngm = 1 + ngp * 0.35;
   const difficulty = DIFFS[diff];
   const m = (1 + ci * 0.26) * ngm * difficulty.enemyHp * (elite ? 1.8 : 1) * NB_HP;
-  const dm = NB_DM * T.dm * (1 + ci * 0.12) * (1 + ngp * 0.25) * (DIFFS[diff]?.dmgIn || 1) * (elite ? 1.25 : 1);
+  const dm = NB_DM * T.dm * (1 + ci * NB_DM_CIRC) * (1 + ngp * 0.25) * (DIFFS[diff]?.dmgIn || 1) * (elite ? 1.25 : 1);
   const vi = forceVar >= 0 ? forceVar : (R() * 4 | 0);
   const poise = T.poise * (1 + ci * 0.15) * (vi === 1 && t === "brute" ? 1.6 : 1) * difficulty.enemyPoise * (elite ? 1.5 : 1);
   const e = {
@@ -317,6 +317,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
 
 function load(i, full, kp) {
   if (scene) sceneOff();
+  deathLine = "";
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : dailyLen() || 1300 + i * 50;
   en = []; dr = []; pj = []; fx = []; portals = []; decals = []; bodies = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = []; vioDead = []; gerDead = []; malDead = []; antDead = []; antMd = null; lucDead = []; lucMd = null; lucFlash = 0; lucBoom = []; p.bld = 0;
@@ -375,6 +376,7 @@ function load(i, full, kp) {
   goalBegin();
   soulPlace(); taleTold = -1; taleOver = 0;
   st = "play";
+  seSync(); caeLoad(); achLoad(); alLoad();
   if (typeof showTitle === "function") document.getElementById("title").hidden = true;
 }
 
@@ -393,6 +395,9 @@ function rushRecord() {
 }
 
 function startBossRush(startIdx = 0) {
+  if (startIdx === 20) { alRush(); return; }   // the third secret guardian
+  if (startIdx === 19) { achRush(); return; }   // the second secret guardian
+  if (startIdx === 18) { caeRush(); return; }   // the secret guardian, once found
   mode = "bossrush";
   bossRushIdx = startIdx;
   rushT = 0;
@@ -434,6 +439,7 @@ function staggerBoss(e, d) {
 
 function hit(e, d, cr, kbMult = 1, stunBonus = 1) {
   if (e.dead || e.ghost) return;
+  if (e.ach && achParryHit(e)) return;   // Achilles' Special (src/achilles.js)
   if (!e.boss && !e.hot) foeWake(e);
   if (e.nm) d = namedHurt(e, d);
   if (buffOn("fury")) d *= 1.25;
@@ -442,9 +448,10 @@ function hit(e, d, cr, kbMult = 1, stunBonus = 1) {
     say("You interrupt Cerberus feeding!");
     unlockAch("cerberus_int");
   }
-  const dmgOut = d * (DIFFS[diff]?.dmgOut || 1) * (1 + boonCount("fury") * 0.18) * (kitHit ? 1 : kitWeaponMul()) * (e.stagger > 0 ? 1.5 : 1) * (e.ant ? ANT_DR : 1) * (e.blk > 0 ? 0.35 : 1); // Tough Skin: Antaeus takes reduced damage
+  const dmgOut = d * (DIFFS[diff]?.dmgOut || 1) * (1 + boonCount("fury") * 0.18) * (kitHit ? 1 : kitWeaponMul()) * (e.stagger > 0 ? 1.5 : 1) * (e.ant ? ANT_DR : 1) * (e.blk > 0 ? 0.35 : 1) * (e.arg === 3 ? 1.1 : 1); // Tough Skin: Antaeus takes reduced damage. Violence's Argenti takes 10% more
   const finalD = Math.max(1, Math.round(dmgOut));
   e.hp -= finalD;
+  if (e.alx && e.form === 1) e.hp = Math.max(Math.floor(e.mh * 0.4), e.hp); // one blow cannot take horse and man
   if (e.nx && e.orb && e.hp > 0) npOrbHit(e); // striking the Illusionist's orb ends the illusion
   if (e.luc && e.ph === 1 && e.hp < e.mh * 0.5) e.hp = Math.floor(e.mh * 0.5); // layer 1 ends exactly at the transformation
   if (e.luc && e.cl) lcCloneEnd(e, 1); // the real Lucifer was struck: the clones vanish harmlessly
@@ -490,6 +497,9 @@ function kill(e) {
   if (e.lcl) { lucCloneDie(e); return; } // a Lucifer clone explodes (src/lucifer.js)
   if (e.nm && namedKill(e)) return;
   if (e.mal && malKillGuard(e)) return; // a blow that would end the first Malacoda before he calls his kin does not (src/malacoda.js)
+  if (e.ach) { achDeath(e); return; }   // the second secret guardian: no spoils (src/achilles.js)
+  if (e.alx) { alDeath(e); return; }   // Alexander (src/achilles.js)
+  if (e.cae) { caeDeath(e); return; }   // the secret guardian leaves nothing but his lore (src/caesar.js)
   e.dead = 1;
   if (e.nx) npDeath(e);
   if (e.mal) malDeath(e);
@@ -679,6 +689,7 @@ function blow(e, mult, isPlunge, o) {
 
 // o (optional): { np: ignore the parry window, kb: knockback scale, inv: i-frames granted after the hit }
 function hurt(d, s, o) {
+  if (seOn()) return;
   if (p.inv > 0 || p.hp <= 0) return;
   if (buffOn("iron")) d *= 0.7;
 
@@ -737,6 +748,7 @@ function hurt(d, s, o) {
 }
 
 function stepP() {
+  if (seOn() && seStepP()) return;
   const l = keyAct("left"), r = keyAct("right"), on = (p.y >= G && !pitAt(p.x)) || !!p.onL;
   const pace = (buffOn("haste") ? 1.25 : 1) * (p.gold > 0 ? 0.58 : 1) * (p.chill > 0 ? 0.65 : 1) * (1 + boonCount("fleet") * 0.15) * arenaPace() * goalPace();
   if (p.gold > 0) p.gold--;
@@ -758,6 +770,7 @@ function stepP() {
   if (on) { p.coyote = 7; p.djUsed = 0; p.adUsed = 0; }
   else if (p.coyote > 0) p.coyote--;
   if (p.jbuf > 0) p.jbuf--;
+  if (p.kneel > 0) { alKneelStep(); return; }
   stepMoves(on);
   if (p.grab && stepGrab()) return;
   if (p.fin) { if (stepFin()) return; }
@@ -929,6 +942,9 @@ function cancelBossMove(e) {
   if (e.fur) furCancel(e);
   if (e.ger) gerCancel(e);
   if (e.mal) malCancel(e);
+  if (e.cae) caeCancel(e);
+  if (e.alx) alCancel(e);
+  if (e.ach) achCancel(e);
   if (e.ant) antCancel(e);
   if (e.luc) lucCancel(e);
   if (e.mnt || e.nes) vioCancel(e);
@@ -987,6 +1003,10 @@ function stepE(e) {
   const chillMult = e.chill > 0 ? 0.6 : 1;
   if (e.nx) { stepNpc(e, dx, ad); return; } // circle NPCs (src/npcs.js)
 
+  if (e.ach) { stepAch(e, dx, ad); return; } // Achilles (src/achilles.js)
+  if (e.alx) { stepAl(e, dx, ad); return; } // Alexander (src/achilles.js)
+  if (e.cae) { stepCae(e, dx, ad); return; } // Julius Caesar (src/caesar.js)
+
   if (e.boss) {
     if (e.gl > 0) { e.gl--; if (!p.roll) p.x += Math.sign(e.x - p.x) * 1.1; if (e.gl % 6 === 0) burst(p.x, p.y - 20, 2, e.a); }
     if (e.bi === 7 && e.mid === 1 && e.form === 1 && e.hp <= e.mh * 0.5) {
@@ -1005,6 +1025,7 @@ function stepE(e) {
       e.dm = Math.round(e.dm * 1.2); e.chg = 0; e.y = G; e.vy = 0;
       argInit(e, 3);
       e.mh = Math.round(e.mh * DIFFS[diff].bossHpArg / DIFFS[diff].bossHp); // Argenti's health follows his own, smaller difficulty scaling
+      e.mh = Math.round(e.mh * 0.8); // Phase III: 20% less health, as he is extremely agile
       e.hp = e.mh; e.stagger = 0; e.rg = 0; e.sm = 0; // Argenti takes over at full health
       sh = 14; hitstop = 8; SFX.phase();
       burst(e.x, e.y - 22, 40, "#c22");
@@ -1120,12 +1141,43 @@ function stepE(e) {
 // Each move is a table of sprite-frame durations (4-5 frames), per-frame motion and strike events.
 // Combos chain moves; later moves in a combo have shorter wind-ups, and Argenti rests between combos.
 const argClamp = x => Math.max(14, Math.min(LW - 14, x));
-const argDm = (e, m) => e.dm * m * (e.arg === 3 ? 0.82 : 1);
+const argDm = (e, m) => e.dm * m * (e.arg === 3 ? 0.72 : 1);
+
+// ----- Violence: what Argenti says while he fights. Text only, through say(); nothing waits for it. -----
+const ARG_TALK = [
+  "You left me on that bridge. You didn't even look back.",
+  "I shod my horse in silver. Who were you? A headsman's whelp!",
+  "Get up, Dante. I'm not finished hating you.",
+  "Once was enough for you. It won't be enough for me.",
+  "I'll kill you a hundred times, and then a hundred more.",
+  "She would never have chosen you. Never!",
+  "All of Hell to run through, and you still couldn't outrun me."
+];
+const ARG_LAST_WORD = "At last. I've won. Lie there, upstart. You were never my equal.";
+let argSaid = -1;       // the last line used, so it is never said twice running
+let deathLine = "";     // shown over the death screen (src/render.js)
+const argWait = () => 360 + ((Math.random() * 241) | 0); // 6-10 s. Math.random, so the fight's own dice are not disturbed
+
+function argTalk(e) {
+  if (p.hp <= 0 || --e.talkT > 0) return;
+  if (mt > 0) { e.talkT = 60; return; }                                      // never talk over a message already on screen
+  if (Math.random() < 0.35) { e.talkT = argWait(); return; }                 // sometimes he says nothing
+  let i = (Math.random() * (ARG_TALK.length - (argSaid < 0 ? 0 : 1))) | 0;
+  if (argSaid >= 0 && i >= argSaid) i++;
+  argSaid = i; say(ARG_TALK[i]); mt = 180;
+  e.talkT = mt + argWait();                                                  // the gap is counted from when the line leaves
+}
+
+// Dante has died (and nothing saved him): if Violence's Argenti is still standing, he has the last word.
+function argLastWord() {
+  deathLine = en.some(e => e.boss && e.arg === 3 && !e.dead) ? ARG_LAST_WORD : "";
+  if (deathLine) mt = 0;
+}
 
 function argInit(e, ph) {
   Object.assign(e, { arg: ph, w: 22, h: 42, mv: 0, cmb: 0, cn: 0, rec: ph === 1 ? 50 : 36, hid: 0, am: "idle", af: 0, mhit: 0, apT: 0, lc: -1,
     pry: 0, dgi: 0, dfc: ph === 1 ? 0 : (ph === 2 ? 90 : 60), dfcP: 0, dfcD: 0, dfn: 0, dfT: 0, tire: 0, rqT: -1, rqK: 0, seen: p.aid | 0,
-    pfx: 0, az: null, afx: 0, hov: 0, hy: G, rr: 0, coilCd: 240, jsCd: 200 });
+    pfx: 0, az: null, afx: 0, hov: 0, hy: G, rr: 0, coilCd: 240, jsCd: 200, talkT: 300 + ((Math.random() * 180) | 0) });
 }
 
 function argFx(e, reach) {
@@ -1227,7 +1279,13 @@ const argFan = (e, count) => {
     pj.push({ x: e.x + e.f * 10, y: oy, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 3.2, dm: argDm(e, 0.55), l: 170, rw: 9, pk: "blood", ar: 1 });
   }
 };
-const argSpike = (x, dl, m, e) => pj.push({ x: argClamp(x), y: G - 30, vx: 0, vy: 0, dm: argDm(e, m), l: dl + 42, rw: 11, dl, col: 1, pk: "blood", ar: 1 });
+const argSpike = (x, dl, m, e) => pj.push({ x: argClamp(x), y: G - 30, vx: 0, vy: 0, dm: argDm(e, m), l: dl + 42, n: dl + 42, rw: 11, dl, col: 1, pk: "thornroot", ar: 1 }); // n: starting life, for the drawn root's rise
+// Violence: one red crescent wave, slashed at Dante. It can be parried back or dodged, like the bolts it replaces.
+const argSlash = e => {
+  argFx(e, 40); SFX.cast("blood");
+  const oy = G - 30, aim = Math.atan2(p.y - 26 - oy, p.x - e.x);
+  pj.push({ x: e.x + e.f * 10, y: oy, vx: Math.cos(aim) * 3.2, vy: Math.sin(aim) * 3.2, dm: argDm(e, 0.55), l: 170, rw: 19, pk: "thornarc", ar: 1 });
+};
 
 // p: pose; fr: frame durations; hit: first strike frame (wind-up frames before it show the "!" marker);
 // mv: forward px/frame; sq: per-frame [pose, frame] override; cy: cycle N frames; gap: preferred start distance.
@@ -1252,7 +1310,7 @@ const ARG_M = {
   leapslam: { sq: [["air", 0], ["air", 2], ["chop", 3], ["chop", 4]], fr: [14, 999, 10, 14], hit: 1, air: 1,
               ev: { 1: e => { e.vy = -9.5; e.vx = Math.max(-4.8, Math.min(4.8, (p.x - e.x) / 38)); SFX.roar(); } },
               land: e => { argFx(e, 50); argHit(e, 50, 1.1, 1); argGround(e, 0.7); sh = 9; } },
-  crescent: { p: "cast", fr: [16, 10, 8, 14], hit: 2, ev: { 2: e => argFan(e, e.arg === 3 ? 5 : 3) } },
+  crescent: { p: "cast", fr: [16, 10, 8, 14], hit: 2, ev: { 2: e => e.arg === 3 ? argSlash(e) : argFan(e, 3) } },
   thornsweep: { p: "slash", fr: [16, 8, 4, 6, 12], hit: 2, gap: 64, mv: [-0.8, 0, 2.6, 2, 0],
                 ev: { 2: e => { e.rr = argReach(e, 76, 1.45); argFx(e, e.rr); argHit(e, e.rr, 1.0); SFX.cast("blood"); argSpike(e.x + e.f * 60, 14, 0.7, e); argSpike(e.x + e.f * 96, 22, 0.7, e); } },
                 ft: { 3: e => argHit(e, e.rr || 76, 1.0) } },
@@ -1337,7 +1395,7 @@ function argThreat(e, margin, plunge) {
 function argDefStart(e, kind) {
   const D = ARG_DEF[e.arg];
   if (!D || !kind || !argNeutral(e) || e.dfc > 0 || e.tire > 0) return;
-  if (kind === "parry") { e.pry = D.stance; e.dfcP = D.cdP; e.pfx = D.stance + 12; argBegin(e, "parry"); } // pfx: how long the parry tell stays on screen
+  if (kind === "parry") { e.pry = D.stance; e.dfcP = D.cdP; e.pfx = D.stance + (e.arg === 3 ? 24 : 12); argBegin(e, "parry"); } // pfx: how long the parry tell stays on screen
   else { e.dgi = 11; e.dfcD = D.cdD; argBegin(e, e.arg === 3 ? "vanish" : "dodge"); }
   e.dfc = D.lock; e.dfT = 0; e.dfn = (e.dfn || 0) + 1;
   if (e.dfn >= D.lim) { e.tire = D.tired; e.dfn = 0; } // worn out: Dante gets a clean window
@@ -1439,6 +1497,7 @@ function argMove(e, dx, ch) {
   e.am = sq[0]; e.af = sq[1];
   if (M.cy && M.cy[i]) e.af = (e.mt / 5 | 0) % M.cy[i];
   if (air) { e.am = "air"; e.af = e.vy < -3 ? 1 : e.vy < 3 ? 2 : 3; }
+  if (e.arg === 3 && e.mv === "crescent") { e.am = "slash"; e.af = [0, 1, 3, 4][i]; } // Violence swings the blade for it
   e.wu = tel ? 2 : 0;
   const v = M.mv && M.mv[i];
   if (v) e.x = argClamp(e.x + e.f * v * ch);
@@ -1455,6 +1514,7 @@ function stepArg(e, dx, ad) {
   if (e.az && --e.az.t <= 0) e.az = null;
   if (e.coilCd > 0) e.coilCd--;
   if (e.jsCd > 0) e.jsCd--;
+  if (e.arg === 3) argTalk(e);
   if (e.hov) { // jump slash: he hangs in the air, drifting over Dante
     e.y += (e.hy - e.y) * 0.18; e.vy = 0;
     e.x = argClamp(e.x + Math.max(-1.8, Math.min(1.8, (p.x - e.x) * 0.05)));
@@ -2260,6 +2320,7 @@ function step() {
   if (st !== "play") {
     if (st === "win") winTimer++;
     if (st === "dead" && !deadT && (runDeath() || soulRescue())) return;
+    if (st === "dead" && !deadT) argLastWord();
     if (st === "dead") { if (endless && !deadT) endless.diedAt = tm; }
     if (st === "dead") deadT++;
     if (pr("Enter") && !modalMode) {
@@ -2384,7 +2445,7 @@ function step() {
       return 1;
     }
 
-    if (!(o.ar && p.stg > 0) && Math.abs(o.x - p.x) < o.rw + 4 && (o.col || (o.y > p.y - 52 && o.y < p.y + 4))) {
+    if (!(o.ar && p.stg > 0) && (o.hz ? Math.abs(o.y - (p.y - 20)) < o.rw + 16 : Math.abs(o.x - p.x) < o.rw + 4) && (o.col || (o.y > p.y - 52 && o.y < p.y + 4))) {
       if (o.pk === "aboulder" && p.parry > 0 && p.inv <= 0) { hurt(o.dm, 0, { nost: 1 }); antBoulderBreak(o, 1); return 0; } // a parry shatters the boulder: no reflect, no stagger
       if (p.parry > 0 && !o.col && !o.gv && !o.np) {
         o.ref = 1;
@@ -2411,12 +2472,13 @@ function step() {
     return 1;
   });
 
+  caeTick(); achTick(); alTick();
   stepFx();
   stepWeather();
 
   stepReinforce();
 
-  if (mode !== "endless" && goalOpen()) {
+  if (mode !== "endless" && !AL.on && goalOpen()) {
     if (!gate) {
       gate = 1;
       if (!goal || goal.k === "slay") say("The gate opens…");
