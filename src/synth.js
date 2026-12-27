@@ -210,6 +210,22 @@ const SYNTH = function () {
   };
   function* air(kind) { const q = AIR[kind], d = new Float32Array(((q.len + 0.6) * q.S) | 0); yield* q.mk(d, q.S, rnd(kind.length * 31 + kind.charCodeAt(0))); return { d: even(ring(d, q.S, 0.6), q.S, 0.16), sr: q.S, loop: 1 }; }
 
+  // ---------- thunder ----------
+  // The crack of the bolt, then the same clap again and again from farther up the cloud, each darker than the last. v: 0 and 1 close by, 2 far away
+  function* thunder(v) {
+    const S = 16000, d = new Float32Array((v > 1 ? 6 : 5.4) * S | 0), r = rnd(v * 17 + 5), claps = [];
+    for (let i = 0; i < 15; i++) { const at = v > 1 ? 0.25 + i * 0.27 + r() * 0.16 : i ? 0.1 + Math.pow(i / 15, 1.25) * 3.6 + r() * 0.12 : 0.03; claps.push([Math.max(0, at), (0.55 + r() * 0.4) * Math.exp(-at * (v > 1 ? 0.32 : 0.55)), 0.16 + (r() + 1) * 0.22]); }
+    let a = 0, b = 0, c = 0, env = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / S; if (!(i & 15)) { let e = 0; for (const [at, g, l] of claps) if (t > at) e += g * Math.min(1, (t - at) / 0.025) * Math.exp(-(t - at) / l); env += (e - env) * 0.3; }
+      const k = v > 1 ? 0.045 : 0.05 + 0.3 * Math.exp(-t * 2.6), n = r(); a += (n - a) * k; b += (a - b) * k; c += (b - c) * 0.004;   // darker and darker; c: what is too low to hear
+      d[i] = (b - c) * env * 3 / Math.sqrt(k); if (!(i & 8191)) yield;
+    }
+    if (v < 2) { const hi = biq("hp", 1500, 0.7, S); for (const [at, g, l] of [[0, 1, 0.018], [0.045 + v * 0.02, 0.8, 0.03], [0.11, 0.55, 0.05], [0.19 + v * 0.03, 0.3, 0.09]]) for (let i = 0, o = at * S | 0; i < 0.4 * S; i++) d[o + i] += hi(r()) * Math.exp(-i / (S * l)) * g * 1.5; }
+    for (let i = 0, n = S | 0; i < n; i++) d[d.length - 1 - i] *= i / n;
+    return { d: even(d, S), sr: S };
+  }
+
   // ---------- voices ----------
   // A throat: a buzz (or breath) that passes through four hollows, which move from sound to sound. The letters of the line decide where they move, so that
   // the voice keeps the rhythm of the words, though no one could write them down.
@@ -259,8 +275,8 @@ const SYNTH = function () {
   }
 
   // ---------- orders ----------
-  // "i|harp|60" a note, "h|bone|1" a blow, "s|mud|2" a step, "a|rain" the air, ["v…", throat, text] a voice
-  const make = k => { if (Array.isArray(k)) return voice(k[1], k[2]); const [t, n, v] = k.split("|"); return t === "i" ? note(n, +v) : t === "h" ? blow(BLOW[n], +v, BLOW[n].len, 0.2) : t === "s" ? blow(STEP[n], +v, STEP[n].len || 0.2, 0.14) : air(n); };
+  // "i|harp|60" a note, "h|bone|1" a blow, "s|mud|2" a step, "a|rain" the air, "t|2" thunder, ["v…", throat, text] a voice
+  const make = k => { if (Array.isArray(k)) return voice(k[1], k[2]); const [t, n, v] = k.split("|"); return t === "i" ? note(n, +v) : t === "h" ? blow(BLOW[n], +v, BLOW[n].len, 0.2) : t === "s" ? blow(STEP[n], +v, STEP[n].len || 0.2, 0.14) : t === "t" ? thunder(+n) : air(n); };
   const run = g => { let q; do q = g.next(); while (!q.done); return q.value; };
   return { INS, BLOW, STEP, AIR, insRoot, make, run, letters };
 };

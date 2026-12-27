@@ -1062,7 +1062,7 @@ const PRO = [
 // The mixing desk, and the plain sounds that are made on the spot with a few oscillators. Music, air, blows, steps and voices are played by src/band.js.
 const SFX = (() => {
   let ctx = null, master = null, sfxGain = null, musGain = null, airGain = null, desk = null, noiseBuf = null, rev = null;
-  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0;
+  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0, press = "", thunderAt = 0;
 
   const ensure = () => {
     if (typeof window === "undefined") return null;
@@ -1316,8 +1316,26 @@ const SFX = (() => {
     gild(u) { const f = 660 * (1 + u); osc("sine", f, f * 1.02, 0.4, 0.05); osc("sine", f * 2.76, f * 2.76, 0.25, 0.025, sfxGain, 0.03); },
     oar() { noise(0.55, "lowpass", 620, 0.7, 0.14); noise(0.34, "bandpass", 1500, 1.4, 0.05, sfxGain, 0.16); osc("sine", 150, 90, 0.3, 0.03, sfxGain, 0.05); },
     creak() { osc("sawtooth", 130 + R0() * 60, 84 + R0() * 40, 0.22, 0.05); noise(0.14, "bandpass", 760 + R0() * 500, 5, 0.12); },
-    ui() { osc("triangle", 520, 440, 0.045, 0.07); },
-    hover() { osc("sine", 980, 1240, 0.035, 0.025); },
+    // ----- the menus: every kind of button has its own answer -----
+    pressing(k) { press = k; },   // which kind is under the finger (ui.js)
+    ui(k = press) {
+      press = ""; const v = R0() * 3 | 0;
+      if (k === "go") {   // down he goes
+        BAND.play("i|gong|36", { g: 0.8, rate: 0.84, far: 0.5 }); BAND.play("h|plate|0", { g: 0.3, rate: 0.62, far: 0.4 });
+        osc("sine", 74, 31, 0.9, 0.24); noise(0.45, "bandpass", 520, 0.8, 0.09); noise(0.3, "highpass", 2400, 0.8, 0.03, sfxGain, 0.05);
+      } else if (k === "open") { BAND.play("i|chain|60", { g: 0.16, rate: 0.8 + R0() * 0.1 }); if (!BAND.play("s|slab|" + v, { g: 0.3, rate: 0.72 })) osc("triangle", 330, 440, 0.06, 0.07); noise(0.16, "bandpass", 700, 0.9, 0.045); }
+      else if (k === "back") { if (!BAND.play("s|slab|" + v, { g: 0.32, rate: 0.6 })) osc("triangle", 400, 260, 0.06, 0.07); osc("sine", 210, 110, 0.11, 0.07); }
+      else if (k === "tab") { noise(0.07, "highpass", 2600, 0.8, 0.05); noise(0.09, "bandpass", 1300, 1.1, 0.05, sfxGain, 0.03); osc("triangle", 460, 420, 0.035, 0.04); }   // a page turned
+      else if (k === "pick") { if (!BAND.play("h|plate|" + (v & 1), { g: 0.2, rate: 1.5 + R0() * 0.12 })) osc("triangle", 700, 760, 0.06, 0.06); osc("sine", 587, 587, 0.09, 0.035); }
+      else { osc("triangle", 520, 440, 0.045, 0.06); BAND.play("s|slab|" + v, { g: 0.22, rate: 0.95 }); }
+    },
+    hover() { const f = 900 + R0() * 120; osc("sine", f, f * 1.25, 0.035, 0.022); noise(0.018, "bandpass", 2400, 2, 0.018); },
+    thunder(pan = 0, far = 0) {   // after the bolt, as long as it takes to come here; not at every flash, or nobody would stay
+      if (!desk || !unlocked || ctx.state !== "running" || ctx.currentTime < thunderAt) return 0;
+      const k = far ? 2 : R0() * 2 | 0, at = far ? 0.9 + R0() * 0.7 : 0.16 + R0() * 0.25;
+      if (!BAND.play("t|" + k, { g: far ? 0.5 : 0.75, rate: 0.88 + R0() * 0.2, pan: pan * 0.6, at, to: desk.air, far: far ? 0.7 : 0.4, u: 2 })) return 0;
+      thunderAt = ctx.currentTime + (far ? 7 : 10) + R0() * 8; return 1;
+    },
     // The Furies (src/furies.js)
     wing() { noise(0.22, "bandpass", 380, 0.9, 0.16); noise(0.16, "lowpass", 220, 1, 0.12, sfxGain, 0.07); },
     hiss() { noise(0.32, "highpass", 3800, 0.8, 0.1); noise(0.22, "bandpass", 6200, 3, 0.06, sfxGain, 0.04); },
@@ -1560,6 +1578,22 @@ const SYNTH = function () {
   };
   function* air(kind) { const q = AIR[kind], d = new Float32Array(((q.len + 0.6) * q.S) | 0); yield* q.mk(d, q.S, rnd(kind.length * 31 + kind.charCodeAt(0))); return { d: even(ring(d, q.S, 0.6), q.S, 0.16), sr: q.S, loop: 1 }; }
 
+  // ---------- thunder ----------
+  // The crack of the bolt, then the same clap again and again from farther up the cloud, each darker than the last. v: 0 and 1 close by, 2 far away
+  function* thunder(v) {
+    const S = 16000, d = new Float32Array((v > 1 ? 6 : 5.4) * S | 0), r = rnd(v * 17 + 5), claps = [];
+    for (let i = 0; i < 15; i++) { const at = v > 1 ? 0.25 + i * 0.27 + r() * 0.16 : i ? 0.1 + Math.pow(i / 15, 1.25) * 3.6 + r() * 0.12 : 0.03; claps.push([Math.max(0, at), (0.55 + r() * 0.4) * Math.exp(-at * (v > 1 ? 0.32 : 0.55)), 0.16 + (r() + 1) * 0.22]); }
+    let a = 0, b = 0, c = 0, env = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / S; if (!(i & 15)) { let e = 0; for (const [at, g, l] of claps) if (t > at) e += g * Math.min(1, (t - at) / 0.025) * Math.exp(-(t - at) / l); env += (e - env) * 0.3; }
+      const k = v > 1 ? 0.045 : 0.05 + 0.3 * Math.exp(-t * 2.6), n = r(); a += (n - a) * k; b += (a - b) * k; c += (b - c) * 0.004;   // darker and darker; c: what is too low to hear
+      d[i] = (b - c) * env * 3 / Math.sqrt(k); if (!(i & 8191)) yield;
+    }
+    if (v < 2) { const hi = biq("hp", 1500, 0.7, S); for (const [at, g, l] of [[0, 1, 0.018], [0.045 + v * 0.02, 0.8, 0.03], [0.11, 0.55, 0.05], [0.19 + v * 0.03, 0.3, 0.09]]) for (let i = 0, o = at * S | 0; i < 0.4 * S; i++) d[o + i] += hi(r()) * Math.exp(-i / (S * l)) * g * 1.5; }
+    for (let i = 0, n = S | 0; i < n; i++) d[d.length - 1 - i] *= i / n;
+    return { d: even(d, S), sr: S };
+  }
+
   // ---------- voices ----------
   // A throat: a buzz (or breath) that passes through four hollows, which move from sound to sound. The letters of the line decide where they move, so that
   // the voice keeps the rhythm of the words, though no one could write them down.
@@ -1609,8 +1643,8 @@ const SYNTH = function () {
   }
 
   // ---------- orders ----------
-  // "i|harp|60" a note, "h|bone|1" a blow, "s|mud|2" a step, "a|rain" the air, ["v…", throat, text] a voice
-  const make = k => { if (Array.isArray(k)) return voice(k[1], k[2]); const [t, n, v] = k.split("|"); return t === "i" ? note(n, +v) : t === "h" ? blow(BLOW[n], +v, BLOW[n].len, 0.2) : t === "s" ? blow(STEP[n], +v, STEP[n].len || 0.2, 0.14) : air(n); };
+  // "i|harp|60" a note, "h|bone|1" a blow, "s|mud|2" a step, "a|rain" the air, "t|2" thunder, ["v…", throat, text] a voice
+  const make = k => { if (Array.isArray(k)) return voice(k[1], k[2]); const [t, n, v] = k.split("|"); return t === "i" ? note(n, +v) : t === "h" ? blow(BLOW[n], +v, BLOW[n].len, 0.2) : t === "s" ? blow(STEP[n], +v, STEP[n].len || 0.2, 0.14) : t === "t" ? thunder(+n) : air(n); };
   const run = g => { let q; do q = g.next(); while (!q.done); return q.value; };
   return { INS, BLOW, STEP, AIR, insRoot, make, run, letters };
 };
@@ -1837,11 +1871,12 @@ const AIRS = [   // what blows, falls, boils and whispers in each circle, and ho
   { hush: 0.5, wind: 0.26 }, { wind: 0.9, howl: 0.3 }, { rain: 0.5, boil: 0.34 }, { roll: 0.9, crowd: 0.2 }, { boil: 0.6, crowd: 0.26 },
   { fire: 0.62, hush: 0.22 }, { fire: 0.42, boil: 0.5 }, { boil: 0.5, crowd: 0.24 }, { howl: 0.75, wind: 0.3 },
 ];
-const AIR_ELSE = { title: { wind: 0.42 }, gut: { boil: 0.75, roll: 0.35 } };   // the title, and the inside of Cerberus, where there is no sky
+const AIR_ELSE = { title: { wind: 0.42, fire: 0.2 }, gut: { boil: 0.75, roll: 0.35 } };   // the title, and the inside of Cerberus, where there is no sky
 const FAR = [   // and now and then, a long way off: [recordings, loudness, speed from, to, seconds between at least, at most]
   [["y|sigh", "y|sigh2"], 0.4, 0.86, 1.12, 6, 14], [["y|moan", "y|wail"], 0.32, 0.8, 1.15, 8, 17], [["y|bark"], 0.4, 0.8, 0.95, 12, 26], [["i|chain|60", "i|coins|60"], 0.16, 0.5, 0.85, 5, 13],
   [["y|shout", "y|wail"], 0.24, 0.8, 1.1, 8, 18], [["h|stone|1", "y|sigh2"], 0.36, 0.3, 0.42, 9, 20], [["y|wail", "y|shout"], 0.24, 0.8, 1.05, 9, 19], [["y|laugh"], 0.26, 0.85, 1.2, 10, 22], [["h|ice|0", "h|ice|1", "h|ice|2"], 0.85, 0.13, 0.26, 4, 11],
 ];
+const FAR_ELSE = { title: [["y|wail", "y|moan"], 0.15, 0.72, 0.95, 13, 28] };
 const ROOMS = [0.42, 0.4, 0.5, 0.72, 0.5, 0.85, 0.48, 0.74, 0.66];   // how much of an echo each circle gives back
 
 const BAND = (() => {
@@ -1979,7 +2014,7 @@ const BAND = (() => {
       if (v) q.off = 0; else if (!q.off) q.off = now + 5; else if (now > q.off) { q.s.stop(); q.n.disconnect(); loops.delete(k); }
     }
     // far away, now and then
-    const F = FAR[m.air]; if (!F || m.pause) return; if (farCi !== m.air) { farCi = m.air; farAt = now + 3 + R1() * 4; for (const k of F[0]) want(k, 3); }
+    const F = FAR[m.air] || FAR_ELSE[m.air]; if (!F || m.pause) return; if (farCi !== m.air) { farCi = m.air; farAt = now + 3 + R1() * 4; for (const k of F[0]) want(k, 3); }
     if (now < farAt) return; const k = F[0][R1() * F[0].length | 0]; farAt = now + F[4] + R1() * (F[5] - F[4]);
     play(k, { g: near(F[1], 0.25), rate: F[2] + R1() * (F[3] - F[2]), pan: R1() * 1.6 - 0.8, to: D.air, far: 0.7, u: 3 });
   }
@@ -2012,7 +2047,7 @@ function moodNow() {
   return m;
 }
 function trialNeeds() {
-  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return L;
+  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return new Set(["i|gong|36", "s|slab|0", "s|slab|1", "s|slab|2", "h|plate|0", "h|plate|1", "i|chain|60", "t|0", "t|2", "t|1"]);
   for (let v = 0; v < 4; v++) { L.add(`s|${floorNow()}|${v}`); if (!boss && ledges.length) L.add(`s|${LEDGE_FLOOR[ci]}|${v}`); }
   for (const e of en) for (let v = 0; v < 3; v++) L.add(`h|${matter(e)}|${v}`);
   for (let v = 0; v < 3; v++) L.add(`h|stone|${v}`);
@@ -25532,7 +25567,7 @@ requestAnimationFrame(loop);
     for (const e of EM) { e.t++; e.x += e.vx * gust + Math.sin(n / 17 + e.w) * 0.25; e.y += e.vy; if (e.t >= e.l || e.y < -6 || e.x > W + 6) ember(e); }
     for (const q of ASH) { q.x += (0.5 + q.v) * 0.7 * gust; q.y += q.v * 0.8 + Math.sin(n / 21 + q.w) * 0.2; if (q.y > H || q.x > W) { q.x = rnd(-W * 0.4, W); q.y = q.x < 0 ? rnd(0, H) : -4; } }
     bolts = bolts.filter(b => ++b.t < b.l);
-    if (k !== last && !SET.flashRed && (k === 5 || k === 7 || k === 24)) strike(k === 5 ? 1 : 0.75, k !== 7);
+    if (k !== last && !SET.flashRed && (k === 5 || k === 7 || k === 24)) { strike(k === 5 ? 1 : 0.75, k !== 7); if ((k === 5 || k === 24 && Math.random() < 0.2) && !document.hidden) SFX.thunder(bolts[bolts.length - 1].x / W * 2 - 1, k === 24 ? 1 : 0); }
     last = k;
     cx += (mx - cx) * 0.05; cy += (my - cy) * 0.05;
   }
@@ -25553,6 +25588,18 @@ requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 })();
+
+// what kind of button is pressed, so that it can answer in its own voice (SFX.ui)
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("#title button, #mp button, .mbox button"); if (!b) return;
+  const is = q => b.matches(q);
+  SFX.pressing(is("#playBack, #exitBtn, #mr, #mq, #achClose, #exitReturn, [data-ri='close'], [data-x='close'], [data-k='close'], [data-a='close'], [data-skip]") ? "back"
+    : is("#continueGame, #newGame, .primary:not(#playBtn), [data-ri]") ? "go"
+    : is("#mp nav button, .tabs button") ? "tab"
+    : is("#slotRow button, #diffRow button, .slot, .opt, [data-ck], .map button") ? "pick"
+    : is("#title button") ? "open" : "");
+  setTimeout(() => SFX.pressing(""), 0);
+}, true);
 
 // soft tick when the pointer moves onto a menu button
 let lastHoverBtn = null;

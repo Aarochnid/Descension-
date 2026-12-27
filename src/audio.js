@@ -1,7 +1,7 @@
 // The mixing desk, and the plain sounds that are made on the spot with a few oscillators. Music, air, blows, steps and voices are played by src/band.js.
 const SFX = (() => {
   let ctx = null, master = null, sfxGain = null, musGain = null, airGain = null, desk = null, noiseBuf = null, rev = null;
-  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0;
+  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0, press = "", thunderAt = 0;
 
   const ensure = () => {
     if (typeof window === "undefined") return null;
@@ -255,8 +255,26 @@ const SFX = (() => {
     gild(u) { const f = 660 * (1 + u); osc("sine", f, f * 1.02, 0.4, 0.05); osc("sine", f * 2.76, f * 2.76, 0.25, 0.025, sfxGain, 0.03); },
     oar() { noise(0.55, "lowpass", 620, 0.7, 0.14); noise(0.34, "bandpass", 1500, 1.4, 0.05, sfxGain, 0.16); osc("sine", 150, 90, 0.3, 0.03, sfxGain, 0.05); },
     creak() { osc("sawtooth", 130 + R0() * 60, 84 + R0() * 40, 0.22, 0.05); noise(0.14, "bandpass", 760 + R0() * 500, 5, 0.12); },
-    ui() { osc("triangle", 520, 440, 0.045, 0.07); },
-    hover() { osc("sine", 980, 1240, 0.035, 0.025); },
+    // ----- the menus: every kind of button has its own answer -----
+    pressing(k) { press = k; },   // which kind is under the finger (ui.js)
+    ui(k = press) {
+      press = ""; const v = R0() * 3 | 0;
+      if (k === "go") {   // down he goes
+        BAND.play("i|gong|36", { g: 0.8, rate: 0.84, far: 0.5 }); BAND.play("h|plate|0", { g: 0.3, rate: 0.62, far: 0.4 });
+        osc("sine", 74, 31, 0.9, 0.24); noise(0.45, "bandpass", 520, 0.8, 0.09); noise(0.3, "highpass", 2400, 0.8, 0.03, sfxGain, 0.05);
+      } else if (k === "open") { BAND.play("i|chain|60", { g: 0.16, rate: 0.8 + R0() * 0.1 }); if (!BAND.play("s|slab|" + v, { g: 0.3, rate: 0.72 })) osc("triangle", 330, 440, 0.06, 0.07); noise(0.16, "bandpass", 700, 0.9, 0.045); }
+      else if (k === "back") { if (!BAND.play("s|slab|" + v, { g: 0.32, rate: 0.6 })) osc("triangle", 400, 260, 0.06, 0.07); osc("sine", 210, 110, 0.11, 0.07); }
+      else if (k === "tab") { noise(0.07, "highpass", 2600, 0.8, 0.05); noise(0.09, "bandpass", 1300, 1.1, 0.05, sfxGain, 0.03); osc("triangle", 460, 420, 0.035, 0.04); }   // a page turned
+      else if (k === "pick") { if (!BAND.play("h|plate|" + (v & 1), { g: 0.2, rate: 1.5 + R0() * 0.12 })) osc("triangle", 700, 760, 0.06, 0.06); osc("sine", 587, 587, 0.09, 0.035); }
+      else { osc("triangle", 520, 440, 0.045, 0.06); BAND.play("s|slab|" + v, { g: 0.22, rate: 0.95 }); }
+    },
+    hover() { const f = 900 + R0() * 120; osc("sine", f, f * 1.25, 0.035, 0.022); noise(0.018, "bandpass", 2400, 2, 0.018); },
+    thunder(pan = 0, far = 0) {   // after the bolt, as long as it takes to come here; not at every flash, or nobody would stay
+      if (!desk || !unlocked || ctx.state !== "running" || ctx.currentTime < thunderAt) return 0;
+      const k = far ? 2 : R0() * 2 | 0, at = far ? 0.9 + R0() * 0.7 : 0.16 + R0() * 0.25;
+      if (!BAND.play("t|" + k, { g: far ? 0.5 : 0.75, rate: 0.88 + R0() * 0.2, pan: pan * 0.6, at, to: desk.air, far: far ? 0.7 : 0.4, u: 2 })) return 0;
+      thunderAt = ctx.currentTime + (far ? 7 : 10) + R0() * 8; return 1;
+    },
     // The Furies (src/furies.js)
     wing() { noise(0.22, "bandpass", 380, 0.9, 0.16); noise(0.16, "lowpass", 220, 1, 0.12, sfxGain, 0.07); },
     hiss() { noise(0.32, "highpass", 3800, 0.8, 0.1); noise(0.22, "bandpass", 6200, 3, 0.06, sfxGain, 0.04); },

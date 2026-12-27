@@ -67,11 +67,12 @@ const AIRS = [   // what blows, falls, boils and whispers in each circle, and ho
   { hush: 0.5, wind: 0.26 }, { wind: 0.9, howl: 0.3 }, { rain: 0.5, boil: 0.34 }, { roll: 0.9, crowd: 0.2 }, { boil: 0.6, crowd: 0.26 },
   { fire: 0.62, hush: 0.22 }, { fire: 0.42, boil: 0.5 }, { boil: 0.5, crowd: 0.24 }, { howl: 0.75, wind: 0.3 },
 ];
-const AIR_ELSE = { title: { wind: 0.42 }, gut: { boil: 0.75, roll: 0.35 } };   // the title, and the inside of Cerberus, where there is no sky
+const AIR_ELSE = { title: { wind: 0.42, fire: 0.2 }, gut: { boil: 0.75, roll: 0.35 } };   // the title, and the inside of Cerberus, where there is no sky
 const FAR = [   // and now and then, a long way off: [recordings, loudness, speed from, to, seconds between at least, at most]
   [["y|sigh", "y|sigh2"], 0.4, 0.86, 1.12, 6, 14], [["y|moan", "y|wail"], 0.32, 0.8, 1.15, 8, 17], [["y|bark"], 0.4, 0.8, 0.95, 12, 26], [["i|chain|60", "i|coins|60"], 0.16, 0.5, 0.85, 5, 13],
   [["y|shout", "y|wail"], 0.24, 0.8, 1.1, 8, 18], [["h|stone|1", "y|sigh2"], 0.36, 0.3, 0.42, 9, 20], [["y|wail", "y|shout"], 0.24, 0.8, 1.05, 9, 19], [["y|laugh"], 0.26, 0.85, 1.2, 10, 22], [["h|ice|0", "h|ice|1", "h|ice|2"], 0.85, 0.13, 0.26, 4, 11],
 ];
+const FAR_ELSE = { title: [["y|wail", "y|moan"], 0.15, 0.72, 0.95, 13, 28] };
 const ROOMS = [0.42, 0.4, 0.5, 0.72, 0.5, 0.85, 0.48, 0.74, 0.66];   // how much of an echo each circle gives back
 
 const BAND = (() => {
@@ -209,7 +210,7 @@ const BAND = (() => {
       if (v) q.off = 0; else if (!q.off) q.off = now + 5; else if (now > q.off) { q.s.stop(); q.n.disconnect(); loops.delete(k); }
     }
     // far away, now and then
-    const F = FAR[m.air]; if (!F || m.pause) return; if (farCi !== m.air) { farCi = m.air; farAt = now + 3 + R1() * 4; for (const k of F[0]) want(k, 3); }
+    const F = FAR[m.air] || FAR_ELSE[m.air]; if (!F || m.pause) return; if (farCi !== m.air) { farCi = m.air; farAt = now + 3 + R1() * 4; for (const k of F[0]) want(k, 3); }
     if (now < farAt) return; const k = F[0][R1() * F[0].length | 0]; farAt = now + F[4] + R1() * (F[5] - F[4]);
     play(k, { g: near(F[1], 0.25), rate: F[2] + R1() * (F[3] - F[2]), pan: R1() * 1.6 - 0.8, to: D.air, far: 0.7, u: 3 });
   }
@@ -242,7 +243,7 @@ function moodNow() {
   return m;
 }
 function trialNeeds() {
-  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return L;
+  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return new Set(["i|gong|36", "s|slab|0", "s|slab|1", "s|slab|2", "h|plate|0", "h|plate|1", "i|chain|60", "t|0", "t|2", "t|1"]);
   for (let v = 0; v < 4; v++) { L.add(`s|${floorNow()}|${v}`); if (!boss && ledges.length) L.add(`s|${LEDGE_FLOOR[ci]}|${v}`); }
   for (const e of en) for (let v = 0; v < 3; v++) L.add(`h|${matter(e)}|${v}`);
   for (let v = 0; v < 3; v++) L.add(`h|stone|${v}`);

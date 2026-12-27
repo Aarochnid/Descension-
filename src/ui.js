@@ -608,7 +608,7 @@ requestAnimationFrame(loop);
     for (const e of EM) { e.t++; e.x += e.vx * gust + Math.sin(n / 17 + e.w) * 0.25; e.y += e.vy; if (e.t >= e.l || e.y < -6 || e.x > W + 6) ember(e); }
     for (const q of ASH) { q.x += (0.5 + q.v) * 0.7 * gust; q.y += q.v * 0.8 + Math.sin(n / 21 + q.w) * 0.2; if (q.y > H || q.x > W) { q.x = rnd(-W * 0.4, W); q.y = q.x < 0 ? rnd(0, H) : -4; } }
     bolts = bolts.filter(b => ++b.t < b.l);
-    if (k !== last && !SET.flashRed && (k === 5 || k === 7 || k === 24)) strike(k === 5 ? 1 : 0.75, k !== 7);
+    if (k !== last && !SET.flashRed && (k === 5 || k === 7 || k === 24)) { strike(k === 5 ? 1 : 0.75, k !== 7); if ((k === 5 || k === 24 && Math.random() < 0.2) && !document.hidden) SFX.thunder(bolts[bolts.length - 1].x / W * 2 - 1, k === 24 ? 1 : 0); }
     last = k;
     cx += (mx - cx) * 0.05; cy += (my - cy) * 0.05;
   }
@@ -629,6 +629,18 @@ requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 })();
+
+// what kind of button is pressed, so that it can answer in its own voice (SFX.ui)
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("#title button, #mp button, .mbox button"); if (!b) return;
+  const is = q => b.matches(q);
+  SFX.pressing(is("#playBack, #exitBtn, #mr, #mq, #achClose, #exitReturn, [data-ri='close'], [data-x='close'], [data-k='close'], [data-a='close'], [data-skip]") ? "back"
+    : is("#continueGame, #newGame, .primary:not(#playBtn), [data-ri]") ? "go"
+    : is("#mp nav button, .tabs button") ? "tab"
+    : is("#slotRow button, #diffRow button, .slot, .opt, [data-ck], .map button") ? "pick"
+    : is("#title button") ? "open" : "");
+  setTimeout(() => SFX.pressing(""), 0);
+}, true);
 
 // soft tick when the pointer moves onto a menu button
 let lastHoverBtn = null;
