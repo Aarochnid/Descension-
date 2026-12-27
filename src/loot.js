@@ -291,7 +291,7 @@ function itemIcon(id, z) {
   s.textContent = `
   #ivb{position:fixed;top:max(6px,env(safe-area-inset-top));right:calc(max(8px,env(safe-area-inset-right)) + 54px);z-index:6;width:42px;height:42px;border:0;border-radius:50%;background:#1a0f10cc;color:#e8d8b0;cursor:pointer;font:700 12px/1 serif;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px #5a3a2a inset}
   #eqb{position:fixed;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:flex;gap:3px;pointer-events:none}
-  @media (hover:hover) and (pointer:fine){#eqb{left:auto;right:max(8px,env(safe-area-inset-right));transform:none}}
+  @media (hover:hover) and (pointer:fine){#eqb{left:auto;right:calc(var(--fx,0px) + 10px);bottom:calc(var(--fy,0px) + 9px);transform:none;gap:4px}#eqb .eqs{width:var(--eq,40px)!important;height:var(--eq,40px)!important}#eqb .eqs canvas{width:68%!important;height:68%!important}#eqb .eqs i{font-size:10px!important;color:#d8c08a}#eqb .eqs:not(:has(canvas)){opacity:.55}}
   #eqb .eqs{pointer-events:auto;position:relative;width:32px;height:32px;border:1px solid #6a4a3a;border-radius:5px;background:#140b0ccc;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
   #eqb .eqs canvas{width:22px;height:22px;image-rendering:pixelated}
   #eqb .eqs b{position:absolute;right:3px;bottom:1px;font:700 9px/1 sans-serif;color:#ffe9a8;text-shadow:0 1px 2px #000}
@@ -300,6 +300,7 @@ function itemIcon(id, z) {
     #ivb canvas{width:28px;height:28px;image-rendering:pixelated}
   #ivb:active{transform:scale(.92)}
   @media (hover:none) and (pointer:coarse) and (min-width:740px){#eqb .eqs{width:40px;height:40px}#eqb .eqs canvas{width:28px;height:28px}#eqb .eqs i{font-size:9px}}
+  @media (hover:none) and (pointer:coarse){#eqb.high{bottom:auto;top:calc(max(4px,env(safe-area-inset-top)) + 4px)}#eqb.high .eqs:not(:has(canvas)){display:none}}   /* before a guardian: clear of his bar */
   body.scene #ivb,body.scene #eqb{display:none}
   @media (hover:none) and (pointer:coarse){#ivb{width:54px;height:54px;right:calc(max(8px,env(safe-area-inset-right)) + 68px)}}
   .ivg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0}
@@ -565,7 +566,7 @@ try { if (typeof document !== "undefined") {
     const play = st === "play" && !(MODAL && !MODAL.hidden);
     const echoOpen = modalMode === "echo";
     b.style.visibility = (st !== "play" || (modalMode && modalMode !== "inv") || echoOpen) ? "hidden" : "";   // it keeps its place, and the text beside it too
-    bar.style.display = play ? "" : "none";
+    bar.style.display = play ? "" : "none"; bar.className = boss ? "high" : "";
     const sg = eq.map(x => x ? x + ":" + invCount(x) : "-").join("|");
     if (sg === sig) return;
     sig = sg; bar.innerHTML = "";

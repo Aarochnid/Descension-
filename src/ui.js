@@ -203,6 +203,10 @@ function fitHud() {
   const box = id => document.getElementById(id)?.getBoundingClientRect?.(), c = box("c"), k = c ? c.width / W : 0; if (!k) return;
   const past = (id, low) => { const b = box(id); return b && b.width && b.bottom > c.top && b.top < c.top + low * k ? Math.ceil((c.right - b.left) / k) + 4 : 0; }, mb = past("mb", 56);
   hudRX = Math.max(14, mb, past("ivb", 56)); hintRX = Math.max(8, past("mb", 12));
+  if (typeof innerWidth !== "number") return;
+  const css = document.documentElement.style;   // the four quick slots stand in the corner of the picture, beside a guardian's bar
+  css.setProperty("--fx", Math.max(0, innerWidth - c.right) + "px"); css.setProperty("--fy", Math.max(0, innerHeight - c.bottom) + "px");
+  css.setProperty("--eq", Math.round(Math.max(26, Math.min(56, k * 18 * (2 - TS())))) + "px");
 }
 // The pause button is shown everywhere except the title screen (showTitle hides it; this brings it back once a run starts).
 function syncMb() {
@@ -314,6 +318,20 @@ document.querySelectorAll("#t [data-act]").forEach(b => {
   b.onpointerup = b.onpointercancel = b.onpointerleave = rel;
 });
 
+// The round buttons step back when no finger has been there for a while, and the pad when he stands behind it. What he does not have is not shown.
+const TOUCH = document.getElementById("t"); let touchAt = 0;
+if (TOUCH && TOUCH.querySelector && typeof setInterval === "function") {
+  TOUCH.addEventListener("pointerdown", () => { touchAt = performance.now(); TOUCH.classList.remove("idle"); }, true);
+  setInterval(() => {
+    if (st !== "play" || paused || hands !== "touch") { touchAt = performance.now(); return; }
+    const held = TOUCH.querySelector(".active") || tpad.dataset.dir || tpad.dataset.down; if (held) touchAt = performance.now();
+    TOUCH.classList.toggle("idle", performance.now() - touchAt > 3000);
+    const c = document.getElementById("c").getBoundingClientRect(), r = tpad.getBoundingClientRect(), k = c.width / W, x = c.left + (p.x - cam) * k;
+    tpad.classList.toggle("over", x > r.left - 10 && x < r.right + 10 && c.top + p.y * k > r.top + 4);
+    for (const i of [0, 1]) TOUCH.querySelector(".ib-sk" + (i + 1)).style.visibility = seOn() || kit.k[i] ? "" : "hidden";
+  }, 150);
+}
+
 // Tap anywhere on the screen to retry after dying
 document.addEventListener("pointerdown", e => {
   if (st !== "dead" || modalMode || !M.hidden || deadT < 45) return;
@@ -398,6 +416,7 @@ function showTitle() {
   document.getElementById("mapBtn").hidden = !hasProgress;
   const at = l => saveWhere({ cl: l });
   cont.innerHTML = `CONTINUE<small>${at(cl)}</small>`;
+  { const q = document.getElementById("quickGo"); q.hidden = !hasProgress; q.innerHTML = cont.innerHTML; document.getElementById("playBtn").classList.toggle("primary", !hasProgress); }
   { const b = document.getElementById("newGame"); b.textContent = hasProgress ? "START OVER" : "BEGIN THE DESCENT"; b.dataset.sure = ""; b.classList.toggle("primary", !hasProgress); }
   document.querySelectorAll("#slotRow button").forEach(b => {   // how far each descent has come
     const i = +b.dataset.sl, w = i === slotIdx ? (hasProgress ? { sv, cl, diff } : null) : slotLook(i);
@@ -470,7 +489,7 @@ document.getElementById("playBack").onclick = () => {
 };
 document.getElementById("settingsBtn").onclick = openTitleSettings;
 document.getElementById("exitBtn").onclick = exitGame;
-document.getElementById("continueGame").onclick = () => { SFX.unlock(); SFX.ui(); go0(); };
+document.getElementById("quickGo").onclick = document.getElementById("continueGame").onclick = () => { SFX.unlock(); SFX.ui(); go0(); };
 document.getElementById("pilgrimBtn").onclick = () => { SFX.unlock(); SFX.ui(); openReliquary(); };
 document.getElementById("dailyBtn").onclick = () => { SFX.unlock(); SFX.ui(); openDailyModal(); };
 document.getElementById("bossRushBtn").onclick = () => { SFX.unlock(); SFX.ui(); openBossRushModal(); };
@@ -650,7 +669,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("#title button, #mp button, .mbox button"); if (!b) return;
   const is = q => b.matches(q);
   SFX.pressing(is("#playBack, #exitBtn, #mr, #mq, #achClose, #exitReturn, [data-ri='close'], [data-x='close'], [data-k='close'], [data-a='close'], [data-skip]") ? "back"
-    : is("#continueGame, #newGame, .primary:not(#playBtn), [data-ri]") ? "go"
+    : is("#quickGo, #continueGame, #newGame, .primary:not(#playBtn), [data-ri]") ? "go"
     : is("#mp nav button, .tabs button") ? "tab"
     : is("#slotRow button, #diffRow button, .slot, .opt, [data-ck], .map button") ? "pick"
     : is("#title button") ? "open" : "");

@@ -1039,11 +1039,12 @@ function draw() {
   X.fillStyle = "#f2e6d0"; X.font = FONT(7); X.textAlign = "center";
   X.fillText(`${Math.ceil(p.hp)} / ${p.mhp}`, 65, 14.5);
 
-  // Roll cooldown pip
-  X.fillStyle = "#000b"; X.fillRect(128, 8, 36, 8);
+  // The roll: full and named when he can, filling up again when he cannot
+  X.fillStyle = "#000b"; X.fillRect(128, 6, 36, 12);
   X.fillStyle = p.dc > 0 ? "#666" : "#c9a227";
-  X.fillRect(129, 9, 34 * (1 - Math.min(1, p.dc / 40)), 6);
-  X.strokeStyle = "#7a5e20"; X.strokeRect(128.5, 8.5, 35, 7);
+  X.fillRect(129, 7, 34 * (1 - Math.min(1, p.dc / 40)), 10);
+  X.strokeStyle = "#7a5e20"; X.strokeRect(128.5, 6.5, 35, 11);
+  X.fillStyle = p.dc > 0 ? "#cfc4ae" : "#1c1206"; X.font = FONT(7, 1); X.fillText(hands === "touch" ? "Dodge" : "Roll", 146, 14.5, 32);
 
   slot(6, 21, p.w, "");
   drawKitHud(6, 47);
@@ -1052,6 +1053,8 @@ function draw() {
 
   // HUD Top-Right (shifted left of #mb button at far top-right)
   grow(W - hudRX, 4, () => {
+  { const rows = 4 + (taleOn() ? Object.keys(tale.q).length : 0), x = W - hudRX - 180, h = rows * 11 + 8, q = X.createLinearGradient(x, 0, x + 110, 0);   // a shade behind the words, for bright skies
+    q.addColorStop(0, "#08040500"); q.addColorStop(1, "#080405b0"); X.fillStyle = q; X.fillRect(x, 2, 188, h); X.fillStyle = "#c9a22766"; X.fillRect(W - hudRX + 7, 2, 1, h); }
   X.textAlign = "right"; X.fillStyle = "#d8c9a3"; X.font = FONT(8.5);
   X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - hudRX, 14);
   X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/${bossRushIdx > 20 ? 22 : bossRushIdx > 19 ? 21 : bossRushIdx > 17 ? 20 : 18}` : mode === "run" ? runHudLine() : daily ? `Daily Descent ${daily.i + 1} / ${daily.plan.st.length}` : mode === "endless" && endless ? `Endless · Wave ${endless.wave}` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);

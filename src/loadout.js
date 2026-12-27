@@ -207,6 +207,7 @@ function drawKitHud(x, y) {
   const keys = hands === "touch" ? ["I", "II"] : [cap("sk1"), cap("sk2")];
   for (let i = 0; i < 2; i++) {
     const bx = x + i * 28, id = kit.k[i], sk = id && SK[id];
+    if (!sk) continue;   // an empty box says nothing
     X.fillStyle = "#080405b8"; X.fillRect(bx, y, 24, 24);
     X.strokeStyle = sk ? (kit.cd[i] > 0 ? "#6a5a3a" : sk.c) : "#3a3030"; X.strokeRect(bx + 0.5, y + 0.5, 24, 24);
     if (sk) {

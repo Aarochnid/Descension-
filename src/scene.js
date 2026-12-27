@@ -16,7 +16,7 @@ function shotGo(i) {   // on to shot i; two shots of the same picture follow eac
   const S = scene, a = S.shots[S.i], b = S.shots[i]; S.i = i; S.t = 0; S.sel = -1; S.cut = b.k && b.k === a.k ? 0 : 24; shotBegin();
 }
 function sceneEnd() { const S = scene; S.over = 1; const next = S.next; triggerTransition(() => { sceneOff(); next(); }); }
-function sceneOff() { scene = null; SCP = {}; document.body.classList.remove("scene"); }
+function sceneOff() { scene = null; SCP = {}; document.body.classList.remove("scene"); fitHud(); }
 const SKIP_T = 44;   // steps a key is held to pass over what is told
 function stepScene() {
   const S = scene, q = S.shots[S.i]; if (S.over) return;
