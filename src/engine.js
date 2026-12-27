@@ -317,7 +317,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
 
 function load(i, full, kp) {
   if (scene) sceneOff();
-  if (st === "dead") riseT = 26; trialT0 = simT;
+  COMING = { t: 0, up: st === "dead" ? 1 : 0, d: [], s: 0 }; if (st === "dead") riseT = 26; trialT0 = simT;
   deathLine = "";
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : dailyLen() || 1300 + i * 50;

@@ -268,6 +268,12 @@ const SFX = (() => {
       else if (k === "pick") { if (!BAND.play("h|plate|" + (v & 1), { g: 0.2, rate: 1.5 + R0() * 0.12 })) osc("triangle", 700, 760, 0.06, 0.06); osc("sine", 587, 587, 0.09, 0.035); }
       else { osc("triangle", 520, 440, 0.045, 0.06); BAND.play("s|slab|" + v, { g: 0.22, rate: 0.95 }); }
     },
+    coming(k) {   // he enters a trial: 0 the fall, 1 the ground, 2 the embers gather, 3 the sword is his again
+      if (k === 0) { osc("sine", 620, 150, 0.4, 0.05); noise(0.4, "bandpass", 900, 0.7, 0.07); }
+      else if (k === 1) { BAND.play("h|stone|0", { g: 0.6, rate: 0.7, far: 0.25 }); osc("sine", 96, 40, 0.2, 0.18); noise(0.16, "lowpass", 700, 0.8, 0.08); }
+      else if (k === 2) { osc("sine", 70, 210, 0.75, 0.09); noise(0.5, "highpass", 1900, 0.8, 0.035); osc("triangle", 147, 294, 0.7, 0.03, sfxGain, 0.1); }
+      else { if (!BAND.play("h|plate|1", { g: 0.35, rate: 1.25, far: 0.3 })) osc("triangle", 700, 880, 0.12, 0.06); osc("sine", 440, 440, 0.25, 0.04); }
+    },
     fallen(k) {   // his death: 0 the blow that ends it, 1 the body on the ground, 2 the bell
       if (!k) { osc("sine", 120, 28, 1.3, 0.3); noise(0.5, "lowpass", 420, 0.8, 0.14); osc("sine", 58, 44, 0.12, 0.2, sfxGain, 0.75); osc("sine", 54, 40, 0.14, 0.14, sfxGain, 0.95); }
       else if (k === 1) { BAND.play("h|stone|1", { g: 0.7, rate: 0.6, far: 0.3 }); BAND.play("h|plate|0", { g: 0.28, rate: 0.8, at: 0.09, far: 0.4 }); osc("sine", 90, 36, 0.25, 0.2); }

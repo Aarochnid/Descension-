@@ -992,7 +992,7 @@ function draw() {
   for (const o of pj) onLand(o.x, () => drawProjectile(o));
   lucBoomDraw();
   drawMist();
-  onLand(p.x, () => { LITE = litBy(p.x, p.y - 24, p.f); if (goldStat) dGoldStat(); else if (st === "dead") dFallen(); else dP(); LITE = null; }, p.onL && p.onL.dip || 0);
+  onLand(p.x, () => { LITE = litBy(p.x, p.y - 24, p.f); if (goldStat) dGoldStat(); else if (st === "dead") dFallen(); else if (comingOn()) dComing(); else dP(); LITE = null; }, p.onL && p.onL.dip || 0);
   drawPits(1);
   drawArenaFront();
   drawFlood();
@@ -1363,6 +1363,45 @@ function dFallen() {
   for (const a of F.ash) { X.globalAlpha = Math.min(1, a.l / 40) * 0.9; X.fillStyle = a.e ? "#ff8a3c" : "#8a7a78"; X.fillRect(p.x + a.x, p.y + a.y, a.s, a.s); }
   X.restore();
   if (t > FALL_ASH + 14) { const s = t - FALL_ASH - 14, a = Math.min(1, s / 30) * Math.max(0, 1 - s / 190); if (a > 0) { const x = p.x - p.f * 16 + Math.sin(s / 22) * 5, y = p.y - 10 - s * 0.55; glow(x, y, 20, "#cfe0ff", 0.7 * a); X.save(); X.globalAlpha = a; X.fillStyle = "#f4f8ff"; X.beginPath(); X.arc(x, y, 1.7, 0, 7); X.fill(); X.restore(); } }
+}
+// ===== He enters a trial =====
+// A new one: he drops out of the light above. After a death: his sword still stands there, embers gather, and he rises from the feet up and takes it.
+// Looks only: he can move from the first moment, and when he does the rest is hurried through.
+var COMING = null; const COME = [46, 64], DROP = 22;
+const comingOn = () => COMING && !seOn() && st === "play" && COMING.t < COME[COMING.up];
+function dComing() {
+  const Q = COMING, w = p.w, keep = [p.hs, p.inv, p.vy, p.y, p.ld, p.w], busy = Math.abs(p.vx) > 0.4 || p.atk > 0 || p.roll > 0 || p.vy < 0 || p.parry > 0 || p.hs > 0;
+  if (!paused && !modalMode && trans < 12 && riseT < 14) Q.t += Math.min(4, drawTicks) * (busy ? 4 : 1);
+  const t = Q.t, hear = (k, at) => { if (t >= at && !(Q.s >> k & 1)) { Q.s |= 1 << k; SFX.coming(k); return 1; } };
+  const puff = (n, c) => { for (let i = 0; i < n; i++) { const a = Math.random() < 0.5 ? -1 : 1; Q.d.push({ x: p.x + a * Math.random() * 6, y: p.y - 1, vx: a * (0.6 + Math.random() * 1.9), vy: -Math.random() * 0.9, l: 22 + Math.random() * 16, c, s: 1 + Math.random() * 1.6 }); } };
+  try {
+    p.hs = p.inv = 0;
+    if (!Q.up) {
+      const u = Math.min(1, t / DROP), a = t < DROP ? 1 : Math.max(0, 1 - (t - DROP) / 22), half = 13 + 9 * (1 - a);
+      const g = X.createLinearGradient(p.x - half, 0, p.x + half, 0); g.addColorStop(0, "#ffdf9c00"); g.addColorStop(0.5, `rgba(255,226,170,${(0.4 * a).toFixed(2)})`); g.addColorStop(1, "#ffdf9c00");
+      X.save(); X.globalCompositeOperation = "lighter"; X.fillStyle = g; X.fillRect(p.x - half, p.y - 320, half * 2, 320); X.restore(); glow(p.x, p.y - 4, 34, "#ffd890", 0.5 * a);
+      if (t > 0) hear(0, 0.01); if (hear(1, DROP)) { puff(16, "#b9a58c"); if (!busy) sh = Math.max(sh, 3); }
+      if (u < 1) { p.y -= 235 * (1 - u * u); p.vy = 7; } else if (!busy && t < DROP + 9) p.ld = 6 - (t - DROP) / 1.8;
+      dP();
+    } else {
+      const u = Math.max(0, Math.min(1, (t - 8) / 40)), edge = i => p.y + 4 - 64 * u + ((i * 7 + (t >> 2) * 3) % 5) * 1.3, take = Math.max(0, Math.min(1, (t - 46) / 12));
+      if (t > 0) hear(2, 0.01); if (hear(3, 57)) puff(6, "#ffb060");
+      if (t < 40 && Q.d.length < 90) for (let i = 0; i < 2; i++) { const a = Math.random() * 7, r = 34 + Math.random() * 40; Q.d.push({ x: p.x + Math.cos(a) * r, y: p.y - 22 + Math.sin(a) * r * 0.8, to: 1, h: Math.random() * 14 - 7, l: 26, c: Math.random() < 0.6 ? "#ff8a3c" : "#ffd08a", s: 1 + Math.random() }); }
+      glow(p.x, p.y - 20, 40, "#ff7a30", 0.5 * Math.sin(Math.min(1, t / 60) * Math.PI));
+      if (u > 0) {
+        X.save(); if (u < 1) { X.beginPath(); for (let i = -16; i < 16; i++) X.rect(p.x + i * 2.5, edge(i + 16), 2.5, 120); X.clip(); }
+        if (take < 1 && w !== FIST) p.w = FIST; dP();
+        if (u < 1) { X.globalCompositeOperation = "lighter"; X.fillStyle = "#ff8a3c"; for (let i = -5; i < 5; i++) { X.globalAlpha = 0.45 + 0.35 * Math.sin(t * 0.5 + i * 2); X.fillRect(p.x + i * 2.5 + 1, edge(i + 16), 1.6, 1.4); } }
+        X.restore();
+      }
+      if (take < 1 && w !== FIST) {   // the sword: standing in the ground, then up into his hand
+        const e = take * take * (3 - 2 * take); X.save(); X.translate(p.x + p.f * (24 - 17 * e), p.y - 23 - Math.sin(take * Math.PI) * 15 + 3 * e); X.scale(p.f * DANTE_SCALE, DANTE_SCALE); X.rotate(Math.PI + 0.1 - (Math.PI + 1.3) * e); X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w)); blit(X, ws(w), -32, -56); X.restore();
+      }
+    }
+  } finally { [p.hs, p.inv, p.vy, p.y, p.ld, p.w] = keep; }
+  const k = paused ? 0 : Math.min(4, drawTicks); X.save();
+  for (const a of Q.d) { a.l -= k; if (a.to) { const q = Math.min(1, 0.1 * k); a.x += (p.x + a.h - a.x) * q; a.y += (p.y - 20 + a.h * 2 - a.y) * q; } else { a.x += a.vx * k; a.y += a.vy * k; a.vx *= 0.93; } X.globalAlpha = Math.max(0, Math.min(0.85, a.l / 14)); X.fillStyle = a.c; X.fillRect(a.x, a.y, a.s, a.s); }
+  X.restore(); Q.d = Q.d.filter(a => a.l > 0);
 }
 function drawFallen() {
   const t = deadT, F = FALLEN, q = fallAt(), d = fallK(0, 90);
