@@ -916,6 +916,7 @@ function draw() {
   const [nm, , ac] = CI[ci];
 
   X.save(); shakeView();
+  if (st === "dead") { const q = fallAt(), z = 1 + 0.22 * fallK(10, 130); X.translate(q.x, q.y); X.scale(z, z); X.translate(-q.x, -q.y); }   // the eye goes to him
   if (st !== "win") camApply();
   nLights = 0;
   drawBackdrop();
@@ -991,7 +992,7 @@ function draw() {
   for (const o of pj) onLand(o.x, () => drawProjectile(o));
   lucBoomDraw();
   drawMist();
-  onLand(p.x, () => { LITE = litBy(p.x, p.y - 24, p.f); if (goldStat) dGoldStat(); else dP(); LITE = null; }, p.onL && p.onL.dip || 0);
+  onLand(p.x, () => { LITE = litBy(p.x, p.y - 24, p.f); if (goldStat) dGoldStat(); else if (st === "dead") dFallen(); else dP(); LITE = null; }, p.onL && p.onL.dip || 0);
   drawPits(1);
   drawArenaFront();
   drawFlood();
@@ -1019,6 +1020,7 @@ function draw() {
 
   if (st === "title") return;
   if (st === "win") { drawWinEpilogue(); return; }
+  if (st === "dead" && deadT > 62) { drawFallen(); if (deathLine) drawSay(deathLine, 1); drawFade(); return; }   // in the dark nothing is left of the fight
 
   if (p.hp / p.mhp < 0.28) {
     X.save();
@@ -1179,7 +1181,7 @@ function draw() {
 
   drawToast();
 
-  if (st === "dead") ov("THOU HAST FALLEN", daily ? `The day ends with ${num(daily.s)} points. ${goOn()} to go on` : mode === "endless" ? `The Grinding ends, the coins are kept. ${goOn()} to go on` : mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0}, the Embers are kept. ${goOn()} to go on` : `${goOn()} to retry this trial` + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
+  if (st === "dead") drawFallen();
   if (st === "dead" && deathLine) drawSay(deathLine, 1); // Argenti's last word, above the dimmed screen
 
   drawFade();
@@ -1208,6 +1210,7 @@ function drawToast() {
   });
 }
 function drawFade() {
+  if (riseT > 0) { X.fillStyle = `rgba(6,2,3,${Math.min(1, riseT / 20).toFixed(2)})`; X.fillRect(0, 0, W, H); riseT = Math.max(0, riseT - drawTicks); }   // and he stands up again
   if (trans <= 0) return;
   X.fillStyle = `rgba(6,2,3,${(trans > 14 ? (28 - trans) / 14 : trans / 14).toFixed(2)})`;
   X.fillRect(0, 0, W, H);
@@ -1257,7 +1260,14 @@ function dm() {
 }
 
 // Dante turned to gold by Midas: draw him as usual, then recolour exactly the pixels he changed into shaded gold, with a slow glint.
+let GOLD = null;   // the statue, painted once: { k: which death, c: its picture, x, y, w, h: its place about his feet }
 function dGoldStat() {
+  const gk = STATS.deaths + ":" + trialT0;
+  if (GOLD && GOLD.k === gk) {
+    X.drawImage(GOLD.c, p.x + GOLD.x, p.y + GOLD.y, GOLD.w, GOLD.h);
+    const u = tm % 150 / 40; if (u < 1) glow(p.x - 8 + 16 * u, p.y - 46 + 40 * u, 9, "#fff2b0", 0.8 * Math.sin(u * Math.PI));   // a gleam runs down it
+    return;
+  }
   let m = null, before = null, x0 = 0, y0 = 0, w = 0, h = 0;
   try {
     m = X.getTransform();
@@ -1265,19 +1275,20 @@ function dGoldStat() {
     x0 = Math.max(0, Math.floor(sx - 44 * m.a)); y0 = Math.max(0, Math.floor(sy - 70 * m.d));
     w = Math.min(C.width - x0, Math.ceil(88 * m.a)); h = Math.min(C.height - y0, Math.ceil(80 * m.d));
     before = X.getImageData(x0, y0, w, h);
+    X.save(); X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.fillStyle = "#0000ff"; X.fillRect(x0, y0, w, h); X.restore();   // for a moment he stands before plain blue, so that his black cloak is found as well
   } catch (err) { before = null; }
   dP();
   if (before) {
     try {
-      const after = X.getImageData(x0, y0, w, h), a = after.data, b = before.data;
+      const after = X.getImageData(x0, y0, w, h), a = after.data, own = new Uint8ClampedArray(a.length); X.putImageData(before, x0, y0);
       for (let i = 0; i < a.length; i += 4) {
-        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) {
-          const l = (a[i] + a[i + 1] + a[i + 2]) / 3, g = (((i >> 2) % w) + ((i >> 2) / w | 0) * 2 + (tm >> 1)) % 60 < 3 ? 70 : 0;
-          a[i] = Math.min(255, l * 1.35 + 70 + g); a[i + 1] = Math.min(255, l * 1.1 + 40 + g); a[i + 2] = Math.min(255, l * 0.35 + 6 + g * 0.6);
-        }
+        const far = a[i] + a[i + 1] + 255 - a[i + 2]; if (far < 130) continue;
+        const l = (a[i] + a[i + 1] + Math.min(a[i + 2], a[i] + 40)) / 3;
+        own[i] = 72 + l * 1.35; own[i + 1] = 44 + l * 1.1; own[i + 2] = 8 + l * 0.35; own[i + 3] = Math.min(255, far);
       }
-      X.putImageData(after, x0, y0);
-    } catch (err) { /* keep the normal sprite */ }
+      const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").putImageData(new ImageData(own, w, h), 0, 0);
+      GOLD = { k: gk, c, x: (x0 - m.e) / m.a - p.x, y: (y0 - m.f) / m.d - p.y, w: w / m.a, h: h / m.d }; dGoldStat();
+    } catch (err) { X.putImageData(before, x0, y0); dP(); }
   }
 }
 
@@ -1300,4 +1311,75 @@ function drawMultiKill() {
   X.fillStyle = "#0008"; X.fillRect(-bw / 2, 15, bw, 2);
   X.fillStyle = c; X.fillRect(-bw / 2, 15, bw * f, 2);
   X.restore();
+}
+
+// ===== His death =====
+// The blow throws him back, he falls, and his sword stays standing in the ground. The dark closes round him, he goes to ash, and a light leaves him.
+// Everything follows deadT (60 a second); Enter ends it at any moment. Looks only: Math.random, never the dice of the game.
+var riseT = 0, trialT0 = 0, FALLEN = { ash: [], n: {}, y: 0, line: "", sub: "" };
+const FALL_LAND = 34, FALL_ASH = 84, FALL_TITLE = 52, FALL_TEXT = 100;
+const fallK = (a, b) => { const v = Math.max(0, Math.min(1, (deadT - a) / (b - a))); return v * v * (3 - 2 * v); };
+const fallAt = () => ({ x: Math.max(40, Math.min(W - 40, p.x - cam)), y: Math.min(H - 40, p.y - lift(p.x) - 16) });
+function stepFallen() {
+  const F = FALLEN, t = deadT, body = !goldStat && !p.hidden;
+  if (!t) {
+    const key = mode + lv + (mode === "bossrush" ? bossRushIdx : ""), b = en.find(e => e.boss && !e.dead), left = foesLeft();
+    F.n[key] = (F.n[key] || 0) + 1; F.ash = []; F.y = p.onL ? p.y : G;
+    F.line = mode === "daily" && daily ? `The day ends with ${num(daily.s)} points` : mode === "endless" ? "The Grinding ends, the coins are kept" : mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0}, the Embers are kept`
+      : b ? `${sePlain(b.bossName || BS[ci][n / 5 - 1])} still stands, with ${Math.max(1, Math.ceil(b.hp / b.mh * 100))}% strength left` : left > 0 ? `${left} ${left === 1 ? "foe" : "foes"} still stood against you` : `Circle ${RM[ci]} keeps you a while longer`;
+    F.sub = `Time ${fmtTime(simT - trialT0).replace(/\.\d$/, "")}` + (F.n[key] > 1 ? `  ·  Fallen here ${F.n[key]} times` : "");
+    SFX.fallen(0);
+  }
+  if (t === FALL_LAND && body) { SFX.fallen(1); sh = Math.max(sh, 4); }
+  if (t === FALL_TITLE) SFX.fallen(2);
+  stepFx();
+  if (body) {   // he does not hang in the air
+    if (p.onL) p.vx = 0; p.vx *= 0.9; const x = p.x + p.vx; if (!pitAt(x)) p.x = Math.max(14, Math.min(LW - 14, x));
+    p.vy += 0.36; p.y += p.vy; if (p.y >= F.y) { p.y = F.y; p.vy = 0; }
+    if (t > FALL_ASH && t < FALL_ASH + 80) for (let i = 0; i < 2; i++) F.ash.push({ x: -p.f * (54 * (1 - (t - FALL_ASH) / 80) + Math.random() * 7 - 3), y: -Math.random() * 11, vx: (Math.random() - 0.4) * 0.3, vy: -0.15 - Math.random() * 0.5, l: 60 + Math.random() * 70, m: 130, s: Math.random() < 0.3 ? 1.6 : 1, e: Math.random() < 0.35, w: Math.random() * 7 });
+  }
+  for (const a of F.ash) { a.l--; a.x += a.vx + Math.sin(a.l * 0.08 + a.w) * 0.25; a.y += a.vy; } F.ash = F.ash.filter(a => a.l > 0);
+}
+function dFallen() {
+  if (p.hidden) return;
+  const t = deadT, w = p.w, F = FALLEN, k = Math.min(1, Math.max(0, (t - 6) / (FALL_LAND - 6))), q = t - FALL_LAND;
+  const turn = -0.12 * Math.min(1, t / 6) - 1.4 * k * k - (q > 0 && q < 12 ? -0.1 * Math.sin(q / 12 * Math.PI) : 0), u0 = Math.max(0, Math.min(1, (t - FALL_ASH) / 80)), keep = [p.hs, p.inv, p.atk, p.roll, p.parry, p.guard, p.w];
+  const sword = w !== FIST && t > 8;
+  if (u0 < 1) {
+    X.save(); X.translate(p.x, p.y - 3 * k); X.rotate(p.f * turn); X.translate(-p.x, -p.y);
+    p.hs = 3; p.inv = p.atk = p.roll = p.parry = p.guard = 0; if (sword) p.w = FIST;
+    const edge = i => p.y - 58 + 64 * u0 + ((i * 7 + (t >> 2) * 3) % 5) * 1.3;   // from the hat down he burns away
+    if (u0) { X.save(); X.beginPath(); for (let i = -16; i < 16; i++) X.rect(p.x + i * 2.5, edge(i + 16), 2.5, 90); X.clip(); }
+    dP();
+    if (u0) { X.globalCompositeOperation = "lighter"; X.fillStyle = "#ff7a2c"; for (let i = -6; i < 6; i++) { X.globalAlpha = 0.35 + 0.35 * Math.sin(t * 0.5 + i * 2); X.fillRect(p.x + i * 2.5 + 1, edge(i + 16), 1.6, 1.4); } X.restore(); }
+    [p.hs, p.inv, p.atk, p.roll, p.parry, p.guard, p.w] = keep; X.restore();
+  }
+  if (sword) {   // out of his hand, over once, and into the ground
+    const u = Math.min(1, (t - 8) / 30), hx = p.x + p.f * (8 + 16 * u), hy = p.y - 20 - Math.sin(u * Math.PI) * 26 - 3 * u, sway = t > 38 && t < 62 ? Math.sin((t - 38) * 1.1) * 0.09 * (1 - (t - 38) / 24) : 0;
+    X.save(); X.translate(hx, hy); X.scale(p.f * DANTE_SCALE, DANTE_SCALE); X.rotate(0.4 + (Math.PI * 3 - 0.3) * u + sway); X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w)); blit(X, ws(w), -32, -56); X.restore();
+    if (u >= 1) { X.fillStyle = "#0d0608"; X.beginPath(); X.ellipse(p.x + p.f * 24, p.y + 0.5, 6, 1.8, 0, 0, 7); X.fill(); }
+  }
+  X.save();
+  for (const a of F.ash) { X.globalAlpha = Math.min(1, a.l / 40) * 0.9; X.fillStyle = a.e ? "#ff8a3c" : "#8a7a78"; X.fillRect(p.x + a.x, p.y + a.y, a.s, a.s); }
+  X.restore();
+  if (t > FALL_ASH + 14) { const s = t - FALL_ASH - 14, a = Math.min(1, s / 30) * Math.max(0, 1 - s / 190); if (a > 0) { const x = p.x - p.f * 16 + Math.sin(s / 22) * 5, y = p.y - 10 - s * 0.55; glow(x, y, 20, "#cfe0ff", 0.7 * a); X.save(); X.globalAlpha = a; X.fillStyle = "#f4f8ff"; X.beginPath(); X.arc(x, y, 1.7, 0, 7); X.fill(); X.restore(); } }
+}
+function drawFallen() {
+  const t = deadT, F = FALLEN, q = fallAt(), d = fallK(0, 90);
+  if (!SET.flashRed && t < 10) { X.fillStyle = `rgba(150,12,16,${(0.42 * (1 - t / 10)).toFixed(2)})`; X.fillRect(0, 0, W, H); }
+  const r = 330 - 235 * d, g = X.createRadialGradient(q.x, q.y, r * 0.25, q.x, q.y, r); g.addColorStop(0, `rgba(10,3,5,${(0.1 * d).toFixed(2)})`); g.addColorStop(1, `rgba(5,1,3,${(0.95 * d).toFixed(2)})`);
+  X.fillStyle = g; X.fillRect(0, 0, W, H);
+  if (t < FALL_TITLE) return;
+  grow(W / 2, 100, () => {
+    X.save(); X.textAlign = "center"; X.font = FONT(31);
+    const s = "THOU HAST FALLEN", ws1 = [...s].map(c => X.measureText(c).width || 12), sum = ws1.reduce((a, b) => a + b, 0), k = Math.min(1, 330 / sum), wide = 1 + 0.12 * (1 - fallK(FALL_TITLE, FALL_TITLE + 90)); let x = W / 2 - sum * k * wide / 2;
+    [...s].forEach((c, i) => {   // each letter glows up like an ember and cools to blood
+      const v = Math.max(0, Math.min(1, (t - FALL_TITLE - i * 2) / 26)), cx = x + ws1[i] * k * wide / 2; x += ws1[i] * k * wide; if (!v) return;
+      X.globalAlpha = v; X.fillStyle = "#1a0406"; X.fillText(c, cx, 94.5 + (1 - v) * 5, ws1[i] * k + 1);
+      X.fillStyle = v < 1 ? `rgb(${255 - 85 * v | 0},${170 - 142 * v | 0},${90 - 58 * v | 0})` : "#b3202a"; X.fillText(c, cx, 93 + (1 - v) * 5, ws1[i] * k + 1);
+    });
+    const l = fallK(FALL_TITLE + 26, FALL_TITLE + 70); X.globalAlpha = l; const b = X.createLinearGradient(W / 2 - 110, 0, W / 2 + 110, 0); b.addColorStop(0, "#9b263400"); b.addColorStop(0.5, "#ffae4a"); b.addColorStop(1, "#9b263400"); X.fillStyle = b; X.fillRect(W / 2 - 110 * l, 103, 220 * l, 1);
+    const a = fallK(FALL_TEXT, FALL_TEXT + 26); X.globalAlpha = a; X.fillStyle = "#e6d6b2"; X.font = READ(11); inkText(F.line, W / 2, 120, 350); X.fillStyle = "#b9a684"; X.font = READ(9.5); inkText(F.sub, W / 2, 134, 350);
+    X.restore();
+  });
 }

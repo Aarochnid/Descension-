@@ -268,6 +268,11 @@ const SFX = (() => {
       else if (k === "pick") { if (!BAND.play("h|plate|" + (v & 1), { g: 0.2, rate: 1.5 + R0() * 0.12 })) osc("triangle", 700, 760, 0.06, 0.06); osc("sine", 587, 587, 0.09, 0.035); }
       else { osc("triangle", 520, 440, 0.045, 0.06); BAND.play("s|slab|" + v, { g: 0.22, rate: 0.95 }); }
     },
+    fallen(k) {   // his death: 0 the blow that ends it, 1 the body on the ground, 2 the bell
+      if (!k) { osc("sine", 120, 28, 1.3, 0.3); noise(0.5, "lowpass", 420, 0.8, 0.14); osc("sine", 58, 44, 0.12, 0.2, sfxGain, 0.75); osc("sine", 54, 40, 0.14, 0.14, sfxGain, 0.95); }
+      else if (k === 1) { BAND.play("h|stone|1", { g: 0.7, rate: 0.6, far: 0.3 }); BAND.play("h|plate|0", { g: 0.28, rate: 0.8, at: 0.09, far: 0.4 }); osc("sine", 90, 36, 0.25, 0.2); }
+      else { BAND.play("i|bell|48", { g: 0.5, rate: 0.62, far: 0.7 }); BAND.play("i|gong|36", { g: 0.4, rate: 0.7, far: 0.6 }); }
+    },
     hover() { const f = 900 + R0() * 120; osc("sine", f, f * 1.25, 0.035, 0.022); noise(0.018, "bandpass", 2400, 2, 0.018); },
     thunder(pan = 0, weak = 0) {   // at the very moment of the bolt
       return BAND.play("t|" + (R0() * 2 | 0), { g: weak ? 0.5 : 0.8, rate: (weak ? 0.8 : 0.92) + R0() * 0.14, pan: pan * 0.6, to: desk && desk.air, far: weak ? 0.6 : 0.4 }) ? 1 : 0;

@@ -401,7 +401,7 @@ body.tc-left #t .ib { left: auto; right: calc(var(--x) * 1px * var(--tc-scale));
 
 @media (prefers-reduced-motion: reduce) {
   #ld { transition: none; }
-  #t button, #mb, #title button, #mp button, .mbox button { transition: none; }
+  #t button, #mb, #title button, #mp button, .mbox button, #fallen button { transition: none; }
   #title .sigil, #title .sigil::before, #title h1, #title h1::after,
   #title .main-actions button, #title button::before, #title button::after { animation: none; }
 }
@@ -419,7 +419,7 @@ body[data-teach="parry"] #t .ib-parry, body[data-teach="roll"] #t .ib-dash, body
 #m.peek #mp .sl:has(input:active) { opacity: 1; }
 
 /* ===== Carved buttons (title, pause menu, pop-ups): gold corner brackets, lit stone gradient, ember hover ===== */
-#title button, #mp button, .mbox button {
+#title button, #mp button, .mbox button, #fallen button {
   --gc: #c9963f;
   --bf: linear-gradient(180deg, #2b1117 0%, #180a0e 55%, #0e0508 100%);
   background:
@@ -609,6 +609,18 @@ body[data-teach] #t { opacity: 1; }
 #title .card:has(#playPanel:not([hidden])) #quickGo { display: none; }
 @media (max-width: 640px) { #title .card:not(:has(#playPanel:not([hidden]))) { width: min(calc(86vw / var(--txt)), 420px); } #title .card:not(:has(#playPanel:not([hidden]))) h1 { font-size: clamp(26px, calc(9vw / var(--txt)), 44px); } }
 @media (max-height: 480px) { #title .card:has(#quickGo:not([hidden])) .sigil { display: none; } #title #quickGo { margin-top: 10px; } #title #quickGo:not([hidden]) + .main-actions { grid-template-columns: 1fr 1fr; } #title #quickGo:not([hidden]) + .main-actions #playBtn { grid-column: 1 / -1; } }
+
+/* ===== THOU HAST FALLEN: what to do now ===== */
+#fallen { position: fixed; left: 0; right: 0; bottom: calc((var(--fy, 0px) + max(12px, 2vh)) / var(--txt)); z-index: 6; display: flex; justify-content: center; gap: 12px; pointer-events: none; zoom: var(--txt); animation: fallen-in 0.7s ease-out both; }
+#fallen[hidden], #fallen button[hidden] { display: none; }
+#fallen button { pointer-events: auto; font-family: var(--cut); cursor: pointer; min-width: 150px; min-height: 46px; padding: 10px 18px; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; }
+#fallen button.primary { min-width: 210px; --bf: linear-gradient(180deg, #7c1c2a, #3a0d16); --gc: #ffd27a; color: #ffe6b0; }
+#fallen button:is(:hover, :focus-visible) { filter: brightness(1.3); }
+@keyframes fallen-in { from { opacity: 0; transform: translateY(8px); } }
+body.fallen #t, body.fallen #ivb { display: none !important; }
+body.fallen small.kbhint { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #fallen { animation: none; } }
+@media (max-aspect-ratio: 1/1) { #fallen { bottom: calc((var(--fy, 0px) - 78px) / var(--txt)); padding: 0 10px; } #fallen button, #fallen button.primary { flex: 1; min-width: 0; max-width: 220px; padding-inline: 6px; font-size: 13px; letter-spacing: 0.06em; } }   /* held upright: under the picture */
 /* Button art: src/assets/ui/*.png */
 .ib-attack { background-image: url(data:image/png;base64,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); }
 .ib-dash { background-image: url(data:image/png;base64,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); }
@@ -640,6 +652,7 @@ body[data-teach] #t { opacity: 1; }
       <button class="ib ib-attack" data-act="atk" aria-label="Attack"></button>
     </div>
   </div>
+  <div id="fallen" hidden><button class="primary" id="fallGo">Try again</button><button id="fallQuit">Main menu</button></div>
   <div id="ld"><h1>DESCENSION</h1><p>Abandon all hope, ye who enter here.</p><div id="lb"><i></i></div><small id="lt"></small></div>
   <div id="pr" hidden role="dialog" aria-modal="true" aria-label="Prologue"></div>
   <section id="title" hidden role="dialog" aria-modal="true" aria-label="Main menu">
@@ -1345,6 +1358,11 @@ const SFX = (() => {
       else if (k === "tab") { noise(0.07, "highpass", 2600, 0.8, 0.05); noise(0.09, "bandpass", 1300, 1.1, 0.05, sfxGain, 0.03); osc("triangle", 460, 420, 0.035, 0.04); }   // a page turned
       else if (k === "pick") { if (!BAND.play("h|plate|" + (v & 1), { g: 0.2, rate: 1.5 + R0() * 0.12 })) osc("triangle", 700, 760, 0.06, 0.06); osc("sine", 587, 587, 0.09, 0.035); }
       else { osc("triangle", 520, 440, 0.045, 0.06); BAND.play("s|slab|" + v, { g: 0.22, rate: 0.95 }); }
+    },
+    fallen(k) {   // his death: 0 the blow that ends it, 1 the body on the ground, 2 the bell
+      if (!k) { osc("sine", 120, 28, 1.3, 0.3); noise(0.5, "lowpass", 420, 0.8, 0.14); osc("sine", 58, 44, 0.12, 0.2, sfxGain, 0.75); osc("sine", 54, 40, 0.14, 0.14, sfxGain, 0.95); }
+      else if (k === 1) { BAND.play("h|stone|1", { g: 0.7, rate: 0.6, far: 0.3 }); BAND.play("h|plate|0", { g: 0.28, rate: 0.8, at: 0.09, far: 0.4 }); osc("sine", 90, 36, 0.25, 0.2); }
+      else { BAND.play("i|bell|48", { g: 0.5, rate: 0.62, far: 0.7 }); BAND.play("i|gong|36", { g: 0.4, rate: 0.7, far: 0.6 }); }
     },
     hover() { const f = 900 + R0() * 120; osc("sine", f, f * 1.25, 0.035, 0.022); noise(0.018, "bandpass", 2400, 2, 0.018); },
     thunder(pan = 0, weak = 0) {   // at the very moment of the bolt
@@ -2065,6 +2083,7 @@ function trialNeeds() {
   for (let v = 0; v < 4; v++) { L.add(`s|${floorNow()}|${v}`); if (!boss && ledges.length) L.add(`s|${LEDGE_FLOOR[ci]}|${v}`); }
   for (const e of en) for (let v = 0; v < 3; v++) L.add(`h|${matter(e)}|${v}`);
   for (let v = 0; v < 3; v++) L.add(`h|stone|${v}`);
+  for (const k of ["i|bell|48", "i|gong|36", "h|plate|0"]) L.add(k);   // for his own death
   const say = bi => { for (const w of [0, 3, 2, 1]) L.add(`v|${bi}|${w}`); };
   if (cerPend) say(5); for (const e of en) if (e.boss && e.bi != null) say(e.bi);
   if (!boss && n % 5 === 4 && mode === "descent") L.add(`v|${ci * 2 + (n > 5 ? 1 : 0)}|0`);   // the one who waits behind the next gate
@@ -3772,6 +3791,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
 
 function load(i, full, kp) {
   if (scene) sceneOff();
+  if (st === "dead") riseT = 26; trialT0 = simT;
   deathLine = "";
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : dailyLen() || 1300 + i * 50;
@@ -5781,7 +5801,7 @@ function step() {
     if (st === "dead" && !deadT && (runDeath() || soulRescue())) return;
     if (st === "dead" && !deadT) argLastWord();
     if (st === "dead") { if (endless && !deadT) endless.diedAt = tm; }
-    if (st === "dead") deadT++;
+    if (st === "dead") { stepFallen(); deadT++; }
     if (pr("Enter") && !modalMode) {
       if (st === "title") go0();
       else if (st === "dead") {
@@ -6047,7 +6067,7 @@ function padPlay(B, hit, ax, ay) {
   const on = {}, put = (c, v) => { if (c) on[c] = on[c] || !!v; }, code = a => SET.keys[a] || DEF_KEYS[a];
   for (const a in PAD_DEF) if (a !== "pause" && a !== "book" && a !== "bag") put(code(a), padOf(a).some(i => B[i]));
   put(code("left"), ax < -0.35); put(code("right"), ax > 0.35); put(code("up"), ay < -0.5); put(code("down"), ay > 0.5);
-  if (st === "dead" || st === "win") put("Enter", B[padYes()] || B[9]);
+  if (st === "dead" && deadT > 30 || st === "win") put("Enter", B[padYes()] || B[9]);
   for (const c in on) if (on[c] !== !!padHeld[c]) { padHeld[c] = on[c]; tk(c, on[c] ? 1 : 0); }
   const go = a => padOf(a).some(i => hit(i) && !padMute[i]);
   if (go("pause") && st !== "dead" && st !== "win") escKey(); else if (go("book")) bookKey(); else if (go("bag")) bagKey();
@@ -24589,6 +24609,7 @@ function draw() {
   const [nm, , ac] = CI[ci];
 
   X.save(); shakeView();
+  if (st === "dead") { const q = fallAt(), z = 1 + 0.22 * fallK(10, 130); X.translate(q.x, q.y); X.scale(z, z); X.translate(-q.x, -q.y); }   // the eye goes to him
   if (st !== "win") camApply();
   nLights = 0;
   drawBackdrop();
@@ -24664,7 +24685,7 @@ function draw() {
   for (const o of pj) onLand(o.x, () => drawProjectile(o));
   lucBoomDraw();
   drawMist();
-  onLand(p.x, () => { LITE = litBy(p.x, p.y - 24, p.f); if (goldStat) dGoldStat(); else dP(); LITE = null; }, p.onL && p.onL.dip || 0);
+  onLand(p.x, () => { LITE = litBy(p.x, p.y - 24, p.f); if (goldStat) dGoldStat(); else if (st === "dead") dFallen(); else dP(); LITE = null; }, p.onL && p.onL.dip || 0);
   drawPits(1);
   drawArenaFront();
   drawFlood();
@@ -24692,6 +24713,7 @@ function draw() {
 
   if (st === "title") return;
   if (st === "win") { drawWinEpilogue(); return; }
+  if (st === "dead" && deadT > 62) { drawFallen(); if (deathLine) drawSay(deathLine, 1); drawFade(); return; }   // in the dark nothing is left of the fight
 
   if (p.hp / p.mhp < 0.28) {
     X.save();
@@ -24852,7 +24874,7 @@ function draw() {
 
   drawToast();
 
-  if (st === "dead") ov("THOU HAST FALLEN", daily ? `The day ends with ${num(daily.s)} points. ${goOn()} to go on` : mode === "endless" ? `The Grinding ends, the coins are kept. ${goOn()} to go on` : mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0}, the Embers are kept. ${goOn()} to go on` : `${goOn()} to retry this trial` + (DIFFS[diff].keepStored ? " (stored weapon kept)" : ""));
+  if (st === "dead") drawFallen();
   if (st === "dead" && deathLine) drawSay(deathLine, 1); // Argenti's last word, above the dimmed screen
 
   drawFade();
@@ -24881,6 +24903,7 @@ function drawToast() {
   });
 }
 function drawFade() {
+  if (riseT > 0) { X.fillStyle = `rgba(6,2,3,${Math.min(1, riseT / 20).toFixed(2)})`; X.fillRect(0, 0, W, H); riseT = Math.max(0, riseT - drawTicks); }   // and he stands up again
   if (trans <= 0) return;
   X.fillStyle = `rgba(6,2,3,${(trans > 14 ? (28 - trans) / 14 : trans / 14).toFixed(2)})`;
   X.fillRect(0, 0, W, H);
@@ -24930,7 +24953,14 @@ function dm() {
 }
 
 // Dante turned to gold by Midas: draw him as usual, then recolour exactly the pixels he changed into shaded gold, with a slow glint.
+let GOLD = null;   // the statue, painted once: { k: which death, c: its picture, x, y, w, h: its place about his feet }
 function dGoldStat() {
+  const gk = STATS.deaths + ":" + trialT0;
+  if (GOLD && GOLD.k === gk) {
+    X.drawImage(GOLD.c, p.x + GOLD.x, p.y + GOLD.y, GOLD.w, GOLD.h);
+    const u = tm % 150 / 40; if (u < 1) glow(p.x - 8 + 16 * u, p.y - 46 + 40 * u, 9, "#fff2b0", 0.8 * Math.sin(u * Math.PI));   // a gleam runs down it
+    return;
+  }
   let m = null, before = null, x0 = 0, y0 = 0, w = 0, h = 0;
   try {
     m = X.getTransform();
@@ -24938,19 +24968,20 @@ function dGoldStat() {
     x0 = Math.max(0, Math.floor(sx - 44 * m.a)); y0 = Math.max(0, Math.floor(sy - 70 * m.d));
     w = Math.min(C.width - x0, Math.ceil(88 * m.a)); h = Math.min(C.height - y0, Math.ceil(80 * m.d));
     before = X.getImageData(x0, y0, w, h);
+    X.save(); X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.fillStyle = "#0000ff"; X.fillRect(x0, y0, w, h); X.restore();   // for a moment he stands before plain blue, so that his black cloak is found as well
   } catch (err) { before = null; }
   dP();
   if (before) {
     try {
-      const after = X.getImageData(x0, y0, w, h), a = after.data, b = before.data;
+      const after = X.getImageData(x0, y0, w, h), a = after.data, own = new Uint8ClampedArray(a.length); X.putImageData(before, x0, y0);
       for (let i = 0; i < a.length; i += 4) {
-        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) {
-          const l = (a[i] + a[i + 1] + a[i + 2]) / 3, g = (((i >> 2) % w) + ((i >> 2) / w | 0) * 2 + (tm >> 1)) % 60 < 3 ? 70 : 0;
-          a[i] = Math.min(255, l * 1.35 + 70 + g); a[i + 1] = Math.min(255, l * 1.1 + 40 + g); a[i + 2] = Math.min(255, l * 0.35 + 6 + g * 0.6);
-        }
+        const far = a[i] + a[i + 1] + 255 - a[i + 2]; if (far < 130) continue;
+        const l = (a[i] + a[i + 1] + Math.min(a[i + 2], a[i] + 40)) / 3;
+        own[i] = 72 + l * 1.35; own[i + 1] = 44 + l * 1.1; own[i + 2] = 8 + l * 0.35; own[i + 3] = Math.min(255, far);
       }
-      X.putImageData(after, x0, y0);
-    } catch (err) { /* keep the normal sprite */ }
+      const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").putImageData(new ImageData(own, w, h), 0, 0);
+      GOLD = { k: gk, c, x: (x0 - m.e) / m.a - p.x, y: (y0 - m.f) / m.d - p.y, w: w / m.a, h: h / m.d }; dGoldStat();
+    } catch (err) { X.putImageData(before, x0, y0); dP(); }
   }
 }
 
@@ -24973,6 +25004,77 @@ function drawMultiKill() {
   X.fillStyle = "#0008"; X.fillRect(-bw / 2, 15, bw, 2);
   X.fillStyle = c; X.fillRect(-bw / 2, 15, bw * f, 2);
   X.restore();
+}
+
+// ===== His death =====
+// The blow throws him back, he falls, and his sword stays standing in the ground. The dark closes round him, he goes to ash, and a light leaves him.
+// Everything follows deadT (60 a second); Enter ends it at any moment. Looks only: Math.random, never the dice of the game.
+var riseT = 0, trialT0 = 0, FALLEN = { ash: [], n: {}, y: 0, line: "", sub: "" };
+const FALL_LAND = 34, FALL_ASH = 84, FALL_TITLE = 52, FALL_TEXT = 100;
+const fallK = (a, b) => { const v = Math.max(0, Math.min(1, (deadT - a) / (b - a))); return v * v * (3 - 2 * v); };
+const fallAt = () => ({ x: Math.max(40, Math.min(W - 40, p.x - cam)), y: Math.min(H - 40, p.y - lift(p.x) - 16) });
+function stepFallen() {
+  const F = FALLEN, t = deadT, body = !goldStat && !p.hidden;
+  if (!t) {
+    const key = mode + lv + (mode === "bossrush" ? bossRushIdx : ""), b = en.find(e => e.boss && !e.dead), left = foesLeft();
+    F.n[key] = (F.n[key] || 0) + 1; F.ash = []; F.y = p.onL ? p.y : G;
+    F.line = mode === "daily" && daily ? `The day ends with ${num(daily.s)} points` : mode === "endless" ? "The Grinding ends, the coins are kept" : mode === "run" ? `The Pilgrimage ends at stage ${run ? run.i + 1 : 0}, the Embers are kept`
+      : b ? `${sePlain(b.bossName || BS[ci][n / 5 - 1])} still stands, with ${Math.max(1, Math.ceil(b.hp / b.mh * 100))}% strength left` : left > 0 ? `${left} ${left === 1 ? "foe" : "foes"} still stood against you` : `Circle ${RM[ci]} keeps you a while longer`;
+    F.sub = `Time ${fmtTime(simT - trialT0).replace(/\.\d$/, "")}` + (F.n[key] > 1 ? `  ·  Fallen here ${F.n[key]} times` : "");
+    SFX.fallen(0);
+  }
+  if (t === FALL_LAND && body) { SFX.fallen(1); sh = Math.max(sh, 4); }
+  if (t === FALL_TITLE) SFX.fallen(2);
+  stepFx();
+  if (body) {   // he does not hang in the air
+    if (p.onL) p.vx = 0; p.vx *= 0.9; const x = p.x + p.vx; if (!pitAt(x)) p.x = Math.max(14, Math.min(LW - 14, x));
+    p.vy += 0.36; p.y += p.vy; if (p.y >= F.y) { p.y = F.y; p.vy = 0; }
+    if (t > FALL_ASH && t < FALL_ASH + 80) for (let i = 0; i < 2; i++) F.ash.push({ x: -p.f * (54 * (1 - (t - FALL_ASH) / 80) + Math.random() * 7 - 3), y: -Math.random() * 11, vx: (Math.random() - 0.4) * 0.3, vy: -0.15 - Math.random() * 0.5, l: 60 + Math.random() * 70, m: 130, s: Math.random() < 0.3 ? 1.6 : 1, e: Math.random() < 0.35, w: Math.random() * 7 });
+  }
+  for (const a of F.ash) { a.l--; a.x += a.vx + Math.sin(a.l * 0.08 + a.w) * 0.25; a.y += a.vy; } F.ash = F.ash.filter(a => a.l > 0);
+}
+function dFallen() {
+  if (p.hidden) return;
+  const t = deadT, w = p.w, F = FALLEN, k = Math.min(1, Math.max(0, (t - 6) / (FALL_LAND - 6))), q = t - FALL_LAND;
+  const turn = -0.12 * Math.min(1, t / 6) - 1.4 * k * k - (q > 0 && q < 12 ? -0.1 * Math.sin(q / 12 * Math.PI) : 0), u0 = Math.max(0, Math.min(1, (t - FALL_ASH) / 80)), keep = [p.hs, p.inv, p.atk, p.roll, p.parry, p.guard, p.w];
+  const sword = w !== FIST && t > 8;
+  if (u0 < 1) {
+    X.save(); X.translate(p.x, p.y - 3 * k); X.rotate(p.f * turn); X.translate(-p.x, -p.y);
+    p.hs = 3; p.inv = p.atk = p.roll = p.parry = p.guard = 0; if (sword) p.w = FIST;
+    const edge = i => p.y - 58 + 64 * u0 + ((i * 7 + (t >> 2) * 3) % 5) * 1.3;   // from the hat down he burns away
+    if (u0) { X.save(); X.beginPath(); for (let i = -16; i < 16; i++) X.rect(p.x + i * 2.5, edge(i + 16), 2.5, 90); X.clip(); }
+    dP();
+    if (u0) { X.globalCompositeOperation = "lighter"; X.fillStyle = "#ff7a2c"; for (let i = -6; i < 6; i++) { X.globalAlpha = 0.35 + 0.35 * Math.sin(t * 0.5 + i * 2); X.fillRect(p.x + i * 2.5 + 1, edge(i + 16), 1.6, 1.4); } X.restore(); }
+    [p.hs, p.inv, p.atk, p.roll, p.parry, p.guard, p.w] = keep; X.restore();
+  }
+  if (sword) {   // out of his hand, over once, and into the ground
+    const u = Math.min(1, (t - 8) / 30), hx = p.x + p.f * (8 + 16 * u), hy = p.y - 20 - Math.sin(u * Math.PI) * 26 - 3 * u, sway = t > 38 && t < 62 ? Math.sin((t - 38) * 1.1) * 0.09 * (1 - (t - 38) / 24) : 0;
+    X.save(); X.translate(hx, hy); X.scale(p.f * DANTE_SCALE, DANTE_SCALE); X.rotate(0.4 + (Math.PI * 3 - 0.3) * u + sway); X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w)); blit(X, ws(w), -32, -56); X.restore();
+    if (u >= 1) { X.fillStyle = "#0d0608"; X.beginPath(); X.ellipse(p.x + p.f * 24, p.y + 0.5, 6, 1.8, 0, 0, 7); X.fill(); }
+  }
+  X.save();
+  for (const a of F.ash) { X.globalAlpha = Math.min(1, a.l / 40) * 0.9; X.fillStyle = a.e ? "#ff8a3c" : "#8a7a78"; X.fillRect(p.x + a.x, p.y + a.y, a.s, a.s); }
+  X.restore();
+  if (t > FALL_ASH + 14) { const s = t - FALL_ASH - 14, a = Math.min(1, s / 30) * Math.max(0, 1 - s / 190); if (a > 0) { const x = p.x - p.f * 16 + Math.sin(s / 22) * 5, y = p.y - 10 - s * 0.55; glow(x, y, 20, "#cfe0ff", 0.7 * a); X.save(); X.globalAlpha = a; X.fillStyle = "#f4f8ff"; X.beginPath(); X.arc(x, y, 1.7, 0, 7); X.fill(); X.restore(); } }
+}
+function drawFallen() {
+  const t = deadT, F = FALLEN, q = fallAt(), d = fallK(0, 90);
+  if (!SET.flashRed && t < 10) { X.fillStyle = `rgba(150,12,16,${(0.42 * (1 - t / 10)).toFixed(2)})`; X.fillRect(0, 0, W, H); }
+  const r = 330 - 235 * d, g = X.createRadialGradient(q.x, q.y, r * 0.25, q.x, q.y, r); g.addColorStop(0, `rgba(10,3,5,${(0.1 * d).toFixed(2)})`); g.addColorStop(1, `rgba(5,1,3,${(0.95 * d).toFixed(2)})`);
+  X.fillStyle = g; X.fillRect(0, 0, W, H);
+  if (t < FALL_TITLE) return;
+  grow(W / 2, 100, () => {
+    X.save(); X.textAlign = "center"; X.font = FONT(31);
+    const s = "THOU HAST FALLEN", ws1 = [...s].map(c => X.measureText(c).width || 12), sum = ws1.reduce((a, b) => a + b, 0), k = Math.min(1, 330 / sum), wide = 1 + 0.12 * (1 - fallK(FALL_TITLE, FALL_TITLE + 90)); let x = W / 2 - sum * k * wide / 2;
+    [...s].forEach((c, i) => {   // each letter glows up like an ember and cools to blood
+      const v = Math.max(0, Math.min(1, (t - FALL_TITLE - i * 2) / 26)), cx = x + ws1[i] * k * wide / 2; x += ws1[i] * k * wide; if (!v) return;
+      X.globalAlpha = v; X.fillStyle = "#1a0406"; X.fillText(c, cx, 94.5 + (1 - v) * 5, ws1[i] * k + 1);
+      X.fillStyle = v < 1 ? `rgb(${255 - 85 * v | 0},${170 - 142 * v | 0},${90 - 58 * v | 0})` : "#b3202a"; X.fillText(c, cx, 93 + (1 - v) * 5, ws1[i] * k + 1);
+    });
+    const l = fallK(FALL_TITLE + 26, FALL_TITLE + 70); X.globalAlpha = l; const b = X.createLinearGradient(W / 2 - 110, 0, W / 2 + 110, 0); b.addColorStop(0, "#9b263400"); b.addColorStop(0.5, "#ffae4a"); b.addColorStop(1, "#9b263400"); X.fillStyle = b; X.fillRect(W / 2 - 110 * l, 103, 220 * l, 1);
+    const a = fallK(FALL_TEXT, FALL_TEXT + 26); X.globalAlpha = a; X.fillStyle = "#e6d6b2"; X.font = READ(11); inkText(F.line, W / 2, 120, 350); X.fillStyle = "#b9a684"; X.font = READ(9.5); inkText(F.sub, W / 2, 134, 350);
+    X.restore();
+  });
 }
 
 // --- ui.js ---
@@ -25188,11 +25290,22 @@ function fitHud() {
 }
 // The pause button is shown everywhere except the title screen (showTitle hides it; this brings it back once a run starts).
 function syncMb() {
+  syncFallen();
   const b = document.getElementById("mb");
   if (!b) return;
   const h = st === "title";
   if (b.hidden !== h) { b.hidden = h; if (!h) fitHud(); }
 }
+// The two buttons under THOU HAST FALLEN. The buttons of the fight are put away as long.
+let fallenIs = -1;
+function syncFallen() {
+  const v = st !== "dead" ? 0 : deadT > 62 && !paused && !modalMode && M.hidden ? 2 : 1; if (v === fallenIs) return; fallenIs = v;
+  const box = document.getElementById("fallen"); document.body.classList.toggle("fallen", v > 0); if (!box) return; box.hidden = v < 2; if (v < 2) return;
+  const again = mode === "descent" || mode === "bossrush"; document.getElementById("fallGo").textContent = again ? "Try again" : "Go on"; document.getElementById("fallQuit").hidden = !again;
+}
+{ const go = document.getElementById("fallGo"), quit = document.getElementById("fallQuit");
+  if (go) go.onclick = () => { if (st !== "dead") return; SFX.unlock(); SFX.ui("go"); tk("Enter", 1); setTimeout(() => tk("Enter", 0), 80); };
+  if (quit) quit.onclick = () => { if (st === "dead") document.getElementById("mq").onclick(); }; }
 addEventListener("resize", fitHud);
 addEventListener("orientationchange", fitHud);
 
@@ -25313,7 +25426,7 @@ if (TOUCH && TOUCH.querySelector && typeof setInterval === "function") {
 // Tap anywhere on the screen to retry after dying
 document.addEventListener("pointerdown", e => {
   if (st !== "dead" || modalMode || !M.hidden || deadT < 45) return;
-  if (e.target.closest("#mb, #m, #modal, #t")) return;
+  if (e.target.closest("#mb, #m, #modal, #t, #fallen")) return;
   e.preventDefault();
   SFX.unlock();
   tk("Enter", 1); setTimeout(() => tk("Enter", 0), 80);

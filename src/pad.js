@@ -50,7 +50,7 @@ function padPlay(B, hit, ax, ay) {
   const on = {}, put = (c, v) => { if (c) on[c] = on[c] || !!v; }, code = a => SET.keys[a] || DEF_KEYS[a];
   for (const a in PAD_DEF) if (a !== "pause" && a !== "book" && a !== "bag") put(code(a), padOf(a).some(i => B[i]));
   put(code("left"), ax < -0.35); put(code("right"), ax > 0.35); put(code("up"), ay < -0.5); put(code("down"), ay > 0.5);
-  if (st === "dead" || st === "win") put("Enter", B[padYes()] || B[9]);
+  if (st === "dead" && deadT > 30 || st === "win") put("Enter", B[padYes()] || B[9]);
   for (const c in on) if (on[c] !== !!padHeld[c]) { padHeld[c] = on[c]; tk(c, on[c] ? 1 : 0); }
   const go = a => padOf(a).some(i => hit(i) && !padMute[i]);
   if (go("pause") && st !== "dead" && st !== "win") escKey(); else if (go("book")) bookKey(); else if (go("bag")) bagKey();

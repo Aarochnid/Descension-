@@ -247,6 +247,7 @@ function trialNeeds() {
   for (let v = 0; v < 4; v++) { L.add(`s|${floorNow()}|${v}`); if (!boss && ledges.length) L.add(`s|${LEDGE_FLOOR[ci]}|${v}`); }
   for (const e of en) for (let v = 0; v < 3; v++) L.add(`h|${matter(e)}|${v}`);
   for (let v = 0; v < 3; v++) L.add(`h|stone|${v}`);
+  for (const k of ["i|bell|48", "i|gong|36", "h|plate|0"]) L.add(k);   // for his own death
   const say = bi => { for (const w of [0, 3, 2, 1]) L.add(`v|${bi}|${w}`); };
   if (cerPend) say(5); for (const e of en) if (e.boss && e.bi != null) say(e.bi);
   if (!boss && n % 5 === 4 && mode === "descent") L.add(`v|${ci * 2 + (n > 5 ? 1 : 0)}|0`);   // the one who waits behind the next gate

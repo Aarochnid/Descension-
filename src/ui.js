@@ -210,11 +210,22 @@ function fitHud() {
 }
 // The pause button is shown everywhere except the title screen (showTitle hides it; this brings it back once a run starts).
 function syncMb() {
+  syncFallen();
   const b = document.getElementById("mb");
   if (!b) return;
   const h = st === "title";
   if (b.hidden !== h) { b.hidden = h; if (!h) fitHud(); }
 }
+// The two buttons under THOU HAST FALLEN. The buttons of the fight are put away as long.
+let fallenIs = -1;
+function syncFallen() {
+  const v = st !== "dead" ? 0 : deadT > 62 && !paused && !modalMode && M.hidden ? 2 : 1; if (v === fallenIs) return; fallenIs = v;
+  const box = document.getElementById("fallen"); document.body.classList.toggle("fallen", v > 0); if (!box) return; box.hidden = v < 2; if (v < 2) return;
+  const again = mode === "descent" || mode === "bossrush"; document.getElementById("fallGo").textContent = again ? "Try again" : "Go on"; document.getElementById("fallQuit").hidden = !again;
+}
+{ const go = document.getElementById("fallGo"), quit = document.getElementById("fallQuit");
+  if (go) go.onclick = () => { if (st !== "dead") return; SFX.unlock(); SFX.ui("go"); tk("Enter", 1); setTimeout(() => tk("Enter", 0), 80); };
+  if (quit) quit.onclick = () => { if (st === "dead") document.getElementById("mq").onclick(); }; }
 addEventListener("resize", fitHud);
 addEventListener("orientationchange", fitHud);
 
@@ -335,7 +346,7 @@ if (TOUCH && TOUCH.querySelector && typeof setInterval === "function") {
 // Tap anywhere on the screen to retry after dying
 document.addEventListener("pointerdown", e => {
   if (st !== "dead" || modalMode || !M.hidden || deadT < 45) return;
-  if (e.target.closest("#mb, #m, #modal, #t")) return;
+  if (e.target.closest("#mb, #m, #modal, #t, #fallen")) return;
   e.preventDefault();
   SFX.unlock();
   tk("Enter", 1); setTimeout(() => tk("Enter", 0), 80);

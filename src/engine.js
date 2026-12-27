@@ -317,6 +317,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
 
 function load(i, full, kp) {
   if (scene) sceneOff();
+  if (st === "dead") riseT = 26; trialT0 = simT;
   deathLine = "";
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : dailyLen() || 1300 + i * 50;
@@ -2326,7 +2327,7 @@ function step() {
     if (st === "dead" && !deadT && (runDeath() || soulRescue())) return;
     if (st === "dead" && !deadT) argLastWord();
     if (st === "dead") { if (endless && !deadT) endless.diedAt = tm; }
-    if (st === "dead") deadT++;
+    if (st === "dead") { stepFallen(); deadT++; }
     if (pr("Enter") && !modalMode) {
       if (st === "title") go0();
       else if (st === "dead") {
