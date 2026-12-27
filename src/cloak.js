@@ -46,7 +46,7 @@ const CLOAKS = [
 ];
 const cloakHas = K => K.has ? !!K.has() : !!(K.b != null ? STATS.byBoss[K.b] : K.a ? ACH[K.a] : 1);
 const cloakHow = K => K.how ? K.how : K.b != null ? `Bring down ${bossName(K.b)}` : (ACH_DEFS.find(q => q.id === K.a) || {}).d || "";
-function cloakPut(K) { Object.assign(DT, DT0, K.c); DT.on = K.on || null; DT.eye = K.eye || "#ffb347"; DT.al = K.al || 1; DT.id = K.id; DT.bare = K.bare || 0; DT.hair = K.hair || null; for (const k in SC) if (k.startsWith("dt|")) delete SC[k]; }
+function cloakPut(K) { Object.assign(DT, DT0, K.c); DT.on = K.on || null; DT.eye = K.eye || "#ffb347"; DT.al = K.al || 1; DT.id = K.id; DT.bare = K.bare || 0; DT.hair = K.hair || null; DT.fe = K.fe || null; for (const k in SC) if (k.startsWith("dt|")) delete SC[k]; }
 function cloakWear(id) { const K = CLOAKS.find(q => q.id === id && cloakHas(q)) || CLOAKS[0]; META.cloak = K.id; cloakPut(K); }
 function cloakCheck() {   // has one been earned since the last look?
   const known = STATS.cloaks || (STATS.cloaks = {}), L = CLOAKS.filter(K => (K.b != null || K.a || K.has) && cloakHas(K) && !known[K.id]); if (!L.length) return;

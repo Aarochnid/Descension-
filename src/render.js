@@ -470,6 +470,7 @@ function dE(e) {
   if (e.lcl) { lucCloneDraw(e); return; }
   if (e.nx && !e.boss) { npcDraw(e); return; }
   if (e.ach) { achDraw(e); return; }
+  if (e.cai) { caiDraw(e); return; }
   if (e.alx) { alDraw(e); return; }
   if (e.cae) { caeDraw(e); return; }
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
@@ -927,7 +928,7 @@ function draw() {
   gatherLights();
   drawPits(0);
   drawGround();
-  drawArenaFloor(); achDrawHole();
+  drawArenaFloor(); achDrawHole(); caiDrawHole();
   drawDecals();
   drawHazards();
   drawAltar();
@@ -995,7 +996,7 @@ function draw() {
   drawArenaFront();
   drawFlood();
   if (seOn()) seDrawWorld();
-  caeDrawWorld(); achDrawWorld(); alDrawWorld();
+  caeDrawWorld(); achDrawWorld(); alDrawWorld(); caiDrawWorld();
   drawFx(); drawSoulName();
   drawFinPrompt(); drawTeachWorld();
   X.restore();
@@ -1053,7 +1054,7 @@ function draw() {
   grow(W - hudRX, 4, () => {
   X.textAlign = "right"; X.fillStyle = "#d8c9a3"; X.font = FONT(8.5);
   X.fillText(`Circle ${RM[ci]} · ${nm} — ${n}/10`, W - hudRX, 14);
-  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/${bossRushIdx > 19 ? 21 : bossRushIdx > 17 ? 20 : 18}` : mode === "run" ? runHudLine() : daily ? `Daily Descent ${daily.i + 1} / ${daily.plan.st.length}` : mode === "endless" && endless ? `Endless · Wave ${endless.wave}` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
+  X.fillText((mode === "bossrush" ? `Boss Rush ${bossRushIdx + 1}/${bossRushIdx > 20 ? 22 : bossRushIdx > 19 ? 21 : bossRushIdx > 17 ? 20 : 18}` : mode === "run" ? runHudLine() : daily ? `Daily Descent ${daily.i + 1} / ${daily.plan.st.length}` : mode === "endless" && endless ? `Endless · Wave ${endless.wave}` : `Depth ${lv} / 90`) + (ngp ? ` · NG+${ngp}` : ""), W - hudRX, 25);
   X.fillStyle = "#e0b030";
   if (daily) drawDailyHud(); else X.fillText(`Coins ${p.gd} · ${DIFFS[diff].n}` + (curse ? " · Cursed" : ""), W - hudRX, 36);
   drawFoeHud(); drawTaleHud();

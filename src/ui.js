@@ -86,7 +86,7 @@ function openBossRushModal() {
     <h2>Boss Rush</h2>
     <p class="muted">Challenge any circle guardian directly or run the full gauntlet of 18 bosses. Best times are for ${DIFFS[diff].n}.</p>
     <div class="rgrid">
-      ${BD.map((_, i) => `<button data-ri="${i}">${i + 1}. ${BS[i >> 1][i & 1]}<br><small>${rushBest(i) ? "Best " + fmtTime(rushBest(i)) : "No time yet"}</small></button>`).join("")}${caeRushBtn()}${achRushBtn()}${alRushBtn()}
+      ${BD.map((_, i) => `<button data-ri="${i}">${i + 1}. ${BS[i >> 1][i & 1]}<br><small>${rushBest(i) ? "Best " + fmtTime(rushBest(i)) : "No time yet"}</small></button>`).join("")}${caeRushBtn()}${achRushBtn()}${alRushBtn()}${caiRushBtn()}
     </div>
     <div class="macts" style="margin-top:8px"><button data-ri="close">Back</button></div>
   </div>`;

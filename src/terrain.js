@@ -170,6 +170,7 @@ function pitStepP() {
   return 1;
 }
 function pitOut() {
+  if (caiPitFall()) return;   // the hole under the bones (src/achilles.js)
   if (achPitFall()) return;   // the flashing hole of Achilles (src/achilles.js)
   const q = p.pit || pitAt(p.x), d = Math.max(8, Math.round(p.mhp * 0.1)), x = p.safeX || offPit(p.x, 22);
   hitless = 0; p.hp = Math.max(1, p.hp - d);   // it never takes the last of him

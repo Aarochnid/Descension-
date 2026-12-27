@@ -237,7 +237,7 @@ function moodNow() {
   if (road) { const c = scene.ci ?? lastWay; m.song = scene.song || "c" + c; m.air = m.room = c; return m; }
   if (st === "win") { m.song = "stars"; m.air = null; return m; }
   if (!boss) { let n = 0; for (const e of en) if (e.hot && !e.dead && !e.fell) n++; m.heat = Math.min(1, n / 4); return m; }
-  if (b) { m.song = "g" + b.bi; m.calm = b.eph < 3 && (b.plu || b.ant || b.luc) ? 1 : 0; m.boss = !m.calm; m.rage = B.some(e => e.rg || e.agg || e.hp < e.mh * 0.4) ? 1 : 0; }
+  if (b) { m.song = "g" + (b.songBi ?? b.bi); m.calm = b.eph < 3 && (b.plu || b.ant || b.luc) ? 1 : 0; m.boss = !m.calm; m.rage = B.some(e => e.rg || e.agg || e.hp < e.mh * 0.4) ? 1 : 0; }
   else if (!cerPend) { m.song = null; m.fell = 1; }   // he has fallen
   return m;
 }

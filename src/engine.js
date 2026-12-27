@@ -376,7 +376,7 @@ function load(i, full, kp) {
   goalBegin();
   soulPlace(); taleTold = -1; taleOver = 0;
   st = "play";
-  seSync(); caeLoad(); achLoad(); alLoad();
+  seSync(); caeLoad(); achLoad(); alLoad(); caiLoad();
   if (typeof showTitle === "function") document.getElementById("title").hidden = true;
 }
 
@@ -395,6 +395,7 @@ function rushRecord() {
 }
 
 function startBossRush(startIdx = 0) {
+  if (startIdx === 21) { caiRush(); return; }   // the fourth secret guardian
   if (startIdx === 20) { alRush(); return; }   // the third secret guardian
   if (startIdx === 19) { achRush(); return; }   // the second secret guardian
   if (startIdx === 18) { caeRush(); return; }   // the secret guardian, once found
@@ -498,6 +499,7 @@ function kill(e) {
   if (e.nm && namedKill(e)) return;
   if (e.mal && malKillGuard(e)) return; // a blow that would end the first Malacoda before he calls his kin does not (src/malacoda.js)
   if (e.ach) { achDeath(e); return; }   // the second secret guardian: no spoils (src/achilles.js)
+  if (e.cai) { caiDeath(e); return; }   // the First Murderer: his relic and his cloak (src/achilles.js)
   if (e.alx) { alDeath(e); return; }   // Alexander (src/achilles.js)
   if (e.cae) { caeDeath(e); return; }   // the secret guardian leaves nothing but his lore (src/caesar.js)
   e.dead = 1;
@@ -944,6 +946,7 @@ function cancelBossMove(e) {
   if (e.mal) malCancel(e);
   if (e.cae) caeCancel(e);
   if (e.alx) alCancel(e);
+  if (e.cai) caiCancel(e);
   if (e.ach) achCancel(e);
   if (e.ant) antCancel(e);
   if (e.luc) lucCancel(e);
@@ -1004,6 +1007,7 @@ function stepE(e) {
   if (e.nx) { stepNpc(e, dx, ad); return; } // circle NPCs (src/npcs.js)
 
   if (e.ach) { stepAch(e, dx, ad); return; } // Achilles (src/achilles.js)
+  if (e.cai) { stepCai(e, dx, ad); return; } // the First Murderer (src/achilles.js)
   if (e.alx) { stepAl(e, dx, ad); return; } // Alexander (src/achilles.js)
   if (e.cae) { stepCae(e, dx, ad); return; } // Julius Caesar (src/caesar.js)
 
@@ -2472,7 +2476,7 @@ function step() {
     return 1;
   });
 
-  caeTick(); achTick(); alTick();
+  caeTick(); achTick(); alTick(); caiTick();
   stepFx();
   stepWeather();
 

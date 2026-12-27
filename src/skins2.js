@@ -10,7 +10,7 @@ function skFace(c, A, hair) {
   if (A.front) {
     lcPoly(c, [hx - 4.2, hy - 4, hx - 3.4, hy - 6.4, hx + 3.4, hy - 6.4, hx + 4.2, hy - 4, hx + 4, hy + 2, hx + 2.4, hy + 5.8, hx, hy + 6.6, hx - 2.4, hy + 5.8, hx - 4, hy + 2], sk[1]);
     lcPoly(c, [hx - 4.4, hy - 6, hx, hy - 8, hx + 4.4, hy - 6, hx + 4, hy - 3.6, hx, hy - 5, hx - 4, hy - 3.6], hair[1]);
-    for (const s of [-1.8, 1.8]) { lcDot(c, hx + s, hy - 0.6, 0.75, "#1c1210"); lcLine(c, [hx + s - 1, hy - 2, hx + s + 1, hy - 2], hair[0], 0.6); }
+    for (const s of [-1.8, 1.8]) { lcDot(c, hx + s, hy - 0.6, DT.fe ? 0.95 : 0.75, DT.fe || "#1c1210"); lcLine(c, [hx + s - 1, hy - 2, hx + s + 1, hy - 2], hair[0], 0.6); }
     lcLine(c, [hx, hy - 0.5, hx + 0.5, hy + 2.4, hx - 0.4, hy + 2.6], sk[0], 0.6); lcLine(c, [hx - 1.2, hy + 4.2, hx + 1.2, hy + 4.2], "#5a2a28", 0.6);
     return;
   }
@@ -18,7 +18,7 @@ function skFace(c, A, hair) {
   lcPoly(c, [hx - 4.2, hy - 3, hx - 3.4, hy + 3.6, hx - 1.4, hy + 5.4, hx - 1.8, hy + 1, hx - 2.4, hy - 3], sk[0]);   // the shade of the cheek
   lcPoly(c, [hx - 4.8, hy + 2, hx - 5.2, hy - 5.6, hx - 1.6, hy - 7.6, hx + 2.6, hy - 6.8, hx + 4.6, hy - 4.6, hx + 2.4, hy - 4.4, hx - 0.8, hy - 4.8, hx - 2.8, hy - 2.4, hx - 3.2, hy + 1.4], hair[1]);   // the hair, short
   lcLine(c, [hx - 4, hy - 6.2, hx - 0.6, hy - 7.2, hx + 3, hy - 5.8], hair[2], 0.6);
-  lcDot(c, hx + 2.7, hy - 0.8, 0.75, "#1c1210"); lcDot(c, hx + 2.95, hy - 1, 0.28, "#ffffff");
+  lcDot(c, hx + 2.7, hy - 0.8, DT.fe ? 1 : 0.75, DT.fe || "#1c1210"); lcDot(c, hx + 2.95, hy - 1, 0.28, "#ffffff");
   lcLine(c, [hx + 1.6, hy - 2.3, hx + 4, hy - 2.4], hair[0], 0.65);   // the brow
   lcLine(c, [hx + 2.2, hy + 3.9, hx + 4, hy + 3.7], "#5a2a28", 0.55);   // the mouth
   lcDot(c, hx - 1.7, hy + 0.6, 0.9, sk[0]);   // the ear

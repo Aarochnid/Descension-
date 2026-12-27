@@ -106,6 +106,7 @@ function hitProps(reach) {
   });
 }
 function breakProp(pr) {
+  if (pr.cai) caiCrack(pr);
   if (pr.kind === "chest") { dr.push({ x: pr.x, g: 6 + ci * 2 }); dr.push({ x: pr.x + 8, g: 5 + ci * 2 }); say("Chest opened!"); return; }
   if (!hasBook() && R() < 0.35) dr.push({ x: pr.x, o: 1 });
   for (let k = 0; k < 2; k++) dr.push({ x: pr.x + (R() - 0.5) * 14, g: 2 + ci });
@@ -208,6 +209,7 @@ function pillarSprite(c, cr, h) {
 function drawProp(pr) {
   if (pr.kind !== "pillar") {
     ds(propSprite(pr.kind, 0), pr.x, G, 1);
+    if (pr.cai) caiEyes(pr);
     if (pr.kind === "brazier") { flame(pr.x, G - 17, 22, "fire", pr.x); glow(pr.x, G - 26, 34, "#ff8a3a", 0.4); }
     return;
   }

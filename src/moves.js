@@ -50,10 +50,17 @@ function skidDust(d, k = 3) { for (let i = 0; i < k; i++) fx.push({ x: p.x + d *
 
 // ---------- the charged strike ----------
 function stepCharge(on) {
+  if (SWS.rel === "cain") { stepSlice(on); return; }
   if (!keyAct("atk")) { const go = p.chT >= CHARGE_T; p.chT = 0; if (go) heavyAtk(); return; }
   if (!on || p.guard || p.atk > 0 || p.plunge || p.hold < HOLD_T) { p.chT = 0; return; }
   if (p.chT === 0) SFX.charge();
   if (p.chT < CHARGE_T && ++p.chT === CHARGE_T) { SFX.ready(); haptic(18); flashLight(p.x - p.f * 12, p.y - 34, 70, "gold", 14); burst(p.x - p.f * 12, p.y - 34, 7, "#fff0b0", "spark"); }
+}
+// The Relic of the First Murderer: attack held is a dash slice instead, once for every time it is held; a tap is an ordinary blow.
+function stepSlice(on) {
+  p.chT = 0; if (!keyAct("atk")) { p.slcd = 0; return; }
+  if (p.slcd || !on || p.guard || p.atk > 0 || p.plunge || p.hold < HOLD_T) return;
+  dashCut(); p.slcd = 1; p.slice = 1; p.cd = 30; SFX.heavySwing(); burst(p.x, p.y - 20, 10, "#4a90ff", "wisp");
 }
 function heavyAtk() {
   atk();
@@ -72,17 +79,17 @@ function openFoe(e, n) { if (!e.boss && !e.dead) { e.open = Math.max(e.open || 0
 // ---------- the dash cut ----------
 function dashCut() {
   p.dcut = DCUT_T; p.roll = 0; p.atk = 0; p.chT = 0; p.aid = (p.aid | 0) + 1; p.extM = 1; p.lsDone = 0; p.hitDone = 1; p.hvy = 0; p.cnt = p.ctr > 0 ? 1 : 0; p.ctr = 0;
-  p.inv = Math.max(p.inv, DCUT_T + 3); p.dc = Math.max(p.dc, 34); p.cd = 22; p.combo = 0; p.comboT = 28; p.atkDir = "fwd"; p.dcx = p.x; p.dcF = 9;
+  p.inv = Math.max(p.inv, DCUT_T + 3); p.dc = Math.max(p.dc, 34); p.cd = 22; p.combo = 0; p.comboT = 28; p.atkDir = "fwd"; p.dcx = p.x; p.dcF = 9; p.slice = 0;
   if (p.y < pFloor()) p.vy = 0;
   SFX.cut();
 }
 function stepDashCut() {
   const k = p.dcut / DCUT_T; p.dcut--;
-  p.vx = p.f * (3.2 + 6.2 * k); if (p.y < pFloor()) p.vy = 0;
+  p.vx = p.f * (3.2 + 6.2 * k) * (p.slice ? 1.3 : 1); if (p.y < pFloor()) p.vy = 0;
   for (const e of en) {
     if (e.dead || e.ghost || e.dcA === p.aid || Math.abs(e.x - p.x) > 20 + e.w / 2 || Math.abs(e.y - p.y) > 40) continue;
     e.dcA = p.aid; p.cut = 1;
-    blow(e, 1.3 * (p.cnt ? 1.6 : 1), false, { sure: 1, cr: p.cnt, kb: 0.4, poise: 1.6, flat: 1 });
+    blow(e, (p.slice ? 2.8 : 1.3) * (p.cnt ? 1.6 : 1), false, { sure: 1, cr: p.cnt, kb: 0.4, poise: 1.6, flat: 1 });
     p.cut = 0;
   }
   if (p.dcut === 5) hitProps(44);
@@ -181,7 +188,7 @@ function drawMoves(front) {
     if (p.dcF > 0 && p.dcx != null) {   // the line the dash cut leaves in the air
       const a = p.dcF / 9, x0 = p.dcx, x1 = p.x + p.f * 20, y = p.y - 21, m = (x0 + x1) / 2;
       X.save();
-      for (const [h, c, al] of [[7, "#5a1020", 0.4], [3.6, p.cnt ? "#ffd060" : "#e0506a", 0.8], [1.3, "#fff4e0", 0.95]]) { X.globalAlpha = al * a; X.fillStyle = c; X.beginPath(); X.moveTo(x0, y + 2); X.quadraticCurveTo(m, y - h - 2, x1, y); X.quadraticCurveTo(m, y + h, x0, y + 2); X.fill(); }
+      for (const [h, c, al] of p.slice ? [[10, "#16307c", 0.5], [5, "#4a90ff", 0.85], [1.6, "#e8f4ff", 1]] : [[7, "#5a1020", 0.4], [3.6, p.cnt ? "#ffd060" : "#e0506a", 0.8], [1.3, "#fff4e0", 0.95]]) { X.globalAlpha = al * a; X.fillStyle = c; X.beginPath(); X.moveTo(x0, y + 2); X.quadraticCurveTo(m, y - h - 2, x1, y); X.quadraticCurveTo(m, y + h, x0, y + 2); X.fill(); }
       X.restore();
     }
     if (p.ctr > 0) glow(p.x + p.f * 6, p.y - 24, 24 + Math.sin(tm / 3) * 3, "#ffd860", 0.32 * Math.min(1, p.ctr / 12));

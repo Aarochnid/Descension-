@@ -1,4 +1,4 @@
-// ===== Dante's permanent sword and the six Boss Relics =====
+// ===== Dante's permanent sword and the seven Boss Relics =====
 // The sword is always in hand, never drops, never breaks. Its damage is upgraded at Virgil's Echo; a Boss Relic changes how it looks and
 // fights. Dante can wear two at once: the first gives the sword its look, the drawbacks of the second count half, and each of the
 // fifteen pairs has a power of its own (PAIR, below). Every modifier is ADDITIVE on top of the base value (Hit Rate 80%, lifesteal 25% / 4% max HP).
@@ -42,9 +42,15 @@ const RELIC = {
     n: "Fallen Angel's Light", boss: "Lucifer", how: "Defeat Lucifer", c: "#ffe58a", fx: ["#7a5a10", "#ffd860", "#ffffff"],
     mod: { dmgx: 1.5, as: 3, hr: 10, lsc: 20, lsh: 20 },
     lines: ["Base damage ×1.5", "15% on hit: Burning for 7 s", "Hit Rate +10% (90%)", "Lifesteal 45% chance, 24% max HP", "Attack speed +3%"]
+  },
+  cain: {   // solo: worn alone, never as one of a pair
+    n: "Relic of the First Murderer", boss: "The First Murderer", how: "Nobody down here will speak of it", c: "#4a90ff", fx: ["#10205c", "#3a78f0", "#d8ecff"], solo: 1,
+    mod: { dmg: 6, as: 5, hr: -6, lsc: 9.4, lsh: 14.7 },
+    lines: ["Base damage +6%", "29% on hit: Burning for 4 s", "Hold attack: a dash slice that deals high damage", "Lifesteal chance +9.4%, healing +14.7%", "Attack speed +5%", "Hit Rate -6%", "Worn alone: never with a second relic"]
   }
 };
-const RELIC_IDS = ["midas", "cerberus", "tisiphone", "argenti", "malacoda", "lucifer"];
+const RELIC_IDS = ["midas", "cerberus", "tisiphone", "argenti", "malacoda", "lucifer", "cain"];
+const swSolo = k => !!(k && RELIC[k].solo);   // a relic that suffers no other beside it
 const pct1 = x => Math.round(x * 10) / 10;
 
 function swRelic() { return SWS.rel ? RELIC[SWS.rel] : null; }
@@ -82,7 +88,7 @@ function swLoad() {
     SWS.own = Array.isArray(o.own) ? o.own.filter(k => RELIC[k]) : [];
     SWS.used = Array.isArray(o.used) ? o.used.filter(k => SWS.own.includes(k)) : [];
     const worn = k => k && RELIC[k] && SWS.own.includes(k) ? k : null;
-    SWS.rel = worn(o.rel); SWS.rel2 = SWS.rel && o.rel2 !== o.rel ? worn(o.rel2) : null;
+    SWS.rel = worn(o.rel); SWS.rel2 = SWS.rel && o.rel2 !== o.rel ? worn(o.rel2) : null; if (swSolo(SWS.rel) || swSolo(SWS.rel2)) SWS.rel2 = null;
   }
   swRecalc();
 }
@@ -108,6 +114,7 @@ function swPay(k) {   // the first awakening of a new relic is free
 }
 function swPair(k) {   // the second relic; null takes it off (free)
   if (k === SWS.rel2 || (k && (!SWS.rel || k === SWS.rel))) return 0;
+  if (k && (swSolo(k) || swSolo(SWS.rel))) { say(`${RELIC[swSolo(k) ? k : SWS.rel].n} is worn alone`); return 0; }
   if (k && !swPay(k)) return 0;
   SWS.rel2 = k; swRecalc(); swSave(); lootSave();
   const q = swPairing();
@@ -119,7 +126,7 @@ function swSwitch(k) {   // k = relic id, or null for the plain sword (free)
   if (k === SWS.rel) return 0;
   if (k && k === SWS.rel2) SWS.rel2 = SWS.rel;   // the two change places
   else if (k && !swPay(k)) return 0;
-  if (!k) SWS.rel2 = null;
+  if (!k || swSolo(k)) SWS.rel2 = null;
   SWS.rel = k; swRecalc(); swSave(); lootSave();
   if (k) unlockAch("relic_1");
   burst(p.x, p.y - 26, 18, k ? RELIC[k].c : "#a99eaa"); SFX.fuse && SFX.fuse();
@@ -230,6 +237,7 @@ function relicHit(k, e, q) {
   else if (k === "argenti") { if (R() < 0.10) swStatus(e, "bleed", 420); }
   else if (k === "malacoda") { if (R() < 0.10) swStatus(e, "bleed", 300); if (R() < 0.10) swStatus(e, "burn", 300); }
   else if (k === "lucifer") { if (R() < 0.15) swStatus(e, "burn", 420); }
+  else if (k === "cain") { if (R() < 0.29) swStatus(e, "burn", 240); }
 }
 
 // ---------- two relics worn together ----------
@@ -282,6 +290,7 @@ function swPaint(c, key) {
     argenti:   { b: ["#463e44", "#7c727a", "#a99eaa"], g: "#6e646c", gr: "#1b1318", gl: "#4a3640", po: "#7a7078" },
     malacoda:  { b: ["#403a40", "#767078", "#aaa4aa"], g: "#6a645e", gr: "#1c1814", gl: "#3a3430", po: "#8a8278" },
     lucifer:   { b: ["#e0b848", "#ffe9a0", "#fffdf0"], g: "#ffd860", gr: "#e8d49a", gl: "#fff2c0", po: "#fff0b0" },
+    cain:      { b: ["#1b1920", "#35323c", "#5e5a68"], g: "#4c4954", gr: "#0d0b10", gl: "#302c38", po: "#8a8794" },
   }[key] || null;
   const P = PAL || { b: ["#463e44", "#7c727a", "#a99eaa"], g: "#6e646c", gr: "#1b1318", gl: "#4a3640", po: "#7a7078" };
   const out = "#120c10";
@@ -336,6 +345,13 @@ function swPaint(c, key) {
     for (let y = 38, i = 0; y > 10; y -= 6, i++) { ln(c, 29, y, 35, y - 4, 1.2, "#ffc840"); ln(c, 35, y, 29, y - 4, 1.2, "#ffe070"); }
     rc(c, "#ffffff", 32.2, 7, 1.2, 33);
     rc(c, "#ffffff", 22, 43, 20, 0.9);
+  } else if (key === "cain") {   // dark steel, split from guard to point by a crack of blue fire
+    ln(c, 30.4, 40, 30.4, 8, 0.8, "#4c4856"); ln(c, 34.4, 39, 34.4, 10, 0.7, "#24212a");
+    const Z = [[33.6, 41], [34.6, 37], [32.4, 34], [29.4, 31], [33.4, 28.4], [34.8, 25], [31.6, 21.6], [29.6, 18.6], [33.2, 16], [34.2, 12.6], [31, 9.6], [33.2, 5.6]];
+    for (const [w, col] of [[2.4, "#2348b8"], [1.4, "#4a90ff"], [0.6, "#b4dcff"]]) for (let i = 1; i < Z.length; i++) ln(c, Z[i - 1][0], Z[i - 1][1], Z[i][0], Z[i][1], w, col);
+    for (const [x, y, s] of [[29.2, 31, -1], [35, 25, 1], [29.4, 18.6, -1], [34.6, 12.6, 1], [35, 36.6, 1]]) { pg(c, "#2348b8", x, y + 1.6, x + s * 4, y - 1.6, x + s * 3.6, y - 5.4, x + s * 1.8, y - 2.2, x, y - 1.6); pg(c, "#4a90ff", x, y + 0.8, x + s * 2.8, y - 1.4, x + s * 2.8, y - 3.6, x, y - 0.8); }
+    for (const [x, s] of [[21, -1], [43, 1]]) { pg(c, "#4a90ff", x - 1, 43, x + s * 2.6, 40, x + s * 1.8, 37.6, x + 1, 42); rc(c, "#b4dcff", x - 0.5, 42.6, 1.2, 1.2); }
+    ln(c, 31, 46, 33, 50, 0.9, "#4a90ff"); rc(c, "#b8b4c2", 31, 56.2, 1.4, 1.2);
   }
 }
 const swIconCache = {};
@@ -389,6 +405,14 @@ function relicPaint(c, k) {   // 24 x 24 units
     stroke("#ffd860", 1.6, () => c.arc(12, 9, 3.6, 0, 7)); stroke("#fffbe0", 0.6, () => c.arc(12, 9, 3.6, 0, 7));
     f("#ffe9a0", 11.2, 1, 1.6, 22); f("#ffffff", 11.7, 2, 0.6, 20); f("#ffe9a0", 9, 3, 6, 1); f("#ffd860", 10.4, 16, 3.2, 6); f("#fff6c8", 11.4, 14, 1.2, 8);
     for (const [x, y] of [[3, 7], [21, 8], [6, 19], [19, 20], [12, 0.5]]) { f("#fffbe0", x - 0.4, y - 1.6, 0.8, 3.2); f("#fffbe0", x - 1.6, y - 0.4, 3.2, 0.8); }
+  } else if (k === "cain") {   // a heart of coal, still beating, with blue fire in its veins
+    const poly = (col, ...v) => { c.fillStyle = col; c.beginPath(); c.moveTo(v[0], v[1]); for (let i = 2; i < v.length; i += 2) c.lineTo(v[i], v[i + 1]); c.fill(); };
+    for (const [x, y, h, s] of [[4.6, 11, 7, -1], [8, 7, 6.6, -0.5], [13, 6, 6, 0.4], [18.6, 9, 7.6, 0.8], [20.4, 14, 6, 1]]) { poly("#2348b8", x - 1.8, y, x + s - 0.8, y - h * 0.55, x + s * 1.4, y - h, x + s + 1, y - h * 0.5, x + 1.8, y); poly("#4a90ff", x - 0.9, y, x + s * 0.8, y - h * 0.62, x + 0.9, y); }
+    f("#141218", 7, 2.6, 4, 6); f("#6e6a76", 7.8, 2.6, 2.4, 5); f("#a09ca8", 7.8, 2.6, 2.4, 1.1); f("#141218", 12, 1.6, 4.4, 7); f("#5c5864", 12.8, 1.8, 2.8, 6); f("#a09ca8", 12.8, 1.8, 2.8, 1.1); f("#141218", 16.4, 5, 3.6, 4); f("#5c5864", 16.6, 5.6, 2.8, 2.4);
+    poly("#141218", 4, 11, 6.4, 6.8, 11, 6.2, 16, 6, 20, 9, 20.6, 14, 17.4, 19, 12.8, 23.4, 8, 20, 4.4, 15.6);
+    poly("#2e2b34", 5, 11.2, 7, 7.8, 11, 7.2, 15.6, 7, 19, 9.6, 19.6, 13.8, 16.6, 18.2, 12.8, 22, 8.6, 19.2, 5.4, 15.2);
+    poly("#48444f", 6.4, 11, 8, 8.8, 11, 8.4, 10.6, 12, 8.6, 16, 6.8, 14.4); f("#6e6a76", 7.6, 9.8, 2, 1.2);
+    for (const [w, col] of [[1.7, "#2348b8"], [1, "#4a90ff"], [0.45, "#c4e4ff"]]) for (const L of [[12.4, 7.6, 11.4, 11, 13.6, 14, 11.8, 17.4, 12.8, 21], [11.4, 11, 7.8, 12.6, 7, 15], [13.6, 14, 17, 12.6, 18.6, 10], [11.8, 17.4, 9.2, 18.2], [13.2, 15.4, 16.4, 16.6]]) stroke(col, w, () => { c.moveTo(L[0], L[1]); for (let i = 2; i < L.length; i += 2) c.lineTo(L[i], L[i + 1]); });
   }
 }
 function relicIcon(key, z) {
@@ -422,6 +446,9 @@ function swAura(g, key, t) {
     const sy = 40 - ((t * 0.6) % 46); pix(32, sy, 2, "#ffffff", 0.9); pix(32, sy + 3, 1, "#fff0a0", 0.6);
   } else if (key === "malacoda") {
     if (h(1, Math.floor(t / 7)) > 0.82) pix(40 + h(2, Math.floor(t / 7)) * 5, 26 + h(3, Math.floor(t / 7)) * 10, 1.2, "#e0d8cc", 0.9);
+  } else if (key === "cain") {
+    for (let i = 0; i < 9; i++) { const up = (t * 0.6 + i * 5) % 14, sy = 38 - i * 3.6 - up * 0.6, sx = 32 + (i % 2 ? 4.6 : -4.6) + (h(i, Math.floor(t / 5)) - 0.5) * 3; pix(sx, sy, 1.2 + h(i, 3), up < 6 ? "#b4dcff" : "#4a90ff", 1 - up / 15); }
+    pix(32, 24, 9, "#4a90ff", 0.08 + 0.05 * Math.sin(t * 0.13));
   }
   g.globalAlpha = 1;
 }
@@ -439,7 +466,7 @@ function relicCardHTML(k, act) {
   const body = own ? `<div class="rs">${R0.lines.join(" · ")}</div>` : `<div class="muted">${R0.how}</div>`;
   let btn = "";
   if (own && !on) {
-    if (act) btn = `<button data-r="${k}" ${ok}>${first ? "Awaken" : SWS.rel ? "Switch" : "Reactivate"}<small>${cost}</small></button>` + (SWS.rel ? `<button data-r2="${k}" ${ok}>${SWS.rel2 ? "As second" : "Add second"}<small>${cost}</small></button>` : "");
+    if (act) btn = `<button data-r="${k}" ${ok}>${first ? "Awaken" : SWS.rel ? "Switch" : "Reactivate"}<small>${cost}</small></button>` + (SWS.rel && !R0.solo && !swSolo(SWS.rel) ? `<button data-r2="${k}" ${ok}>${SWS.rel2 ? "As second" : "Add second"}<small>${cost}</small></button>` : "");
     else btn = `<small class="muted">at Virgil</small>`;
   } else if (act && k === SWS.rel2) btn = `<button data-r="${k}">Make first<small>free</small></button><button data-r2="none">Take off<small>free</small></button>`;
   return `<div class="rl${on ? " act" : ""}${own ? "" : " lock"}" style="${on ? `border-color:${R0.c}` : ""}"><span data-sw="${own ? k : "lock"}"></span><div class="ri"><b style="color:${own ? R0.c : "#8a8090"}">${own ? R0.n : "Unknown Relic"}</b>${tag}${body}</div><div class="ra">${btn}</div></div>`;
