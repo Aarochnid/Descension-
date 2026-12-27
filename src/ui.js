@@ -375,8 +375,14 @@ function renderDiffRow() {
     SFX.unlock(); SFX.ui();
     diff = b.dataset.df;
     sSet(slotKey("inf_diff"), diff);
-    renderDiffRow();
+    renderDiffRow(); showPlay();
   });
+}
+// The page behind PLAY, written afresh: after a slot or a difficulty is chosen he stays on it.
+function showPlay() {
+  showTitle();
+  document.getElementById("mainActions").hidden = true;
+  document.getElementById("playPanel").hidden = false;
 }
 
 function showTitle() {
@@ -390,8 +396,18 @@ function showTitle() {
   const hasProgress = sv > 1 || cl > 1 || p.gd > 0;
   cont.hidden = !hasProgress;
   document.getElementById("mapBtn").hidden = !hasProgress;
-  cont.textContent = `CONTINUE · LEVEL ${cl} (SLOT ${slotIdx + 1})`;
-  { const b = document.getElementById("newGame"); b.textContent = "BEGIN THE DESCENT"; b.dataset.sure = ""; b.classList.toggle("primary", !hasProgress); }
+  const at = l => saveWhere({ cl: l });
+  cont.innerHTML = `CONTINUE<small>${at(cl)}</small>`;
+  { const b = document.getElementById("newGame"); b.textContent = hasProgress ? "START OVER" : "BEGIN THE DESCENT"; b.dataset.sure = ""; b.classList.toggle("primary", !hasProgress); }
+  document.querySelectorAll("#slotRow button").forEach(b => {   // how far each descent has come
+    const i = +b.dataset.sl, w = i === slotIdx ? (hasProgress ? { sv, cl, diff } : null) : slotLook(i);
+    b.innerHTML = `<b>Slot ${RM[i]}</b><small>${w ? `${at(w.cl)}<br>${(DIFFS[w.diff] || DIFFS.normal).n.replace(" Hardcore", "")}` : "Empty"}</small><i style="width:${w ? Math.max(3, Math.min(100, w.sv / 90 * 100)) : 0}%"></i>`;
+  });
+  const put = (id, t) => { const q = document.getElementById(id); if (q) q.textContent = t; }, day = DAILY.days[dayKey()];
+  put("wayDaily", day && day.s ? `Today’s best ${num(day.s)}` : "Five trials, new every day");
+  put("wayPilgrim", RELQ.runs ? `Best stage ${RELQ.best} / ${RUN_STAGES.length}` : `${RUN_STAGES.length} stages, death ends the run`);
+  put("wayRush", `${BD.filter((_, i) => rushBest(i)).length} / ${BD.length} beaten on ${DIFFS[diff].n}`);
+  put("wayMap", `Deepest depth ${sv} / 90`);
   document.querySelectorAll("#slotRow button").forEach(b => b.classList.toggle("on", +b.dataset.sl === slotIdx));
   renderDiffRow();
 }
@@ -445,9 +461,7 @@ document.getElementById("newGame").onclick = () => {
   else { paused = 1; PR.hidden = false; }
 };
 document.getElementById("playBtn").onclick = () => {
-  SFX.unlock(); SFX.ui();
-  document.getElementById("mainActions").hidden = true;
-  document.getElementById("playPanel").hidden = false;
+  SFX.unlock(); SFX.ui(); showPlay();
 };
 document.getElementById("playBack").onclick = () => {
   SFX.unlock(); SFX.ui();
@@ -470,7 +484,7 @@ document.getElementById("menuHelp").onclick = () => {
 document.getElementById("moveSave").onclick = () => { openTitleSettings(); savesOpen(slotLook(slotIdx) ? "out" : "in"); };
 
 document.querySelectorAll("#slotRow button").forEach(b => b.onclick = () => {
-  SFX.unlock(); SFX.ui(); sav(); loadSlotData(+b.dataset.sl); showTitle();
+  SFX.unlock(); SFX.ui(); sav(); loadSlotData(+b.dataset.sl); showPlay();
 });
 
 PR.onclick = pro;

@@ -41,26 +41,33 @@
         <button id="exitBtn">EXIT</button>
       </div>
       <div class="play-panel" id="playPanel" hidden>
-        <p class="play-label">Choose your descent</p>
-        <div id="slotRow">
-          <button data-sl="0">Slot I</button>
-          <button data-sl="1">Slot II</button>
-          <button data-sl="2">Slot III</button>
+        <div class="pcol">
+          <p class="play-label">Your descent</p>
+          <div id="slotRow">
+            <button data-sl="0">Slot I</button>
+            <button data-sl="1">Slot II</button>
+            <button data-sl="2">Slot III</button>
+          </div>
+          <button class="primary" id="continueGame">CONTINUE</button>
+          <button class="primary" id="newGame">BEGIN THE DESCENT</button>
+          <p class="play-label">Difficulty</p>
+          <div id="diffRow"></div>
+          <p class="diff-desc" id="diffDesc"></p>
         </div>
-        <p class="play-label">Difficulty</p>
-        <div id="diffRow"></div>
-        <p class="diff-desc" id="diffDesc"></p>
-        <div class="actions">
-          <button class="primary full" id="continueGame">CONTINUE · LEVEL 1</button>
-          <button class="primary full" id="newGame">BEGIN THE DESCENT</button>
-          <button id="mapBtn">MAP OF THE CIRCLES</button>
-          <button id="dailyBtn">DAILY DESCENT</button>
-          <button id="pilgrimBtn">PILGRIMAGE</button>
-          <button id="bossRushBtn">BOSS RUSH</button>
-          <button id="achBtn">ACHIEVEMENTS</button>
-          <button id="introGame">PROLOGUE</button>
-          <button id="menuHelp">HOW TO PLAY</button>
-          <button id="moveSave">MOVE A SAVE</button>
+        <div class="pcol">
+          <p class="play-label">Other ways down</p>
+          <div class="ways">
+            <button id="dailyBtn"><b>Daily Descent</b><small id="wayDaily"></small></button>
+            <button id="pilgrimBtn"><b>Pilgrimage</b><small id="wayPilgrim"></small></button>
+            <button id="bossRushBtn"><b>Boss Rush</b><small id="wayRush"></small></button>
+            <button id="mapBtn"><b>Map of the Circles</b><small id="wayMap"></small></button>
+          </div>
+          <div class="links">
+            <button id="achBtn">Achievements</button>
+            <button id="menuHelp">How to play</button>
+            <button id="introGame">Prologue</button>
+            <button id="moveSave">Move a save</button>
+          </div>
         </div>
         <button class="play-back" id="playBack">BACK</button>
       </div>
