@@ -559,10 +559,15 @@ requestAnimationFrame(loop);
   if (!cv || !ttl) return;
   const g = cv.getContext("2d"), imgs = MENU_BG.map(u => { const i = new Image(); i.src = u; return i; });
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const W = cv.width, H = cv.height, rnd = (a, b) => a + Math.random() * (b - a), px = v => Math.round(v / 2) * 2;
+  const W = 836, H = 470, K = Math.max(1, Math.min(2, Math.ceil(Math.max(innerWidth, innerHeight * W / H) * (window.devicePixelRatio || 1) / W)));   // K: drawn as fine as the screen is, so that the squares of the painting keep sharp edges
+  cv.width = W * K; cv.height = H * K; g.scale(K, K);
+  const rnd = (a, b) => a + Math.random() * (b - a), px = v => Math.round(v / 2) * 2;
   const LIT = { 4: 0.6, 5: 1, 6: 0.4, 7: 0.9, 8: 0.7, 9: 0.4, 10: 0.2, 24: 0.7, 25: 0.4, 26: 0.2 };   // the frames of the painting in which the sky flashes
   // everything but the hooded man, so that what is far away passes behind him
-  const FAR = new Path2D("M0 0H572L554 66 542 116 522 176 504 232 492 280 440 318 424 350 376 374 340 420 314 470H0ZM622 0H836V420L800 386 790 340 764 354 728 340 724 318 704 280 682 190 654 116Z");
+  const EDGE = new Path2D("M0 0H572L554 66 542 116 522 176 504 232 492 280 440 318 424 350 376 374 340 420 314 470H0ZM622 0H836V420L800 386 790 340 764 354 728 340 724 318 704 280 682 190 654 116Z"), FAR = new Path2D();
+  for (let j = 0, w = W / 125, h = H / 69; j < 69; j++) for (let i = 0, a = -1; i <= 125; i++) {   // cut along the squares of the painting (125 x 69 of them)
+    const on = i < 125 && g.isPointInPath(EDGE, (i + 0.5) * w * K, (j + 0.5) * h * K); if (on && a < 0) a = i; else if (!on && a >= 0) { FAR.rect(a * w, j * h, (i - a) * w, h); a = -1; }
+  }
   // soft light and smoke, painted once, coarse like the picture
   const dab = (w, h, fn) => { const c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d")); return c; };
   const orb = col => dab(32, 32, c => { const q = c.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, col + "ff"); q.addColorStop(0.35, col + "66"); q.addColorStop(1, col + "00"); c.fillStyle = q; c.fillRect(0, 0, 32, 32); });
