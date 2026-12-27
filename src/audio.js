@@ -1,7 +1,7 @@
 // The mixing desk, and the plain sounds that are made on the spot with a few oscillators. Music, air, blows, steps and voices are played by src/band.js.
 const SFX = (() => {
   let ctx = null, master = null, sfxGain = null, musGain = null, airGain = null, desk = null, noiseBuf = null, rev = null;
-  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0, press = "", thunderAt = 0;
+  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0, press = "";
 
   const ensure = () => {
     if (typeof window === "undefined") return null;
@@ -269,11 +269,8 @@ const SFX = (() => {
       else { osc("triangle", 520, 440, 0.045, 0.06); BAND.play("s|slab|" + v, { g: 0.22, rate: 0.95 }); }
     },
     hover() { const f = 900 + R0() * 120; osc("sine", f, f * 1.25, 0.035, 0.022); noise(0.018, "bandpass", 2400, 2, 0.018); },
-    thunder(pan = 0, far = 0) {   // after the bolt, as long as it takes to come here; not at every flash, or nobody would stay
-      if (!desk || !unlocked || ctx.state !== "running" || ctx.currentTime < thunderAt) return 0;
-      const k = far ? 2 : R0() * 2 | 0, at = far ? 0.9 + R0() * 0.7 : 0.16 + R0() * 0.25;
-      if (!BAND.play("t|" + k, { g: far ? 0.5 : 0.75, rate: 0.88 + R0() * 0.2, pan: pan * 0.6, at, to: desk.air, far: far ? 0.7 : 0.4, u: 2 })) return 0;
-      thunderAt = ctx.currentTime + (far ? 7 : 10) + R0() * 8; return 1;
+    thunder(pan = 0, weak = 0) {   // at the very moment of the bolt
+      return BAND.play("t|" + (R0() * 2 | 0), { g: weak ? 0.5 : 0.8, rate: (weak ? 0.8 : 0.92) + R0() * 0.14, pan: pan * 0.6, to: desk && desk.air, far: weak ? 0.6 : 0.4 }) ? 1 : 0;
     },
     // The Furies (src/furies.js)
     wing() { noise(0.22, "bandpass", 380, 0.9, 0.16); noise(0.16, "lowpass", 220, 1, 0.12, sfxGain, 0.07); },

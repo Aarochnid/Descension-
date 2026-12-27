@@ -1062,7 +1062,7 @@ const PRO = [
 // The mixing desk, and the plain sounds that are made on the spot with a few oscillators. Music, air, blows, steps and voices are played by src/band.js.
 const SFX = (() => {
   let ctx = null, master = null, sfxGain = null, musGain = null, airGain = null, desk = null, noiseBuf = null, rev = null;
-  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0, press = "", thunderAt = 0;
+  let lastStepAt = 0, lastHeartbeatAt = 0, unlocked = 0, faults = 0, press = "";
 
   const ensure = () => {
     if (typeof window === "undefined") return null;
@@ -1330,11 +1330,8 @@ const SFX = (() => {
       else { osc("triangle", 520, 440, 0.045, 0.06); BAND.play("s|slab|" + v, { g: 0.22, rate: 0.95 }); }
     },
     hover() { const f = 900 + R0() * 120; osc("sine", f, f * 1.25, 0.035, 0.022); noise(0.018, "bandpass", 2400, 2, 0.018); },
-    thunder(pan = 0, far = 0) {   // after the bolt, as long as it takes to come here; not at every flash, or nobody would stay
-      if (!desk || !unlocked || ctx.state !== "running" || ctx.currentTime < thunderAt) return 0;
-      const k = far ? 2 : R0() * 2 | 0, at = far ? 0.9 + R0() * 0.7 : 0.16 + R0() * 0.25;
-      if (!BAND.play("t|" + k, { g: far ? 0.5 : 0.75, rate: 0.88 + R0() * 0.2, pan: pan * 0.6, at, to: desk.air, far: far ? 0.7 : 0.4, u: 2 })) return 0;
-      thunderAt = ctx.currentTime + (far ? 7 : 10) + R0() * 8; return 1;
+    thunder(pan = 0, weak = 0) {   // at the very moment of the bolt
+      return BAND.play("t|" + (R0() * 2 | 0), { g: weak ? 0.5 : 0.8, rate: (weak ? 0.8 : 0.92) + R0() * 0.14, pan: pan * 0.6, to: desk && desk.air, far: weak ? 0.6 : 0.4 }) ? 1 : 0;
     },
     // The Furies (src/furies.js)
     wing() { noise(0.22, "bandpass", 380, 0.9, 0.16); noise(0.16, "lowpass", 220, 1, 0.12, sfxGain, 0.07); },
@@ -2047,7 +2044,7 @@ function moodNow() {
   return m;
 }
 function trialNeeds() {
-  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return new Set(["i|gong|36", "s|slab|0", "s|slab|1", "s|slab|2", "h|plate|0", "h|plate|1", "i|chain|60", "t|0", "t|2", "t|1"]);
+  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return new Set(["t|0", "t|1", "i|gong|36", "s|slab|0", "s|slab|1", "s|slab|2", "h|plate|0", "h|plate|1", "i|chain|60"]);
   for (let v = 0; v < 4; v++) { L.add(`s|${floorNow()}|${v}`); if (!boss && ledges.length) L.add(`s|${LEDGE_FLOOR[ci]}|${v}`); }
   for (const e of en) for (let v = 0; v < 3; v++) L.add(`h|${matter(e)}|${v}`);
   for (let v = 0; v < 3; v++) L.add(`h|stone|${v}`);
@@ -25562,28 +25559,38 @@ requestAnimationFrame(loop);
     g.restore();
     g.save(); g.fillStyle = "#6a5258"; for (const q of ASH) { g.globalAlpha = 0.3 + q.v * 0.3; g.fillRect(px(q.x), px(q.y), q.v > 0.75 ? 4 : 2, 2); } g.restore();
   }
-  function stir(k) {   // one step of everything that moves
+  // The painting is a ring of 36 pictures with two flashes in it. The calm stretches between them are walked to and fro, and only when it is time
+  // does the sky flash, so that every flash has its bolt and every bolt its thunder, at the same moment. u: 12-23 calm, 24-26 a flash, 27-39 calm, 40-47 the great flash (4-11)
+  let u = 12, way = 1, own = 0, was = 0, due = 0;
+  const after = ts => u === 47 ? 12 : (u === 23 || u === 39) && way > 0 && ts < due ? u - 1 : (u === 12 || u === 27) && way < 0 ? u + 1 : u + way;
+  function turn(ts) {
+    const v = after(ts); way = v === 12 && u === 47 ? 1 : Math.sign(v - u); u = v;
+    if (u === 24 || u === 40) due = ts + rnd(6500, 11000);
+    if (u !== 24 && u !== 41 && u !== 43) return;
+    if (!SET.flashRed) strike(u === 41 ? 1 : 0.75, u !== 43);
+    if (u !== 43 && !document.hidden) SFX.thunder(bolts.length ? bolts[bolts.length - 1].x / W * 2 - 1 : 0, u === 24);
+  }
+  function stir() {   // one step of everything that moves
     n++; const gust = 1 + 0.6 * Math.sin(n / 190);
     for (const e of EM) { e.t++; e.x += e.vx * gust + Math.sin(n / 17 + e.w) * 0.25; e.y += e.vy; if (e.t >= e.l || e.y < -6 || e.x > W + 6) ember(e); }
     for (const q of ASH) { q.x += (0.5 + q.v) * 0.7 * gust; q.y += q.v * 0.8 + Math.sin(n / 21 + q.w) * 0.2; if (q.y > H || q.x > W) { q.x = rnd(-W * 0.4, W); q.y = q.x < 0 ? rnd(0, H) : -4; } }
     bolts = bolts.filter(b => ++b.t < b.l);
-    if (k !== last && !SET.flashRed && (k === 5 || k === 7 || k === 24)) { strike(k === 5 ? 1 : 0.75, k !== 7); if ((k === 5 || k === 24 && Math.random() < 0.2) && !document.hidden) SFX.thunder(bolts[bolts.length - 1].x / W * 2 - 1, k === 24 ? 1 : 0); }
-    last = k;
     cx += (mx - cx) * 0.05; cy += (my - cy) * 0.05;
   }
   addEventListener("pointermove", e => { if (ttl.hidden || e.pointerType === "touch") return; mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; });
   const loop = ts => {
     requestAnimationFrame(loop);
     if (ttl.hidden) { t0 = 0; return; }
-    if (!t0) { t0 = ts; seenT = 0; }
+    if (!t0) { t0 = ts; seenT = was = 0; due = ts + 4000; }
     if (ts - seenT < 30) return;   // about thirty pictures a second is enough, and leaves a phone cool
     seenT = ts;
-    const at = still ? 0 : (ts - t0) / MENU_BG_MS, k = Math.floor(at) % imgs.length, im = imgs[k], nx = imgs[(k + 1) % imgs.length];
+    if (!still) { for (own += Math.min(250, ts - (was || ts)); own >= MENU_BG_MS; own -= MENU_BG_MS) turn(ts); was = ts; }
+    const k = still ? 0 : u % 36, im = imgs[k], nx = imgs[after(ts) % 36];
     if (!im.complete || !im.naturalWidth || still && last === 0) return;
     g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, W, H);
     if (still) { live(0); last = 0; return; }
-    if (nx.complete && nx.naturalWidth) { g.globalAlpha = at % 1; g.drawImage(nx, 0, 0, W, H); g.globalAlpha = 1; }   // one picture melts into the next
-    stir(k); live(k);
+    if (nx.complete && nx.naturalWidth) { g.globalAlpha = own / MENU_BG_MS; g.drawImage(nx, 0, 0, W, H); g.globalAlpha = 1; }   // one picture melts into the next
+    stir(); live(k);
     cv.style.transform = `scale(${(1.045 + 0.012 * Math.sin(n / 160)).toFixed(4)}) translate(${(-cx * 0.9 + 0.35 * Math.sin(n / 210)).toFixed(3)}%, ${(-cy * 0.7).toFixed(3)}%)`;
   };
   requestAnimationFrame(loop);

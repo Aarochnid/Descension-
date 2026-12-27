@@ -243,7 +243,7 @@ function moodNow() {
   return m;
 }
 function trialNeeds() {
-  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return new Set(["i|gong|36", "s|slab|0", "s|slab|1", "s|slab|2", "h|plate|0", "h|plate|1", "i|chain|60", "t|0", "t|2", "t|1"]);
+  const L = new Set(["y|roar0", "y|roar1", "y|roar2"]); if (st === "title") return new Set(["t|0", "t|1", "i|gong|36", "s|slab|0", "s|slab|1", "s|slab|2", "h|plate|0", "h|plate|1", "i|chain|60"]);
   for (let v = 0; v < 4; v++) { L.add(`s|${floorNow()}|${v}`); if (!boss && ledges.length) L.add(`s|${LEDGE_FLOOR[ci]}|${v}`); }
   for (const e of en) for (let v = 0; v < 3; v++) L.add(`h|${matter(e)}|${v}`);
   for (let v = 0; v < 3; v++) L.add(`h|stone|${v}`);

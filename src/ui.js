@@ -603,28 +603,38 @@ requestAnimationFrame(loop);
     g.restore();
     g.save(); g.fillStyle = "#6a5258"; for (const q of ASH) { g.globalAlpha = 0.3 + q.v * 0.3; g.fillRect(px(q.x), px(q.y), q.v > 0.75 ? 4 : 2, 2); } g.restore();
   }
-  function stir(k) {   // one step of everything that moves
+  // The painting is a ring of 36 pictures with two flashes in it. The calm stretches between them are walked to and fro, and only when it is time
+  // does the sky flash, so that every flash has its bolt and every bolt its thunder, at the same moment. u: 12-23 calm, 24-26 a flash, 27-39 calm, 40-47 the great flash (4-11)
+  let u = 12, way = 1, own = 0, was = 0, due = 0;
+  const after = ts => u === 47 ? 12 : (u === 23 || u === 39) && way > 0 && ts < due ? u - 1 : (u === 12 || u === 27) && way < 0 ? u + 1 : u + way;
+  function turn(ts) {
+    const v = after(ts); way = v === 12 && u === 47 ? 1 : Math.sign(v - u); u = v;
+    if (u === 24 || u === 40) due = ts + rnd(6500, 11000);
+    if (u !== 24 && u !== 41 && u !== 43) return;
+    if (!SET.flashRed) strike(u === 41 ? 1 : 0.75, u !== 43);
+    if (u !== 43 && !document.hidden) SFX.thunder(bolts.length ? bolts[bolts.length - 1].x / W * 2 - 1 : 0, u === 24);
+  }
+  function stir() {   // one step of everything that moves
     n++; const gust = 1 + 0.6 * Math.sin(n / 190);
     for (const e of EM) { e.t++; e.x += e.vx * gust + Math.sin(n / 17 + e.w) * 0.25; e.y += e.vy; if (e.t >= e.l || e.y < -6 || e.x > W + 6) ember(e); }
     for (const q of ASH) { q.x += (0.5 + q.v) * 0.7 * gust; q.y += q.v * 0.8 + Math.sin(n / 21 + q.w) * 0.2; if (q.y > H || q.x > W) { q.x = rnd(-W * 0.4, W); q.y = q.x < 0 ? rnd(0, H) : -4; } }
     bolts = bolts.filter(b => ++b.t < b.l);
-    if (k !== last && !SET.flashRed && (k === 5 || k === 7 || k === 24)) { strike(k === 5 ? 1 : 0.75, k !== 7); if ((k === 5 || k === 24 && Math.random() < 0.2) && !document.hidden) SFX.thunder(bolts[bolts.length - 1].x / W * 2 - 1, k === 24 ? 1 : 0); }
-    last = k;
     cx += (mx - cx) * 0.05; cy += (my - cy) * 0.05;
   }
   addEventListener("pointermove", e => { if (ttl.hidden || e.pointerType === "touch") return; mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; });
   const loop = ts => {
     requestAnimationFrame(loop);
     if (ttl.hidden) { t0 = 0; return; }
-    if (!t0) { t0 = ts; seenT = 0; }
+    if (!t0) { t0 = ts; seenT = was = 0; due = ts + 4000; }
     if (ts - seenT < 30) return;   // about thirty pictures a second is enough, and leaves a phone cool
     seenT = ts;
-    const at = still ? 0 : (ts - t0) / MENU_BG_MS, k = Math.floor(at) % imgs.length, im = imgs[k], nx = imgs[(k + 1) % imgs.length];
+    if (!still) { for (own += Math.min(250, ts - (was || ts)); own >= MENU_BG_MS; own -= MENU_BG_MS) turn(ts); was = ts; }
+    const k = still ? 0 : u % 36, im = imgs[k], nx = imgs[after(ts) % 36];
     if (!im.complete || !im.naturalWidth || still && last === 0) return;
     g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, W, H);
     if (still) { live(0); last = 0; return; }
-    if (nx.complete && nx.naturalWidth) { g.globalAlpha = at % 1; g.drawImage(nx, 0, 0, W, H); g.globalAlpha = 1; }   // one picture melts into the next
-    stir(k); live(k);
+    if (nx.complete && nx.naturalWidth) { g.globalAlpha = own / MENU_BG_MS; g.drawImage(nx, 0, 0, W, H); g.globalAlpha = 1; }   // one picture melts into the next
+    stir(); live(k);
     cv.style.transform = `scale(${(1.045 + 0.012 * Math.sin(n / 160)).toFixed(4)}) translate(${(-cx * 0.9 + 0.35 * Math.sin(n / 210)).toFixed(3)}%, ${(-cy * 0.7).toFixed(3)}%)`;
   };
   requestAnimationFrame(loop);
