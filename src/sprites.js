@@ -715,9 +715,16 @@ const MD_P = [null, (() => {
              F(1, 5, 1, [[0.1, 0.0], [1.9, 1.6]])],
     // cock back, then four fast jabs alternating hands, recover
     punch: [F(0, -3, 0, [[2.0, 2.7], [2.4, 2.0]]), F(0, 4, 0, [[0.0, 0.0], [2.4, 2.2]]), F(0, 4, 0, [[1.8, 2.5], [0.05, 0.05]]),
-            F(0, 5, 0, [[0.0, -0.05], [2.2, 2.2]]), F(0, 5, 0, [[1.8, 2.4], [0.0, 0.0]]), F(0.5, 2, 0, [[1.4, 1.6], [1.7, 1.7]])],
+            F(0, 5, 0, [[0.0, -0.05], [2.2, 2.2]]), F(0, 5, 0, [[1.8, 2.4], [0.0, 0.0]]), F(0.5, 2, 0, [[1.4, 1.6], [1.7, 1.7]]),
+            // 6..13: wind-up, hit, four times. The striking fist goes far back, then straight out.
+            F(0, -3, 1, [[3.1, 2.85], [1.0, -0.5]], { tw: -1, lg: -0.4 }), F(0.5, 5, 3, [[0.0, -0.02], [2.3, 1.2]], { tw: 1.5, lg: 0.8 }),
+            F(0, -2, 1, [[1.0, -0.5], [3.1, 2.85]], { tw: 1, lg: -0.4 }), F(0.5, 6, 3, [[2.3, 1.2], [-0.1, -0.08]], { tw: -1.5, lg: 0.8 }),
+            F(0, -3, 2, [[3.35, 3.0], [1.0, -0.5]], { tw: -1, lg: -0.4 }), F(1, 5, 4, [[0.15, 0.1], [2.3, 1.2]], { tw: 1.5, lg: 0.8 }),
+            F(0, -2, 2, [[1.0, -0.5], [3.35, 3.0]], { tw: 1, lg: -0.4 }), F(1, 6, 4, [[2.3, 1.2], [0.1, 0.08]], { tw: -1.5, lg: 0.8 })],
     slam: [F(-1, -3, 0, [[-1.6, -1.25], [-1.9, -1.4]]), F(-1.5, -4, -1, [[-1.7, -1.3], [-2.0, -1.5]]),
-           F(1, 5, 7, [[1.0, 1.4], [1.2, 1.5]]), F(0, 2, 3, [[1.3, 1.5], [1.6, 1.6]])]
+           F(1, 8, 10, [[1.05, 1.25], [0.95, 1.15]]), F(0, 2, 3, [[1.3, 1.5], [1.6, 1.6]]),
+           // 4, 5: the arms come down
+           F(-1, 0, 1, [[-0.75, -0.45], [-0.95, -0.65]]), F(0, 5, 5, [[0.15, 0.45], [0.0, 0.3]])]
   };
 })(), (() => {
   const F = (bob, lean, cr, arms, x = {}) => ({ bob, lean, cr, arms, lg: 0, gl: 0, hold: -1, ...x });
@@ -735,6 +742,15 @@ const MD_P = [null, (() => {
     punch.push(F(-(j & 1) * 0.8, 5, 1, a));
   }
   punch.push(F(0.5, 2, 0, sway(0, 0)));
+  // 8..19: wind-up, hit for each of the six arms in turn, each at its own height; the other arms hold a tight guard
+  const G6 = [[2.0, -0.4], [2.1, 0.1], [2.0, 0.7]], W = [[3.75, 3.2], [3.4, 2.75], [2.55, 2.35]];
+  const HIT = [[-0.42, -0.36], [0.02, 0.0], [0.55, 0.38], [-0.7, -0.45], [0.2, 0.12], [0.8, 0.5]];
+  for (const i of order) {
+    const front = i < 3, row = i % 3, side = front ? 1 : -1, guard = () => [...G6, ...G6].map(v => v.slice());
+    const wind = guard(), hit = guard();
+    wind[i] = W[row]; hit[i] = HIT[i];
+    punch.push(F(0, -2, row, wind, { tw: -0.5 * side, lg: -0.4 }), F(0.3 * row, 3, row * 2, hit, { tw: side, lg: 0.8 }));
+  }
   const up = [[-1.0, -1.35], [-1.6, -1.7], [-0.5, -1.0], [-1.5, -1.9], [-2.2, -2.3], [-0.9, -1.5]];
   return {
     idle: [0, 1, 2, 1].map(k => F(-k * 0.5, k * 0.3, 0, sway([0, 1, 0, -1][k]))),
@@ -748,7 +764,10 @@ const MD_P = [null, (() => {
              F(0.5, 3, 0, sway(0, 0))],
     punch, 
     slam: [F(-1, -3, 0, up), F(-3, -4, -1, up),
-           F(1, 6, 5, [[0.9, 1.4], [1.1, 1.5], [1.3, 1.5], [1.5, 1.6], [1.2, 1.5], [1.0, 1.4]]), F(0, 2, 3, sway(0, 0))],
+           F(1, 8, 10, [[1.35, 1.45], [0.85, 0.85], [0.6, 0.5], [1.3, 1.4], [0.9, 0.85], [0.65, 0.55]]), F(0, 2, 3, sway(0, 0)),
+           // 4, 5: the arms come down
+           F(-1, 0, 2, [[-0.45, -0.6], [-0.9, -1.0], [0.0, -0.4], [-0.8, -1.1], [-1.4, -1.5], [-0.3, -0.8]]),
+           F(0, 5, 6, [[0.5, 0.55], [0.2, 0.15], [0.45, 0.35], [0.3, 0.35], [0.0, -0.05], [0.55, 0.45]])],
     reach: [F(0, -5, 2, [[2.3, 3.0], [2.5, 3.0], [2.2, 2.9], [2.6, 3.0], [2.9, 2.8], [2.4, 2.2]]),
             F(0, 6, 1, [[-0.05, 0.0], [0.1, 0.05], [0.35, 0.2], [-0.9, -0.3], [-0.5, -0.1], [0.5, 0.4]])],
     hold: [F(0, 5, 2, [[-0.1, 0.05], [0.1, 0.1], [0.4, 0.2], [-1.8, -1.2], [-1.4, -0.9], [-1.0, -0.6]]),
@@ -785,7 +804,8 @@ function mkMid(ph, pose, f) {
     const C = MD_C[ph], cx = 30, p1 = ph === 1;
     const hip = (p1 ? 41 : 37) + q.cr, sy = hip - (p1 ? 17 : 16) + q.bob + q.cr * 0.3, sx = cx + q.lean, sw = q.lg * 3;
     const AL = p1 ? [11, 12, 3.2] : [10, 11, 3.8];
-    const shoulder = i => p1 ? [sx + (i ? -2 : 2), sy + 3] : [sx + (i > 2 ? -2 : 2), sy + 0.5 + (i % 3) * 4.6];
+    // tw twists the torso: positive drives the front shoulder forward and the back one away, negative the reverse
+    const tw = q.tw || 0, shoulder = i => p1 ? [sx + (i ? -2 - tw : 2 + tw), sy + 3] : [sx + (i > 2 ? -2 - tw : 2 + tw), sy + 0.5 + (i % 3) * 4.6];
     const arm = i => {
       const [ax, ay] = shoulder(i), back = i > (p1 ? 0 : 2);
       const h = mdArm(c, ax, ay, q.arms[i], AL[0], AL[1], AL[2], back ? C.sk2 : C.skin, C, ph, q.gl && !back ? q.gl : 0);
@@ -1186,112 +1206,145 @@ function hmPts(pose, f) {
 }
 
 // ===== Cleopatra: bespoke boss sprite (Lust 5) =====
-// Authored facing right. Whip arm = front arm. The whip drawn here is only a short stub or hanging coil;
-// extended lashes are drawn at runtime (cleWhipFx) from the hand position returned by clPts.
-// Frame: bob/lean/cr shift the body, sw sways skirt and drapes, hw phases the hem, lg strides the legs, hp shifts the hips,
-// wa/oa = [upper, fore] angles of the whip arm and the off arm, wp = [angle, length, ripple, droop] for the whip stub.
-const CL_C = { sk: "#7a6680", sk2: "#54445e", hair: "#150e19", hair2: "#2d2034", gold: "#d1a54f", gd2: "#8a6a2a", gl: "#f4d58e", red: "#8e2540", rd2: "#5a1428", rd3: "#b83c58", blk: "#1d1424", blk2: "#33263f", eye: "#ff5470", lip: "#4a1c34", whip: "#2a1a30", whip2: "#7a5a78", pink: "#ff7ab8" };
+// Authored facing right, feet at (30, 62), as tall as Julius Caesar (about 60 px with the crescent). Drawn at scale 1 everywhere.
+// Whip arm = front arm. The sprite draws only the coil that hangs at rest; a lash in motion is drawn at runtime (cleFx, src/render.js).
+// Frame: bob/lean/cr shift the body, sw sways gown and scarves, hw phases the hems, lg strides, hp shifts the hips,
+// wa/oa = [upper, fore] angles of the whip arm and the off arm, coil = 1 while the whip hangs from her hand.
+const CL_C = { sk: "#8d7486", sk2: "#66505f", hair: "#140d17", hair2: "#2a1c2e", gold: "#c99a52", gd2: "#85602f", gl: "#f2d08a", red: "#7c2238", rd2: "#4e1224", rd3: "#a83450", blk: "#221726", blk2: "#362538", eye: "#ff3a52", lip: "#5a1c32", whip: "#35203a", whip2: "#82607e", pink: "#ff7ab8" };
+
+const clLerp = (a, b, t) => Array.isArray(a) ? a.map((v, i) => clLerp(v, b[i], t)) : typeof a === "number" ? a + (b - a) * t : t < 0.5 ? a : b;
+const clTween = (keys, n) => Array.from({ length: n }, (_, i) => {   // n frames eased through a list of key poses
+  const u = i / (n - 1) * (keys.length - 1), s = Math.min(keys.length - 2, Math.floor(u)), v = u - s, e = v * v * (3 - 2 * v), q = {};
+  for (const k in keys[s]) q[k] = clLerp(keys[s][k], keys[s + 1][k], e);
+  return q;
+});
 
 const CL_P = (() => {
-  const F = o => ({ bob: 0, lean: 0, cr: 0, sw: 0, hw: 0, lg: 0, hp: 0, wa: [1.2, 1.55], oa: [-0.1, -1.15], wp: [1.75, 26, 0.4, 0.9], ...o });
+  const F = o => ({ bob: 0, lean: 0, cr: 0, sw: 0, hw: 0, lg: 0, hp: 0, wa: [1.45, 1.05], oa: [2.1, 3.75], coil: 0, ...o });
+  const rest = o => F({ coil: 1, ...o });
   const idle = [], walk = [], dance = [];
   for (let k = 0; k < 6; k++) {
     const a = k / 6 * 6.283, s = Math.sin(a);
-    idle.push(F({ bob: -Math.abs(s) * 0.5 - 0.2, sw: s * 1.1, hw: a, hp: s * 0.6, oa: [-0.1 + s * 0.06, -1.15 + s * 0.1], wp: [1.75 + s * 0.08, 26, 0.4, 0.9] }));
-    walk.push(F({ bob: -Math.abs(s) * 1.0, lean: 1.4, sw: s * 2.4, hw: a * 2, lg: s, hp: s * 0.9, wa: [1.1 + s * 0.15, 1.5], wp: [1.9 - s * 0.2, 26, 0.5, 0.9], oa: [-0.2, -1.1 - s * 0.15] }));
-    // seductive dance: hips swing wide, arms flow overhead
-    dance.push(F({ bob: -1 - Math.abs(s) * 0.8, lean: s * 2, sw: s * 4.2, hw: a * 1.5, hp: s * 2.6, wa: [-1.6 + s * 0.5, -0.9 - s * 0.4], oa: [-1.3 - s * 0.5, -2.1 + s * 0.4], wp: [2.2 + s * 0.5, 22, 0.9, 0.6] }));
+    idle.push(rest({ bob: -Math.abs(s) * 0.4, sw: s * 0.8, hw: a, hp: s * 0.5, oa: [2.1 + s * 0.05, 3.75 + s * 0.1] }));
+    walk.push(rest({ bob: -Math.abs(s) * 0.9, lean: 1, sw: s * 2, hw: a * 2, lg: s, hp: s * 0.8, wa: [1.4 + s * 0.12, 1.1] }));
+    dance.push(F({ bob: -0.8 - Math.abs(s) * 0.8, lean: s * 1.6, sw: s * 3.6, hw: a * 1.5, hp: s * 2.4, wa: [-1.3 + s * 0.45, -0.9 - s * 0.4], oa: [-1.8 - s * 0.45, -2.2 + s * 0.4] }));
   }
+  const back = F({ lean: -3, hp: -1.5, wa: [2.75, 3.05], oa: [0.5, -0.2], sw: 2 }), out = F({ lean: 4, hp: 2, wa: [0.06, 0.0], oa: [2.5, 2.9], sw: -3 });
+  const across = F({ lean: 2, hp: 1, wa: [-0.5, -0.9], oa: [2.4, 3.3], sw: -1.5 }), swept = F({ lean: -3.5, hp: -2, wa: [2.6, 2.9], oa: [0.7, -0.4], sw: 3.5 });
+  const up = F({ lean: -2, hp: -1, wa: [-2.0, -2.5], oa: [0.6, -0.2], sw: 1 }), down = F({ lean: 6, cr: 3, hp: 2, wa: [0.7, 1.0], oa: [2.4, 3.1], sw: -3 });
   return {
     idle, walk, dance,
-    hurt: [F({ bob: 0, lean: -4, sw: -4, hp: -2, wa: [2.2, 2.7], oa: [-2.4, -2.9], wp: [2.8, 18, 0.5, 0.3] }), F({ bob: 1, lean: -5, cr: 1, sw: -5, hp: -3, wa: [2.4, 2.9], oa: [-2.6, -3.0], wp: [2.9, 18, 0.6, 0.3] })],
-    // Attack 1: draw back, crack the whip forward, recoil
-    lash: [F({ lean: -3, hp: -1, wa: [-2.2, -2.9], oa: [0.4, -0.2], wp: [3.0, 22, 0.8, -0.3] }),
-           F({ lean: 4, hp: 2, wa: [-0.2, 0.0], oa: [2.4, 2.9], wp: [0.0, 20, 0.2, 0.1] }),
-           F({ lean: 3, hp: 1.5, wa: [0.2, 0.1], oa: [2.4, 2.9], wp: [0.2, 16, 0.5, 0.5] }),
-           F({ lean: 0, wa: [1.0, 1.4], wp: [1.6, 24, 0.5, 0.8] })],
-    // Attack 2: wind up, throw the snare, reel the catch in, haul it up, slam it down, recover
-    snare: [F({ lean: -4, hp: -2, wa: [-2.0, -2.8], oa: [0.5, 0.0], wp: [3.1, 22, 0.9, -0.4] }),
-            F({ lean: 5, hp: 2, wa: [-0.1, 0.0], oa: [2.4, 2.9], wp: [0.0, 20, 0.2, 0.1] }),
-            F({ lean: -3, hp: -1, wa: [0.0, 0.1], oa: [2.3, 2.8], wp: [0.0, 20, 0.3, 0.2] }),
-            F({ lean: -2, bob: -2, wa: [-1.3, -2.1], oa: [-0.6, -1.5], wp: [-1.5, 16, 0.5, 0.0] }),
-            F({ lean: 5, cr: 3, hp: 2, wa: [1.1, 1.5], oa: [2.0, 2.6], wp: [1.5, 18, 0.5, 0.5] }),
-            F({ lean: 1, wa: [1.0, 1.4], wp: [1.7, 24, 0.5, 0.8] })],
-    // Attack 3: four fast lashes from different angles
-    combo: [F({ lean: -3, hp: -1, wa: [-2.1, -2.9], oa: [0.4, -0.2], wp: [3.0, 22, 0.8, -0.3] }),
-            F({ lean: 4, hp: 2, wa: [-0.3, -0.1], oa: [2.4, 2.9], wp: [-0.1, 20, 0.2, 0.0] }),
-            F({ lean: -1, hp: -1, wa: [-1.6, -0.5], oa: [2.0, 2.6], wp: [0.7, 20, 0.3, 0.4] }),
-            F({ lean: 4, cr: 1, hp: 2, wa: [0.7, 0.45], oa: [2.4, 2.9], wp: [0.2, 20, 0.2, 0.1] }),
-            F({ lean: 5, bob: -1, hp: 2, wa: [-2.0, -0.8], oa: [-1.5, -2.1], wp: [-0.4, 22, 0.3, 0.0] }),
-            F({ lean: 1, wa: [1.0, 1.4], wp: [1.7, 24, 0.5, 0.8] })]
+    hurt: [F({ lean: -4, sw: -3, hp: -2, wa: [2.0, 2.4], oa: [-2.5, -2.9] }), F({ bob: 1, lean: -5, cr: 1, sw: -4, hp: -3, wa: [2.2, 2.6], oa: [-2.7, -3.0] })],
+    draw: clTween([rest({}), F({ lean: -1, wa: [2.0, 1.7] }), back], 8),     // Whiplash: the arm goes back
+    lash: clTween([back, F({ lean: 2, hp: 1, wa: [0.9, 0.3], oa: [1.8, 2.2] }), out], 5),   // and whips forward
+    follow: clTween([out, across], 7),
+    sweep: clTween([across, F({ lean: 0, wa: [0.4, 0.2], oa: [1.6, 2.4] }), swept], 6),   // the second stroke, dragged back
+    settle: clTween([swept, F({ lean: -1, wa: [1.9, 1.8] }), rest({})], 8),
+    cast: clTween([rest({}), F({ lean: -3, hp: -1, wa: [2.3, 2.0], oa: [0.8, 0.2] }), up, out], 14),   // Snare: uncoils and throws
+    pull: clTween([out, F({ lean: -5, hp: -2.5, wa: [0.5, -0.2], oa: [0.4, 0.0], cr: 1 })], 8),        // pulls taut
+    lift: clTween([F({ lean: -5, hp: -2.5, wa: [0.5, -0.2], oa: [0.4, 0.0], cr: 1 }), F({ lean: -2, bob: -1.5, wa: [-1.2, -1.9], oa: [-1.0, -1.7] })], 8),
+    slam: clTween([F({ lean: -2, bob: -1.5, wa: [-1.2, -1.9], oa: [-1.0, -1.7] }), down], 6),
+    rise: clTween([down, F({ lean: 2, wa: [1.0, 1.2] }), rest({})], 8),
+    raise: clTween([rest({}), F({ lean: -2, wa: [2.2, 2.4] }), up, F({ lean: -3, bob: -1, hp: -1, wa: [-1.7, -2.3], oa: [0.5, -0.4] })], 12),   // Asp Strike
+    strike: clTween([up, down], 5)
   };
 })();
 
 function clPts(q) {
-  const cx = 28, sx = cx + q.lean, sy = 21 + q.bob + q.cr;
+  const cx = 30, sx = cx + q.lean, sy = 22 + q.bob + q.cr;
   const arm = (x0, y0, a) => { const ex = x0 + Math.cos(a[0]) * 8, ey = y0 + Math.sin(a[0]) * 8; return [x0, y0, ex, ey, ex + Math.cos(a[1]) * 8, ey + Math.sin(a[1]) * 8]; };
-  const f = arm(sx + 3, sy + 3, q.wa), b = arm(sx - 3, sy + 3, q.oa);
+  const f = arm(sx + 4, sy + 1.5, q.wa), b = arm(sx - 4, sy + 1.5, q.oa);
   return { cx, sx, sy, f, b, hand: [f[4], f[5]] };
 }
 
+const CL_AX = 26, CL_AY = 26;   // room round the 64 px canvas for raised arms and trailing cloth
 function mkCle(pose, fr) {
-  const tab = CL_P[pose] || CL_P.idle, n = tab.length, fi = ((fr % n) + n) % n, q = tab[fi];
-  return spr("CL" + pose + fi, c => {
-    const C = CL_C, P = clPts(q), cx = P.cx, sx = P.sx, sy = P.sy, hy = sy + 14 + q.cr * 0.3, hx = cx + q.hp;
+  const tab = CL_P[pose] || CL_P.idle, n = tab.length, fi = ((fr % n) + n) % n, q = tab[fi], key = "CL" + pose + fi;
+  if (SC[key]) return SC[key];
+  const s = mkSprite(key, 64 + CL_AX * 2, 64 + CL_AY + 4, CL_AX, CL_AY, c => {
+    const C = CL_C, P = clPts(q), cx = P.cx, sx = P.sx, sy = P.sy, hy = sy + 14 + q.cr * 0.2, hx = cx + q.hp;
     const off = y => q.sw * Math.pow(Math.max(0, (y - hy) / (62 - hy)), 1.3);
-    // red drapes behind her
-    for (const [s, w, len] of [[-1, 4, 31], [1, 3.5, 27]]) {
-      const x0 = sx + s * (w + 1);
-      pg(c, C.rd2, x0 - 2.5, sy + 2, x0 + 2.5, sy + 2, cx + s * (10 + w) + off(62) * 1.2, sy + len, cx + s * (6 + w) + off(62) * 1.2 - 1, sy + len - 6 + Math.sin(q.hw + w) * 1.5);
-      ln(c, x0, sy + 3, cx + s * (11 + w) + off(62), sy + len - 2, 0.9, C.red);
-    }
-    const arm = (a, col, band) => { ln(c, a[0], a[1], a[2], a[3], 3.4, col); ln(c, a[2], a[3], a[4], a[5], 2.8, col); rc(c, C.gold, a[4] - 0.4 + (a[4] - a[2]) * -0.2, a[5] - 0.4, 2.2, 1.6); if (band) { ln(c, a[0] + (a[2] - a[0]) * 0.4 - 1, a[1] + (a[3] - a[1]) * 0.4, a[0] + (a[2] - a[0]) * 0.4 + 1, a[1] + (a[3] - a[1]) * 0.4 + 0.3, 1.2, C.gold); } rc(c, C.sk, a[4] - 1.2, a[5] - 1.2, 2.6, 2.6); };
-    arm(P.b, C.sk2, 1);
-    // legs, then the skirt over them with a slit down the front
-    const L = 62 - hy;
-    leg(c, hx - 2.5, hy, L, -0.05 - q.lg * 0.35, 3.2, C.sk2); leg(c, hx + 2.5, hy, L, 0.05 + q.lg * 0.35, 3.4, C.sk);
-    rc(c, C.gold, hx + 2.5 + Math.sin(0.05 + q.lg * 0.35) * L - 1.5, Math.min(62, hy + Math.cos(0.05 + q.lg * 0.35) * L) - 5, 3.6, 1.1);
-    const fl = (y, side) => hx + side * (5 + (y - hy) / (62 - hy) * 6.2) + off(y);
-    pg(c, C.blk, hx - 5, hy, hx + 1, hy, hx + 1 + off(62) * 0.6, 62, fl(62, -1), 62.3, fl(56, -1) + 1, 58, fl(60, -1) - 1.5, 62.2);
-    pg(c, C.blk2, hx - 2, hy, hx + 6, hy, fl(54, 1), 54, fl(62, 1) + 1.5, 62.4, hx + 2 + off(62) * 0.8, 61, hx + 0.5, 56);
-    pg(c, C.blk, hx - 5, hy + 1, hx + 5, hy + 1, fl(40, 1) - 1.5, 41, hx - 1 + off(41) * 0.5, 44);
-    ln(c, hx + 1, hy + 1, fl(60, 1) - 3, 60, 0.9, C.gold); ln(c, hx - 5.5, hy + 1, fl(60, -1) + 1, 61, 0.8, C.gd2);
-    for (let k = 0; k < 4; k++) { const y = hy + 8 + k * 9; rc(c, C.gd2, hx - 5 + k * 1.2 + off(y), y, 1, 1); }
-    // belt and ornaments
-    rc(c, C.gd2, hx - 6.5, hy - 2, 13, 3.2); rc(c, C.gold, hx - 6, hy - 1.6, 12, 1.4); rc(c, C.red, hx - 0.8, hy - 1.8, 2.2, 2.4);
-    ln(c, hx + 1, hy + 1.2, hx + 1 + q.sw * 0.1, hy + 9, 0.9, C.gold); rc(c, C.gl, hx + 0.2 + q.sw * 0.1, hy + 8.6, 1.8, 2);
-    // torso: bare midriff, lattice top
-    pg(c, C.sk, sx - 4.8, sy, sx + 4.8, sy, hx + 3.4, hy - 1, hx - 3.4, hy - 1);
-    pg(c, C.sk2, sx - 4.8, sy, sx - 2, sy, hx - 1.2, hy - 1, hx - 3.4, hy - 1);
-    pg(c, C.blk, sx - 5, sy + 0.3, sx + 5, sy + 0.3, sx + 4, sy + 5.2, sx, sy + 6.6, sx - 4, sy + 5.2);
-    ln(c, sx - 4.5, sy + 1, sx + 3.5, sy + 5.5, 0.7, C.gold); ln(c, sx + 4.5, sy + 1, sx - 3.5, sy + 5.5, 0.7, C.gold); ln(c, sx - 3, sy + 6, sx + 3, sy + 6, 0.8, C.gd2);
-    rc(c, C.gold, sx - 5.2, sy - 0.4, 10.4, 1.1);
-    rc(c, C.sk2, hx - 0.3, hy - 6, 0.9, 0.9);
-    // neck + head
-    rc(c, C.sk2, sx - 0.8, sy - 4, 3, 4.5);
-    const hdx = sx + 1.2, hdy = sy - 9;
-    // hair and striped headdress (black and gold)
-    pg(c, C.hair, hdx - 6.2, hdy - 3, hdx + 4.6, hdy - 5.2, hdx + 3.8, hdy + 10, hdx - 7.4, hdy + 12);
-    pg(c, C.hair2, hdx - 6.6, hdy - 1, hdx - 2.4, hdy - 3, hdx - 1.4, hdy + 11, hdx - 7.2, hdy + 12.5);
-    for (let k = 0; k < 5; k++) { const y = hdy + 1.2 + k * 2.2; ln(c, hdx - 6.8 + k * 0.1, y, hdx - 1.8, y - 0.6, 0.9, C.gold); }
-    c.fillStyle = C.sk; c.beginPath(); c.ellipse(hdx + 1.4, hdy + 3.4, 3.7, 4.6, 0, 0, 7); c.fill();
-    pg(c, C.hair, hdx - 2.3, hdy - 1.6, hdx + 4.8, hdy - 2.2, hdx + 4.8, hdy - 0.2, hdx + 2.6, hdy + 0.5, hdx - 1.4, hdy + 0.2);
-    ln(c, hdx - 2.6, hdy - 2.4, hdx + 4.9, hdy - 2.9, 1, C.gold);
-    rc(c, C.eye, hdx + 2.9, hdy + 1.7, 1.8, 1.2); rc(c, C.lip, hdx + 2.9, hdy + 6.0, 1.7, 0.9);
-    ln(c, hdx + 4.9, hdy + 3, hdx + 5.5, hdy + 4.1, 0.7, C.sk2);
-    // crescent crown
-    c.strokeStyle = C.gold; c.lineWidth = 1.2; c.beginPath(); c.arc(hdx - 0.6, hdy - 8.6, 3.6, 0.35, 2.8); c.stroke();
-    rc(c, C.gl, hdx - 1.3, hdy - 6.2, 1.6, 1.4);
-    // whip arm and whip stub
-    arm(P.f, C.sk, 1);
-    const [wx, wy] = P.hand; let x = wx, y = wy, a = q.wp[0];
-    for (let j = 1; j <= 10; j++) {
-      const t = j / 10; a = q.wp[0] + Math.sin(t * 6 + fi) * q.wp[2] * t + q.wp[3] * t * t;
-      const nx = x + Math.cos(a) * q.wp[1] / 10, ny = Math.min(62, y + Math.sin(a) * q.wp[1] / 10);
-      ln(c, x, y, nx, ny, 1.5 - t * 0.6, j > 8 ? C.whip2 : C.whip); x = nx; y = ny;
+    const wave = (y, k) => Math.sin(q.hw + y * 0.22 + k) * 1.4 * Math.max(0, (y - sy) / 40);
+    const scarf = (a, side, len, col, col2) => {   // a red scarf falling from the crook of an arm, ragged at its end
+      const x0 = a[2], y0 = a[3], pts = [], rev = [];
+      for (let i = 0; i <= 7; i++) {
+        const u = i / 7, y = Math.min(61, y0 + u * len), x = x0 + side * (u * 5 + Math.sin(u * 5 + q.hw) * 1.6) - q.sw * u * 1.2, w = 1.2 + Math.sin(u * 3.1) * 2.2 + (i === 7 ? -0.8 : 0);
+        pts.push(x - w, y); rev.unshift(x + w, y - (i === 7 ? 3 : 0));
+      }
+      pg(c, col, ...pts, ...rev);
+      for (let i = 0; i < 7; i++) ln(c, pts[i * 2] + 1.4, pts[i * 2 + 1], pts[i * 2 + 2] + 1.4, pts[i * 2 + 3], 0.8, col2);
+    };
+    // veil of the headdress and her long hair, behind everything
+    const hdx = sx + 0.8, hdy = sy - 7;
+    pg(c, C.hair, hdx - 2, hdy - 6, hdx + 3.6, hdy - 4.6, hdx + 6.4, hdy + 8, hdx + 9 + q.sw * 0.2, hdy + 12, hdx + 2, hdy + 9, hdx - 4, hdy + 13, hdx - 10 - q.sw * 0.3, hdy + 14, hdx - 6.6, hdy + 5, hdx - 4.8, hdy - 4);
+    scarf(P.b, -1, 38, C.rd2, C.red);
+    const arm = a => {
+      ln(c, a[0], a[1], a[2], a[3], 2.7, C.sk2); ln(c, a[2], a[3], a[4], a[5], 2.2, C.sk2);
+    };
+    const jewels = a => {
+      const at = (i, u) => [a[i] + (a[i + 2] - a[i]) * u, a[i + 1] + (a[i + 3] - a[i + 1]) * u];
+      for (const [i, u] of [[0, 0.55], [0, 0.75], [2, 0.82]]) { const [x, y] = at(i, u); rc(c, C.gold, x - 1.4, y - 0.6, 2.8, 1.2); }
+      const [wx, wy] = at(2, 0.82); ln(c, wx, wy + 0.6, wx - q.sw * 0.2, Math.min(61, wy + 7), 0.6, C.gd2); rc(c, C.gold, wx - q.sw * 0.2 - 0.8, Math.min(60, wy + 6.4), 1.6, 1.8);
+      const [ax, ay] = a.slice(4); c.fillStyle = C.sk; c.beginPath(); c.arc(ax, ay, 1.2, 0, 7); c.fill();
+    };
+    arm(P.b); jewels(P.b);
+    // the gown behind, sweeping the floor
+    pg(c, C.blk, hx - 4.6, hy, hx + 4.6, hy, hx + 8 + off(56) * 0.7, 52, hx + 12 + off(62) + wave(62, 1), 62.4, hx + 3 + off(62), 60.5, hx - 4 + off(62), 62.4, hx - 14 + off(62) * 1.3 + wave(62, 2), 62.4, hx - 8 + off(50), 50);
+    // legs: long, the front one shown by the slit
+    const leg1 = (x0, fx, knee, col, w) => {
+      const kx = (x0 + fx) / 2 + knee, ky = (hy + 61) / 2 + 0.5;
+      ln(c, x0, hy, kx, ky, w, col); ln(c, kx, ky, fx, 60.4, w * 0.68, col); pg(c, col, fx - 1.1, 60, fx + 2.8, 61.4, fx + 2.6, 62.2, fx - 1.2, 62.2);
+      rc(c, C.gold, fx - 1.3, 58, 2.8, 1); 
+    };
+    leg1(hx - 1.6, cx - 3 - q.lg * 4, -0.4, C.sk2, 3.6);
+    leg1(hx + 2, cx + 3 + q.lg * 4, 1.1, C.sk, 4);
+    rc(c, C.gold, hx + 1.2, hy + 8.4, 3.6, 0.9);
+    // the front panels of the gown, parting over the leg
+    pg(c, C.blk2, hx - 4.6, hy, hx + 0.8, hy, hx - 0.4 + off(48), 48, hx + 0.4 + off(62) + wave(62, 3), 62.3, hx - 8 + off(62) + wave(62, 4), 62.3, hx - 5.4 + off(48), 46);
+    pg(c, C.blk, hx - 2.4, hy, hx - 0.6, hy, hx - 4 + off(62), 61, hx - 6.6 + off(62), 60.4);
+    pg(c, C.blk, hx + 4, hy + 0.5, hx + 5.6, hy + 2, hx + 7 + off(46) * 0.6, 46, hx + 11 + off(62) + wave(62, 5), 62.3, hx + 7 + off(62), 62, hx + 5.6 + off(46) * 0.5, 45);
+    for (const [x0, x1, y1] of [[hx - 4.4, hx - 7.4, 61], [hx + 5.2, hx + 10, 61]]) ln(c, x0, hy + 1, x1 + off(62) + wave(62, x0), y1, 0.7, C.gd2);
+    ln(c, hx - 1, hy + 2, hx + 4.6 + off(50), hy + 14, 0.7, C.gold); ln(c, hx + 4.6 + off(50), hy + 14, hx + 9 + off(62), 60, 0.7, C.gold);
+    // torso: narrow waist, bare midriff
+    pg(c, C.sk, sx - 4.2, sy, sx + 4.2, sy, sx + 3.6, sy + 4, sx + 2.2, sy + 8.4, hx + 4, hy - 0.4, hx - 4, hy - 0.4, sx - 2.4, sy + 8.4, sx - 3.8, sy + 4);
+    pg(c, C.sk2, sx - 4.2, sy, sx - 2, sy + 1, sx - 1.2, sy + 8.4, hx - 1.6, hy - 0.4, hx - 4, hy - 0.4, sx - 2.4, sy + 8.4, sx - 3.8, sy + 4);
+    rc(c, C.sk2, hx + 0.2, hy - 4.6, 0.8, 1.2);
+    // the dark top, laced with gold
+    pg(c, C.blk, sx - 3.8, sy + 2.6, sx - 0.4, sy + 3.4, sx + 0.4, sy + 3.4, sx + 4, sy + 2.6, sx + 3.4, sy + 6.2, sx + 0.8, sy + 6.6, sx, sy + 5.6, sx - 0.8, sy + 6.6, sx - 3.2, sy + 6.2);
+    ln(c, sx - 3.8, sy + 2.6, sx + 1.4, sy - 1.4, 0.6, C.gold); ln(c, sx + 4, sy + 2.6, sx - 1, sy - 1.4, 0.6, C.gold); ln(c, sx - 3.4, sy + 6.6, sx + 3.6, sy + 6.6, 0.7, C.gd2); ln(c, sx - 3.8, sy + 2.8, sx + 4, sy + 2.8, 0.5, C.gd2);
+    // belt of gold with its pendants
+    pg(c, C.gd2, hx - 5, hy - 2, hx + 5, hy - 2.4, hx + 4.4, hy + 0.4, hx + 0.4, hy + 2.8, hx - 4.6, hy + 0.6);
+    ln(c, hx - 4.8, hy - 1.6, hx + 4.8, hy - 2, 0.9, C.gold); ln(c, hx - 4.6, hy + 0.4, hx + 0.4, hy + 2.6, 0.7, C.gold); ln(c, hx + 0.4, hy + 2.6, hx + 4.4, hy + 0.2, 0.7, C.gold);
+    rc(c, C.rd3, hx - 0.4, hy - 1.2, 1.6, 1.8);
+    ln(c, hx + 0.4, hy + 2.8, hx + 0.4 + q.sw * 0.15, hy + 10, 0.6, C.gold); rc(c, C.gl, hx - 0.5 + q.sw * 0.15, hy + 9.4, 1.8, 2.2);
+    // neck, collar, face
+    rc(c, C.sk2, sx - 0.4, sy - 3.6, 2.4, 4);
+    ln(c, sx - 2.2, sy - 0.6, sx + 3.6, sy - 0.8, 1.3, C.gold); ln(c, sx - 1.2, sy + 0.8, sx + 2.6, sy + 0.8, 0.6, C.gd2);
+    c.fillStyle = C.sk; c.beginPath(); c.ellipse(hdx + 1.2, hdy + 0.4, 3, 3.8, 0, 0, 7); c.fill();
+    pg(c, C.hair, hdx - 2.4, hdy - 4.2, hdx + 4.4, hdy - 3.6, hdx + 4.3, hdy - 1.2, hdx + 2.4, hdy - 1.8, hdx + 0.2, hdy - 1, hdx - 1, hdy + 4, hdx - 3, hdy + 5);
+    rc(c, C.hair, hdx + 1.6, hdy - 0.9, 2.6, 0.6); rc(c, C.eye, hdx + 2.4, hdy - 0.1, 1.4, 1); rc(c, C.lip, hdx + 2.2, hdy + 2.6, 1.6, 0.8);
+    // striped lappets on either side of the face, the gold band, the crescent
+    for (const [x0, x1, len] of [[-2.6, -5.4, 11], [4.6, 5.8, 9]]) for (let k = 0; k < len; k += 1.6) rc(c, (k / 1.6 | 0) % 2 ? C.gd2 : C.gold, hdx + x0 + (x1 - x0) * k / len - 0.9, hdy - 2.4 + k, 1.9, 1.4);
+    ln(c, hdx - 3.6, hdy - 2.8, hdx + 0.8, hdy - 4.6, 1, C.gold); ln(c, hdx + 0.8, hdy - 4.6, hdx + 5, hdy - 2.6, 1, C.gold);
+    rc(c, C.gold, hdx + 0.2, hdy - 7.4, 1.6, 3); rc(c, C.gl, hdx + 0.1, hdy - 5.4, 1.8, 1.4);
+    c.strokeStyle = C.gold; c.lineWidth = 1.2; c.beginPath(); c.arc(hdx + 1, hdy - 9.8, 2.9, -0.45, 3.6); c.stroke();
+    // whip arm, the second scarf, and the coil hanging from her hand
+    arm(P.f); scarf(P.f, 1, 30, C.rd2, C.rd3);
+    ln(c, P.f[0], P.f[1], P.f[2], P.f[3], 2.7, C.sk); ln(c, P.f[2], P.f[3], P.f[4], P.f[5], 2.2, C.sk); jewels(P.f);
+    const [wx, wy] = P.hand;
+    ln(c, wx - 0.6, wy, wx + 2, wy + 0.8, 1.7, C.gold);
+    if (q.coil) {
+      const sway = q.sw * 0.5;
+      c.strokeStyle = C.whip; c.lineWidth = 1.3; c.beginPath(); c.moveTo(wx + 2, wy + 0.8);
+      c.bezierCurveTo(wx + 9, wy + 3, wx + 10 + sway, wy + 14, wx + 6 + sway, 46);
+      c.bezierCurveTo(wx + 2 + sway, 55, wx + 12, 56, wx + 9, 60.6);
+      c.bezierCurveTo(wx + 7, 63, wx - 1, 62.6, wx + 1, 60); c.bezierCurveTo(wx + 2, 58.4, wx + 5, 59, wx + 4, 60.6); c.stroke();
+      ln(c, wx + 6 + sway, 45, wx + 5 + sway, 50, 0.6, C.whip2);
     }
     return [cx, 62];
   });
+  if (!s.cl) { s.cl = 1; s.bx -= CL_AX; s.by -= CL_AY; }   // so that ds() and the scenes place her like any 64 px figure
+  return s;
 }
 
 function mkB(i, m, t, form = 1, skin = 0) {
@@ -1369,11 +1422,11 @@ function mkB(i, m, t, form = 1, skin = 0) {
 function dV() {
   // Virgil's Echo: the blue, ghostly form that waits in later circles
   const f = (tm / 9 | 0) % 6, k = 1.2, s = mkVir(1, "idle", f);
-  const ex = vg.x, ey = G + Math.sin(tm / 10) * 0.8, fc = Math.sign(p.x - ex) || 1;
-  X.globalAlpha = 0.16 + 0.05 * Math.sin(tm / 18); X.fillStyle = "#8ab4ff"; X.beginPath(); X.arc(ex, G - 28, 34, 0, 7); X.fill();
+  const ex = vg.x, gy = G - lift(ex), ey = gy, fc = Math.sign(p.x - ex) || 1;   // on the land, hills and all (his particles are lifted by drawFx)
+  X.globalAlpha = 0.16 + 0.05 * Math.sin(tm / 18); X.fillStyle = "#8ab4ff"; X.beginPath(); X.arc(ex, gy - 28, 34, 0, 7); X.fill();
   X.globalAlpha = 0.86 + 0.08 * Math.sin(tm / 14);
   ds(s, ex + fc * 6 * k, ey, fc, k);
   X.globalAlpha = 1;
   X.fillStyle = "#a8ccff"; X.font = FONT(8); X.textAlign = "center";
-  X.fillText("Echo of Virgil", ex, G - 72);
+  X.fillText("Echo of Virgil", ex, gy - 72);
 }

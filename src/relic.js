@@ -6,7 +6,7 @@
 
 var SWS = { lv: 0, rel: null, rel2: null, own: [] };   // upgrade level, the two relics worn, relics ever acquired (never lost)
 const SW_BASE = { d: 13, r: 44, cd: 22, kb: 4.5, hr: 80, lsc: 25, lsh: 4 };
-const SW_MAX = 20, SW_STEP = 10;                  // +10% base damage per upgrade level
+const SW_MAX = 10, SW_STEP = 10;                  // +10% base damage per upgrade level
 const SW_EXT = { med: 0.30, high: 0.50 };         // slash extension tiers: reach bonus
 const SW_SWITCH = { gold: 100, blood: 3 };        // price of switching to / reactivating a relic (Imp's Blood is an Imp drop)
 
@@ -77,7 +77,7 @@ function swRecalc() {
 }
 const swHitRatePct = () => pct1(SWD.hr * 100);
 const swLsPct = () => [pct1(SWD.lsc * 100), pct1(SWD.lsh * 100)];
-const swUpCost = () => SWS.lv >= SW_MAX ? 0 : 25 + 16 * SWS.lv + SWS.lv * SWS.lv;
+const swUpCost = () => SWS.lv >= SW_MAX ? 0 : 1000 * (SWS.lv + 1);   // 1000, 2000 … 10000
 
 function swSave() { try { sSet(slotKey("inf_sw"), JSON.stringify(SWS)); } catch (e) {} }
 function swLoad() {
@@ -222,6 +222,19 @@ function swAcidSpray(src) {
   }
 }
 var acidRings = [];
+function drawAcidRings() {   // each ring spreads along the ground, rising and falling with it, and breaks over pits
+  for (let i = acidRings.length - 1; i >= 0; i--) {
+    const a = acidRings[i]; if (++a.t > 30) { acidRings.splice(i, 1); continue; }
+    const rx = 6 + a.t * 2, ry = 2 + a.t * 0.5;
+    X.save(); X.globalAlpha = 1 - a.t / 30; X.strokeStyle = "#8ee020"; X.lineWidth = 1.5; X.beginPath();
+    for (let k = 0, pen = 0; k <= 48; k++) {
+      const t = k / 48 * 6.283, x = a.x + Math.cos(t) * rx;
+      if (pitAt(x)) { pen = 0; continue; }
+      X[pen ? "lineTo" : "moveTo"](x, G - 4 - lift(x) + Math.sin(t) * ry); pen = 1;
+    }
+    X.stroke(); X.restore();
+  }
+}
 
 // A successful hit landed on e (damage dealt = d): the active relic's on-hit effects
 function swOnHit(e, d) {

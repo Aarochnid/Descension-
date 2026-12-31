@@ -102,7 +102,7 @@ vm.runInContext(`{
   // ---- Death: weakens, kneels, kneels a while, dies ----
   m = fresh(); kill(m); ok(m.dead && antDead.length === 1, 'death animation starts');
   const z = antDead[0]; let kneeled = 0; for (let f = 0; f < 400; f++) { st = 'play'; step(); if (z.t > AN_D1 + 20 && z.t < AN_D3) kneeled++; draw(); }
-  ok(kneeled > 120 && z.t > AN_D4, 'he drops to his knees and stays there before falling');
+  ok(kneeled > 40 && z.t > AN_D4, 'he reaches down, is lifted, and only then crumbles');
   console.log('Death -> ok');
 }`, ctx);
 console.log('ANTAEUS TESTS PASSED');

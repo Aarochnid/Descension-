@@ -34,7 +34,7 @@ function dsLuc(s, x, y, f, k = LC_K, flash = 0, al = 1) {
 // ===== Poses =====
 const lcLerp = (a, b, t) => Array.isArray(a) ? a.map((v, i) => lcLerp(v, b[i], t)) : typeof a === "number" ? a + (b - a) * t : (t < 0.5 ? a : b);
 const lcSm = t => t * t * (3 - 2 * t);
-const LC_D = { ta: 0, by: 0, fa: [1.25, 1.35], ba: [1.1, 1.2], w: 0.35, wf: 0, hd: 0, sw: null, sl: 1, rt: 0, ey: 0.4, mo: 0, hl: 0, fo: 0 };
+const LC_D = { ph: 0, sp: 0, ta: 0, by: 0, fa: [1.25, 1.35], ba: [1.1, 1.2], w: 0.35, wf: 0, hd: 0, sw: null, sl: 1, rt: 0, ey: 0.4, mo: 0, hl: 0, fo: 0 };
 const lcF = o => Object.assign({}, LC_D, o);
 const lcTw = (a, b, n) => Array.from({ length: n }, (_, i) => { const t = lcSm(n === 1 ? 0 : i / (n - 1)), r = {}; for (const k in a) r[k] = lcLerp(a[k], b[k], t); return r; });
 const LC_P = (() => {
@@ -63,12 +63,18 @@ const LC_P = (() => {
   P.burn = [lcF({ w: 0.9, fa: [-0.3, -0.1], ba: [-2.8, -2.9], hd: -0.4, hl: 1, ey: 1, mo: 1, by: -3 }), lcF({ w: 1, fa: [-0.1, 0.1], ba: [-3.0, -3.0], hd: -0.55, hl: 1, ey: 1, mo: 1, by: -4, wf: 0.15 }), lcF({ w: 1, fa: [-0.5, -0.2], ba: [-2.7, -2.8], hd: -0.5, hl: 1, ey: 1, mo: 1, by: -4, wf: -0.12 })];
   P.panic = [lcF({ ta: -0.2, by: -1, w: 1, wf: 0.35, fa: [-1.1, -0.6], ba: [-0.6, -0.2], hd: -0.4, ey: 0.9, mo: 1, rt: 3 }), lcF({ ta: 0.2, by: 1, w: 0.7, wf: -0.35, fa: [-0.4, 0.3], ba: [-1.4, -0.9], hd: 0.1, ey: 0.9, mo: 1, rt: -3 }), lcF({ ta: -0.1, by: -2, w: 1, wf: 0.3, fa: [0.2, -0.4], ba: [-1.0, -1.4], hd: -0.2, ey: 0.9, mo: 1, rt: 4 }), lcF({ ta: 0.25, by: 0, w: 0.6, wf: -0.4, fa: [-1.3, -1.1], ba: [0.1, 0.6], hd: 0.2, ey: 0.9, mo: 1, rt: -4 })];
   P.fall = [lcF({ ta: -0.3, by: 0, w: 0.9, wf: 0.5, fa: [-1.6, -1.2], ba: [-1.9, -1.4], hd: -0.6, ey: 1, mo: 1, rt: 5 }), lcF({ ta: -0.3, by: 0, w: 0.9, wf: -0.5, fa: [-1.4, -1.0], ba: [-2.0, -1.6], hd: -0.6, ey: 1, mo: 1, rt: -5 })];
+  // the change, the fall, and the new moves
+  P.clutch = [lcF({ ta: -0.25, w: 0.35, by: 1, fa: [2.2, -2.5], ba: [1.0, -0.6], hd: -0.35, ey: 0.3, mo: 0.7 })];
+  P.kneel = [lcF({ ta: 0.25, w: 0.5, by: 13, fa: [1.5, 1.5], ba: [1.6, 1.6], hd: 0.4, ey: 0.4, mo: 0.5, wf: 0.2 })];
+  P.claw = [lcF({ ta: 0.55, w: 0.95, by: 12, wf: -0.3, fa: [0.6, 1.3], ba: [1.0, 1.5], hd: 0.1, mo: 0.8, sp: 0.6 }), lcF({ ta: 0.35, w: 1, by: 8, wf: 0.35, fa: [-0.1, 0.9], ba: [0.8, 1.4], hd: -0.2, ey: 1, mo: 1, sp: 0.2 })];
+  P.hang = [lcF({ w: 0.25, wf: 0.3, fa: [-1.45, -1.55], ba: [-1.7, -1.6], hd: -0.4, ey: 0.9, mo: 0.8, rt: 2 }), lcF({ w: 0.45, wf: -0.2, fa: [-1.5, -1.6], ba: [-1.65, -1.55], hd: -0.5, ey: 1, mo: 1, rt: -2 })];
+  P.slip = [lcF({ w: 0.7, wf: 0.4, fa: [-1.45, -1.55], ba: [2.6, 2.2], hd: -0.5, ey: 1, mo: 1, rt: 3 })];
   return P;
 })();
 
 // ----- skeleton -----
 function lcPts(q) {
-  const S0 = [0, -38 + q.by * 0.7 + 0], H = [0, -12 + q.by * 0.4];
+  const S0 = [0, -48 + q.by * 0.7], H = [0, -31 + q.by * 0.4];
   const sx = Math.sin(q.ta) * 6, S = [S0[0] + sx, S0[1] + (1 - Math.cos(q.ta)) * 4];
   const a1 = 10.5, a2 = 10;
   const arm = (a, side) => {
@@ -93,6 +99,7 @@ function lcBone(c, x0, y0, x1, y1, w0, w1, cols) {
 }
 
 // Feathered angel wing: n feathers fanned from the shoulder between angles a0..a1 (measured from straight up, outward), length L.
+
 function lcFeathers(c, s, bx, by, a0, a1, L, n, col, hi, dk) {
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0 : i / (n - 1), a = a0 + (a1 - a0) * t, l = L * (0.72 + 0.28 * Math.sin(t * 2.2 + 0.7)), w = 3.2 + l * 0.05;
@@ -102,46 +109,62 @@ function lcFeathers(c, s, bx, by, a0, a1, L, n, col, hi, dk) {
     lcLine(c, [bx + dx * 4, by + dy * 4, tx - dx * 2, ty - dy * 2], dk, 0.55);
   }
 }
-// Bat wing: arm bone to a wrist, finger bones fanned beyond it, a torn membrane stretched between the tips and the body.
-function lcBat(c, s, bx, by, a, L, spread, rip) {
-  const wx = bx + Math.sin(a) * s * L * 0.55, wy = by - Math.cos(a) * L * 0.55;
-  const tips = [];
-  for (let i = 0; i < 4; i++) {
-    const ang = a + (i - 1.5) * spread, l = L * (0.62 + 0.28 * (i === 1 || i === 2 ? 1 : 0.7)) * (1 - rip * (i % 2 ? 0.12 : 0));
-    tips.push([wx + Math.sin(ang) * s * l, wy - Math.cos(ang) * l]);
-  }
-  c.fillStyle = LC_C.fmem; c.beginPath(); c.moveTo(bx, by + 2); c.lineTo(wx, wy);
-  for (let i = 0; i < 4; i++) {
-    const t = tips[i], p0 = i === 0 ? [wx, wy] : tips[i - 1];
-    c.lineTo(t[0], t[1]);
-    const mx = (t[0] + (tips[i + 1] || [bx, by + 16])[0]) / 2 + (i % 2 ? 1 : -1) * 0, my = (t[1] + (tips[i + 1] || [bx, by + 16])[1]) / 2;
-    c.quadraticCurveTo(mx - s * 1.5, my - 3.5, (tips[i + 1] || [bx, by + 16])[0], (tips[i + 1] || [bx, by + 16])[1]);
-  }
-  c.closePath(); c.fill();
-  c.fillStyle = LC_C.fmemHi; c.beginPath(); c.moveTo(bx, by + 2); c.lineTo(wx, wy); c.lineTo(tips[1][0], tips[1][1]); c.lineTo(bx + s * 3, by + 9); c.closePath(); c.fill();
-  c.fillStyle = "rgba(0,0,0,0)";
-  lcLine(c, [bx, by + 1, wx, wy], LC_C.fbone, 1.5);
-  for (const t of tips) lcLine(c, [wx, wy, t[0], t[1]], LC_C.fbone, 0.9);
-  lcDot(c, wx, wy, 1.4, LC_C.blueMd);
-}
+// ----- the painter -----
+// Both forms: tall, two pairs of wings, a long robe to the floor. q.ph phases the hair, the hems and the feather tips.
+// m is the change from one form to the other (null when he is wholly one): crack, burn, ash, horn, tear, x (each 0..1).
+const LUD = { sk: "#e8c4a8", skd: "#b88c74", hair: "#e8b873", hairMd: "#c08e54", hairDk: "#8a5e38", robe: "#e6d2c6", robeMd: "#bfa59a", robeDk: "#8c716a", gold: "#d9a85a",
+  wing: "#c99a68", wingHi: "#e8c28a", wingDk: "#8a6244", fsk: "#4c4260", fskd: "#2c2440", frobe: "#4a3a58", frobeMd: "#64506c", frobeDk: "#2a2038",
+  mem: "#3c3050", memHi: "#56486c", memDk: "#251c34", blue: "#5a9cff", blueHi: "#d6e8ff", blueDk: "#1c4ea8", ash: "#6e6670" };
+const lcHex = (a, b, t) => { const n = i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0"); return "#" + n(1) + n(3) + n(5); };
+const lcQ = (p0, p1, p2, t) => [(1 - t) * (1 - t) * p0[0] + 2 * t * (1 - t) * p1[0] + t * t * p2[0], (1 - t) * (1 - t) * p0[1] + 2 * t * (1 - t) * p1[1] + t * t * p2[1]];
 
-function lcWings(c, q, F) {
-  const by = -38 + q.by * 0.7;
-  for (const s of [-1, 1]) {
-    const sp = q.w, wf = q.wf * s * -1;
-    if (!F) {   // angel: two feathered wings per side (a big upper, a smaller lower)
-      lcFeathers(c, s, s * 2.5, by + 10, 0.3 + sp * 0.85 + wf, 0.7 + sp * 1.1 + wf, 20 + sp * 14, 7, LC_C.wingMd, LC_C.wing, LC_C.wingDk);
-      lcFeathers(c, s, s * 3, by + 4, 0.1 + sp * 0.4 + wf, 0.5 + sp * 0.75 + wf, 18 + sp * 28, 8, LC_C.wing, LC_C.wingHi, LC_C.wingDk);
-    } else {    // fallen: four torn bat wings, two per side
-      lcBat(c, s, s * 3, by + 10, 0.8 + sp * 0.8 + wf, 24 + sp * 14, 0.34, 1);
-      lcBat(c, s, s * 3, by + 3, 0.08 + sp * 0.62 + wf, 26 + sp * 24, 0.3, 0);
+// One wing. The leading edge sweeps from the back up and out to the wrist; feathers (or torn membrane) hang from it.
+function lcWing(c, s, root, up, spread, wf, ph, fallen, burn, open) {
+  const o = open, a = wf * 0.7 * -1, L = (up ? 36 : 31) * (0.62 + 0.38 * spread) * o;
+  const elev = (up ? 1.02 : 0.28) * (0.55 + 0.45 * spread) - a, wx = root[0] + s * Math.cos(elev) * L * 0.86, wy = root[1] - Math.sin(elev) * L * 0.86;
+  const mid = [root[0] + s * L * 0.22, wy - (up ? 7 : 5) * o], tip = [wx + s * 6 * o, wy - 3 * o];
+  const edge = t => lcQ(root, mid, [wx, wy], t), drop = (up ? 30 : 30) * o;
+  if (!fallen) {
+    const n = 13;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), gone = burn > (1 - t) * 0.86 + 0.07;   // the fire takes the longest feathers first
+      if (gone) { if (burn < (1 - t) * 0.86 + 0.2) { const [x, y] = edge(t); lcDot(c, x + s * 2, y + 6 + i % 3 * 3, 1.3, i % 2 ? LC_C.blue : LC_C.blueHi); } continue; }
+      const [bx, by] = edge(t), len = drop * (0.42 + 0.62 * t * t), sway = Math.sin(ph + i * 0.8) * 1.1;
+      const ex = bx + s * (2 + 7 * t) * o + sway, ey = by + len, w = 2.5 * o;
+      lcPoly(c, [bx - w, by - 1, bx + w, by - 1, (bx + ex) / 2 + s * 3.6 * o + w, (by + ey) / 2, ex, ey, (bx + ex) / 2 + s * 0.6 - w, (by + ey) / 2 + 1], i % 3 === 0 ? LUD.wingDk : i % 2 ? LUD.wing : LUD.wingHi);
+      lcLine(c, [bx, by + 2, ex, ey - 2], LUD.wingDk, 0.5);
     }
+    for (let i = 0; i < 7; i++) { const t = i / 6; if (burn > (1 - t) * 0.86 + 0.07) continue; const [bx, by] = edge(t); lcPoly(c, [bx - 2.6, by - 1, bx + 2.6, by - 1.6, bx + s * 4, by + 9 * o], i % 2 ? LUD.wingHi : LUD.wing); }   // coverts
+    if (burn < 0.9) { c.strokeStyle = LUD.wingHi; c.lineWidth = 2.6; c.beginPath(); c.moveTo(root[0], root[1]); c.quadraticCurveTo(mid[0], mid[1], wx, wy); c.lineTo(tip[0], tip[1]); c.stroke(); }
+    else { c.strokeStyle = "#3a2a2a"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(root[0], root[1]); c.quadraticCurveTo(mid[0], mid[1], wx, wy); c.stroke(); }
+  } else {
+    const pts = [], n = 6;
+    for (let i = n; i >= 0; i--) {   // the ragged lower edge, from the wrist home
+      const t = i / n, [bx, by] = edge(t), len = drop * (0.34 + 0.7 * t * t), sway = Math.sin(ph + i) * 1.2;
+      pts.push(bx + s * (3 + 6 * t) * o + sway, by + len * (i % 2 ? 1.06 : 0.9));
+      if (i) pts.push(bx - s * 2.4, by + len * 0.42);
+    }
+    c.fillStyle = LUD.mem; c.beginPath(); c.moveTo(root[0], root[1]); c.quadraticCurveTo(mid[0], mid[1], wx, wy); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill();
+    for (let i = 1; i <= n; i += 1) { const t = i / n, [bx, by] = edge(t), len = drop * (0.34 + 0.7 * t * t); lcLine(c, [bx, by, bx + s * (3 + 6 * t) * o + Math.sin(ph + i) * 1.2, by + len * (i % 2 ? 1.06 : 0.9)], i % 2 ? LUD.memHi : LUD.memDk, 1.1); }
+    c.globalCompositeOperation = "destination-out";   // holes burnt through
+    for (const [t, d, r] of [[0.55, 0.45, 2.1], [0.82, 0.3, 1.7], [0.36, 0.5, 1.3]]) { const [bx, by] = edge(t); c.beginPath(); c.ellipse(bx + s * 4, by + drop * d, r * o, r * 1.7 * o, s * 0.5, 0, 7); c.fillStyle = "#000"; c.fill(); }
+    c.globalCompositeOperation = "source-over";
+    c.strokeStyle = LUD.memHi; c.lineWidth = 2.4; c.beginPath(); c.moveTo(root[0], root[1]); c.quadraticCurveTo(mid[0], mid[1], wx, wy); c.stroke();
+    lcLine(c, [wx, wy, tip[0], tip[1] - 2], LUD.memDk, 1.6);
+  }
+}
+function lcWings(c, q, F, P, m) {
+  const S = P.S, sp = q.w;
+  for (const s of [-1, 1]) for (const up of [true, false]) {
+    const root = [S[0] + s * 3, S[1] + (up ? 2 : 10)], wf = q.wf;
+    if (m) { if (m.tear > 0) lcWing(c, s, root, up, sp, wf, q.ph, 1, 0, 0.35 + 0.65 * m.tear); if (m.burn < 1) lcWing(c, s, root, up, sp, wf, q.ph, 0, m.burn, 1); }
+    else lcWing(c, s, root, up, sp, wf, q.ph, F, 0, 1);
   }
 }
 
 function lcSword(c, q, P, F) {
   if (q.sw == null || q.sl <= 0.05) return;
-  const h = P.F.h, L = 24 * q.sl, a = q.sw, dx = Math.cos(a), dy = Math.sin(a);
+  const h = P.F.h, L = 26 * q.sl, a = q.sw, dx = Math.cos(a), dy = Math.sin(a);
   const bl = F ? [LC_C.blueDk, LC_C.blue, LC_C.blueHi] : [LC_C.goldDk, LC_C.fire, LC_C.fireHi];
   lcLine(c, [h[0] - dx * 3.5, h[1] - dy * 3.5, h[0] + dx * 1.5, h[1] + dy * 1.5], LC_C.goldDk, 2);
   lcLine(c, [h[0] + dy * 4, h[1] - dx * 4, h[0] - dy * 4, h[1] + dx * 4], LC_C.gold, 1.6);
@@ -150,97 +173,120 @@ function lcSword(c, q, P, F) {
   lcLine(c, [h[0] + dx * 3, h[1] + dy * 3, h[0] + dx * (1 + L), h[1] + dy * (1 + L)], bl[2], 1.1);
 }
 
-function lcArm(c, A, F, claw) {
-  if (!F) {
-    lcBone(c, A.sh[0], A.sh[1], A.e[0], A.e[1], 3.2, 2.7, [LC_C.robeMd, LC_C.robe, "#fff"]);
-    lcBone(c, A.e[0], A.e[1], A.h[0], A.h[1], 3.0, 2.0, [LC_C.skinMd, LC_C.skin, "#ffe9d0"]);
-    lcDot(c, A.h[0], A.h[1], 2.1, LC_C.skin);
-    lcDot(c, A.e[0], A.e[1], 1.2, LC_C.gold);
-  } else {
-    lcBone(c, A.sh[0], A.sh[1], A.e[0], A.e[1], 2.4, 1.8, [LC_C.fskinDk, LC_C.fskinMd, LC_C.fskin]);
-    lcBone(c, A.e[0], A.e[1], A.h[0], A.h[1], 1.9, 1.1, [LC_C.fskinDk, LC_C.fskinMd, LC_C.fskin]);
-    const dx = A.h[0] - A.e[0], dy = A.h[1] - A.e[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
-    for (let i = -1; i <= 1; i++) { const a = Math.atan2(uy, ux) + i * 0.42; lcLine(c, [A.h[0], A.h[1], A.h[0] + Math.cos(a) * 5.2, A.h[1] + Math.sin(a) * 5.2], LC_C.fbone, 1.1); lcDot(c, A.h[0] + Math.cos(a) * 5.4, A.h[1] + Math.sin(a) * 5.4, 0.6, LC_C.blueHi); }
-    lcDot(c, A.h[0], A.h[1], 1.6, LC_C.fskinMd);
-  }
+function lcArm(c, A, k) {   // k: 0 the angel .. 1 the fallen
+  const col = lcHex(LUD.sk, LUD.fsk, k), dk = lcHex(LUD.skd, LUD.fskd, k);
+  lcLine(c, [A.sh[0], A.sh[1], A.e[0], A.e[1]], dk, 3); lcLine(c, [A.e[0], A.e[1], A.h[0], A.h[1]], dk, 2.3);
+  lcLine(c, [A.sh[0], A.sh[1] - 0.4, A.e[0], A.e[1] - 0.4], col, 2); lcLine(c, [A.e[0], A.e[1] - 0.4, A.h[0], A.h[1] - 0.4], col, 1.4);
+  const an = Math.atan2(A.h[1] - A.e[1], A.h[0] - A.e[0]);
+  for (const d of [-0.45, 0, 0.45]) lcLine(c, [A.h[0], A.h[1], A.h[0] + Math.cos(an + d) * (3 + k * 1.6), A.h[1] + Math.sin(an + d) * (3 + k * 1.6)], col, 0.9);
+  lcDot(c, A.h[0], A.h[1], 1.6, col);
+  if (k < 0.5) { const x = (A.sh[0] + A.e[0]) / 2, y = (A.sh[1] + A.e[1]) / 2; lcLine(c, [x - 2, y - 0.6, x + 2, y + 0.6], LUD.gold, 1.2); }
+  else for (const t of [0.35, 0.8]) { const x = A.sh[0] + (A.e[0] - A.sh[0]) * t, y = A.sh[1] + (A.e[1] - A.sh[1]) * t; lcLine(c, [x - 1.8, y + 0.8, x + 1.8, y - 0.8], LC_C.blue, 0.9); }
 }
 
-function lcDraw(c, q, F) {
-  const P = lcPts(q), S = P.S, bob = q.by;
-  lcWings(c, q, F);
-  { const hx0 = P.head[0], hy0 = P.head[1];
-    if (!F) {   // long wavy blond hair behind the shoulders
-      lcPoly(c, [hx0 - 6, hy0 - 2, hx0 + 6, hy0 - 2, hx0 + 9.5, S[1] + 12, hx0 + 4, S[1] + 24, hx0 - 2, S[1] + 18, hx0 - 9, S[1] + 25, hx0 - 10, S[1] + 9], LC_C.hairMd);
-      lcDot(c, hx0 - 9, S[1] + 22, 2.8, LC_C.hair); lcDot(c, hx0 + 6, S[1] + 22, 2.4, LC_C.hair); lcDot(c, hx0 - 4, S[1] + 25, 2, LC_C.hairMd);
-    } else {
-      lcPoly(c, [hx0 - 6, hy0 - 2, hx0 + 6, hy0 - 2, hx0 + 8, S[1] + 10, hx0 + 3, S[1] + 20, hx0 - 3, S[1] + 12, hx0 - 8, S[1] + 19], LC_C.fhair);
-    } }
-  // robe (the hem hangs from the waist; the sway pushes the hem sideways) -- hidden legs
-  const rt = q.rt * 1.4, hw = F ? 13 : 12, top = S[1] + 9;
-  if (!F) {
-    lcPoly(c, [-6.5, top, 6.5, top, hw + 2 + Math.abs(rt) * 0.2, bob * 0.3 + 0, hw * 0.4 + rt, 3, -hw * 0.4 + rt, 3, -hw - 2 - Math.abs(rt) * 0.2, bob * 0.3], LC_C.robeMd);
-    lcPoly(c, [-5.5, top, 3, top, hw * 0.3 + rt, 1.5, -hw - 1 - Math.abs(rt) * 0.2, bob * 0.3], LC_C.robe);
-    lcLine(c, [-2, top + 3, -4 + rt * 0.3, bob * 0.3 - 1], LC_C.robeDk, 0.7); lcLine(c, [3, top + 3, 5 + rt * 0.5, 0], LC_C.robeDk, 0.7);
-    lcLine(c, [-6.5, top + 1.5, 6.5, top + 1.5], LC_C.gold, 1.8);
-  } else {
-    const tp = [[-hw - 3, 6, 8], [-hw * 0.6, 8, 4], [-4, 7, 1], [2, 9, 4], [hw * 0.5, 7, 6], [hw + 2, 5, 7]];
-    let pts = [-6.5, top, 6.5, top];
-    for (let i = tp.length - 1; i >= 0; i--) pts.push(tp[i][0] + rt, tp[i][1] * 0.2 + (i % 2 ? 4 : -1) + (bob > 0 ? 0 : 0));
-    lcPoly(c, pts, LC_C.frobe);
-    lcPoly(c, [-6.5, top, 0, top, -2 + rt * 0.5, 4, -hw + rt, 2], LC_C.frobeMd);
-    // ragged tendrils hanging from the hem
-    for (let i = 0; i < 6; i++) { const x0 = -hw + i * (hw * 2 / 5) + rt * 0.6, ln = 5 + ((i * 7) % 5); lcPoly(c, [x0 - 2, 2, x0 + 2, 2, x0 + rt * 0.4 + (i % 2 ? 1.5 : -1.5), 2 + ln], i % 2 ? LC_C.frobeDk : LC_C.frobeMd); }
-    lcLine(c, [-6.5, top + 1.2, 6.5, top + 1.2], LC_C.frobeDk, 1.8);
+function lcDraw(c, q, F, m) {
+  const P = lcPts(q), S = P.S, H = P.H, k = m ? m.crack : F ? 1 : 0, ash = m ? m.ash : F ? 1 : 0, horn = m ? m.horn : F ? 1 : 0, ex = m ? m.x : F ? 1 : 0;
+  const hx = P.head[0], hy = P.head[1] + q.hd * 1.6, ph = q.ph, rt = q.rt * 1.6;
+  lcWings(c, q, F, P, m);
+  // long waving hair behind him (burns short and grey as he falls)
+  if (ash < 1) {
+    for (const [x0, len, side, w] of [[-4, 40, -1, 3], [-2, 30, -1, 2.4], [4, 38, 1, 3], [2, 26, 1, 2.2], [-6, 22, -1, 1.8], [6, 24, 1, 1.8], [0, 34, -1, 2]]) {
+      const L = len * (1 - ash * 0.8), col = lcHex(x0 % 4 ? LUD.hair : LUD.hairMd, LUD.ash, ash);
+      c.strokeStyle = col; c.lineWidth = w * (1 - ash * 0.5); c.beginPath(); c.moveTo(hx + x0 * 0.6, hy - 2);
+      for (let i = 1; i <= 8; i++) { const t = i / 8; c.lineTo(hx + x0 * 0.6 + side * (t * 7) + Math.sin(t * 8 + ph + x0) * 2.8 * t - q.ta * 6 * t + rt * t * 0.5, hy - 2 + L * t); }
+      c.stroke();
+    }
+    if (ash > 0.3) for (let i = 0; i < 8; i++) lcDot(c, hx - 9 + i * 2.6, hy + 8 + ((i * 7 + (ph * 3 | 0)) % 14), 0.8, LUD.ash);
   }
+  // the skirt of the robe: layered falls of cloth to the floor, hems curling
+  const top = H[1] - 1, rc0 = lcHex(LUD.robe, LUD.frobe, k), rc1 = lcHex(LUD.robeMd, LUD.frobeMd, k), rc2 = lcHex(LUD.robeDk, LUD.frobeDk, k);
+  const hem = (x, i) => x * 1.0 + rt + Math.sin(ph + i * 1.7) * 1.4;
+  lcPoly(c, [-5, top, 5, top, 8 + rt * 0.4, -14, hem(13, 1), 0.5, hem(6, 2), -3, hem(2, 3), 1, hem(-5, 4), -2, hem(-14, 5), 0.5, -9 + rt * 0.4, -14], rc1);
+  for (const [x0, x1, y1, col, i] of [[-4, -11, -6, rc0, 0], [3, 10, -2, rc0, 1], [-1, -3, 0, rc2, 2], [4, 6, -8, rc2, 3], [0, 3, 0, rc0, 4], [-3, -8, 0, rc0, 5]]) {
+    const ex1 = hem(x1, i);
+    c.fillStyle = col; c.beginPath(); c.moveTo(x0 - 1.8, top + 2); c.quadraticCurveTo(x1 * 0.5 - 2 + rt * 0.4, (top + y1) / 2, ex1, y1); c.quadraticCurveTo(ex1 + (x1 < 0 ? -3.4 : 3.4), y1 - 3 + Math.sin(ph + i) * 1.5, ex1 + (x1 < 0 ? -4.6 : 4.6), y1 - 1.6);
+    c.quadraticCurveTo(ex1 + (x1 < 0 ? -1 : 1), y1 + 1.8, x1 * 0.5 + 2.6 + rt * 0.4, (top + y1) / 2 + 3); c.lineTo(x0 + 2.2, top + 2); c.fill();
+  }
+  for (const x of [-3, 1.6]) lcLine(c, [x, top + 4, x * 2 + rt * 0.5, -5], rc2, 0.6);
   // back arm, torso, front arm
-  lcArm(c, P.B, F);
-  if (!F) {
-    lcPoly(c, [S[0] - 7, S[1] + 1, S[0] + 7, S[1] + 1, 6, top + 2, -6, top + 2], LC_C.robe);
-    lcPoly(c, [S[0] - 7, S[1] + 1, S[0] - 1, S[1] + 1, -1, top + 2, -6, top + 2], LC_C.robeMd);
-    lcLine(c, [S[0] - 2.5, S[1] + 1, S[0] + 2, top + 1], LC_C.robeDk, 0.7);
-    lcLine(c, [S[0] - 7, S[1] + 1.5, S[0] + 7, S[1] + 1.5], LC_C.gold, 1.6);
-    lcDot(c, S[0], S[1] + 4, 1.4, LC_C.goldHi);
+  lcArm(c, P.B, k);
+  const sk = lcHex(LUD.sk, LUD.fsk, k), skd = lcHex(LUD.skd, LUD.fskd, k);
+  lcPoly(c, [S[0] - 6, S[1] + 0.5, S[0] - 2.5, S[1] - 1.5, S[0] + 2.5, S[1] - 1.5, S[0] + 6, S[1] + 0.5, S[0] + 4.2, S[1] + 8, H[0] + 4.2, H[1], H[0] - 4.2, H[1], S[0] - 4.2, S[1] + 8], sk);
+  lcPoly(c, [S[0] - 6, S[1] + 0.5, S[0] - 3.4, S[1] + 2, S[0] - 1.8, S[1] + 8, H[0] - 2, H[1], H[0] - 4.2, H[1], S[0] - 4.2, S[1] + 8], skd);
+  if (k < 0.5) {   // the toga over one shoulder, and gold laced on the breast
+    lcPoly(c, [S[0] + 2, S[1] - 1, S[0] + 6, S[1] + 0.5, S[0] + 4.4, S[1] + 8, H[0] + 4.6, H[1] + 1, H[0] - 4.6, H[1] + 1, S[0] - 4.4, S[1] + 10], LUD.robe);
+    for (let i = 0; i < 3; i++) lcLine(c, [S[0] + 5 - i, S[1] + 2 + i * 4, S[0] - 4.4 + i * 0.6, S[1] + 11 + i * 2.6], i % 2 ? LUD.robeDk : LUD.robeMd, 0.9);
+    lcLine(c, [S[0] - 3.6, S[1] + 2, S[0] - 0.6, S[1] + 5.6], LUD.gold, 0.9); lcLine(c, [S[0] - 0.6, S[1] + 2, S[0] - 3.6, S[1] + 5.6], LUD.gold, 0.9); lcLine(c, [S[0] - 4, S[1] + 1.4, S[0] + 1.6, S[1] - 0.4], LUD.gold, 0.8);
+    lcLine(c, [H[0] - 4.6, H[1], H[0] + 4.6, H[1] - 0.6], LUD.gold, 1.4);
   } else {
-    lcPoly(c, [S[0] - 6, S[1] + 1, S[0] + 6, S[1] + 1, 5.5, top + 2, -5.5, top + 2], LC_C.fskinMd);
-    lcPoly(c, [S[0] - 6, S[1] + 1, S[0] - 1, S[1] + 1, -1, top + 2, -5.5, top + 2], LC_C.fskinDk);
-    for (let i = 0; i < 3; i++) lcLine(c, [-4, S[1] + 4 + i * 3.5, 4, S[1] + 4 + i * 3.5], LC_C.fskinDk, 0.6);
-    // the glowing blue X
-    lcLine(c, [S[0] - 4.2, S[1] + 2.8, S[0] + 4.2, S[1] + 12], LC_C.blueDk, 2.6); lcLine(c, [S[0] + 4.2, S[1] + 2.8, S[0] - 4.2, S[1] + 12], LC_C.blueDk, 2.6);
-    lcLine(c, [S[0] - 4.2, S[1] + 2.8, S[0] + 4.2, S[1] + 12], LC_C.blue, 1.5); lcLine(c, [S[0] + 4.2, S[1] + 2.8, S[0] - 4.2, S[1] + 12], LC_C.blue, 1.5);
-    lcLine(c, [S[0] - 3.2, S[1] + 4, S[0] + 3.2, S[1] + 10.6], LC_C.blueHi, 0.6); lcLine(c, [S[0] + 3.2, S[1] + 4, S[0] - 3.2, S[1] + 10.6], LC_C.blueHi, 0.6);
-    lcPoly(c, [S[0] - 8.5, S[1] - 0.5, S[0] - 3, S[1] - 2.5, S[0] - 4, S[1] + 3], LC_C.fskinDk); lcPoly(c, [S[0] + 8.5, S[1] - 0.5, S[0] + 3, S[1] - 2.5, S[0] + 4, S[1] + 3], LC_C.fskinDk);
+    for (let i = 0; i < 4; i++) { lcLine(c, [S[0] - 3.6 + i * 0.3, S[1] + 8.4 + i * 2.2, S[0] - 0.4, S[1] + 9.2 + i * 2.2], skd, 0.6); lcLine(c, [S[0] + 3.6 - i * 0.3, S[1] + 8.4 + i * 2.2, S[0] + 0.4, S[1] + 9.2 + i * 2.2], skd, 0.6); }
+    lcPoly(c, [H[0] - 4.6, H[1] - 2, H[0] + 4.6, H[1] - 6, H[0] + 6, H[1] + 2, H[0] - 6, H[1] + 2], LUD.frobeDk); lcLine(c, [H[0] - 5, H[1] - 1, H[0] + 4.6, H[1] - 6], LUD.frobeMd, 1.6);
   }
-  lcArm(c, P.F, F);
+  if (k > 0.05) {   // blue cracks spreading over him
+    const lines = [[0, 6, -4, 10, -3, 15], [0, 6, 4, 9, 2, 14], [0, 6, -5, 2, -8, 3], [0, 6, 5, 3, 8, 6], [-3, 15, -4, 20, -1, 24], [2, 14, 5, 19, 3, 26], [0, 6, 1, 0, -2, -4]];
+    const n = Math.ceil(lines.length * Math.min(1, m ? k * 1.2 : 0.55));
+    for (let i = 0; i < n; i++) { const l = lines[i]; lcLine(c, [S[0] + l[0], S[1] + l[1], S[0] + l[2], S[1] + l[3], S[0] + l[4], S[1] + l[5]], LC_C.blue, 0.8); }
+  }
+  if (ex > 0) {   // the X
+    c.globalAlpha = ex;
+    for (const [col, w] of [[LUD.blueDk, 3.2], [LC_C.blue, 2], [LUD.blueHi, 0.8]]) { lcLine(c, [S[0] - 4.6, S[1] + 1.6, S[0] + 4.2, S[1] + 11], col, w); lcLine(c, [S[0] + 4.6, S[1] + 1.6, S[0] - 4.2, S[1] + 11], col, w); }
+    c.globalAlpha = 1;
+  }
+  if (ash < 0.6) for (const [s0, len] of [[-1, 30], [1, 24]]) {
+    c.strokeStyle = lcHex(LUD.hair, LUD.ash, ash); c.lineWidth = 1.9; c.beginPath(); c.moveTo(hx + s0 * 4, hy);
+    for (let i = 1; i <= 8; i++) { const t = i / 8; c.lineTo(hx + s0 * (4 + t * 3.4) + Math.sin(t * 9 + ph + s0) * 2.2, hy + len * (1 - ash * 0.8) * t); }
+    c.stroke();
+  }
+  lcArm(c, P.F, k);
   lcSword(c, q, P, F);
   // head
-  const hx = P.head[0], hy = P.head[1], pit = q.hd * 2.2;
-  if (!F) {
-    lcDot(c, hx, hy + pit * 0.3, 5.6, LC_C.skin);
-    lcPoly(c, [hx - 5.8, hy - 2 + pit * 0.3, hx - 1, hy - 6 + pit * 0.3, hx + 5.8, hy - 1.5 + pit * 0.3, hx + 4, hy - 3.2 + pit * 0.3, hx - 3, hy - 4 + pit * 0.3], LC_C.hair);
-    lcLine(c, [hx - 5.7, hy - 3 + pit * 0.3, hx - 7.2, hy + 7], LC_C.hair, 2.2);
-    lcLine(c, [hx + 5.7, hy - 3 + pit * 0.3, hx + 7, hy + 9], LC_C.hair, 2.2);
-    lcDot(c, hx + 2.2, hy + 0.5 + pit * 0.3, 0.9, q.ey > 0.7 ? "#fff6c8" : "#3b2a18"); lcDot(c, hx - 2.2, hy + 0.5 + pit * 0.3, 0.9, q.ey > 0.7 ? "#fff6c8" : "#3b2a18");
-    lcLine(c, [hx - 1.4, hy + 3.3 + pit * 0.3, hx + 1.4, hy + 3.3 + pit * 0.3 + q.mo], q.mo > 0.3 ? "#6a2a2a" : LC_C.skinMd, 0.8);
-    if (q.hl > 0.3) { c.strokeStyle = "rgba(255,238,160,0.9)"; c.lineWidth = 1.2; c.beginPath(); c.ellipse(hx, hy - 9, 6.5, 1.8, 0, 0, 7); c.stroke(); }
-  } else {
-    lcDot(c, hx, hy + pit * 0.3, 5.4, LC_C.fskin);
-    lcPoly(c, [hx - 5.4, hy - 1 + pit * 0.3, hx + 5.4, hy - 1 + pit * 0.3, hx + 4.4, hy + 3 + pit * 0.3, hx - 4.4, hy + 3 + pit * 0.3], LC_C.fskinMd);
-    // curling glowing horns
+  lcLine(c, [S[0], S[1] - 1, hx, hy + 3], skd, 2.6);
+  c.fillStyle = sk; c.beginPath(); c.ellipse(hx + 0.4, hy, 3.6, 4.5, q.hd * 0.3, 0, 7); c.fill();
+  if (ash < 0.6) {   // the fall of golden hair over his eyes
+    const h0 = lcHex(LUD.hair, LUD.ash, ash), h1 = lcHex(LUD.hairMd, LUD.ash, ash);
+    lcPoly(c, [hx - 5.4, hy + 2, hx - 4.6, hy - 4, hx - 1, hy - 7, hx + 3, hy - 6.4, hx + 5.4, hy - 2.4, hx + 5, hy + 3, hx + 3.2, hy - 0.6, hx + 1.8, hy + 1.2, hx + 0.6, hy - 1.6, hx - 1.4, hy + 1.6, hx - 3, hy - 1.4, hx - 3.6, hy + 4.4], h0);
+    for (const [x, y] of [[-4.6, -5], [-1, -7], [2.6, -6.4]]) lcPoly(c, [hx + x, hy + y + 1.6, hx + x - 2.2, hy + y - 2, hx + x + 2, hy + y], h1);
+    lcLine(c, [hx - 3, hy - 4, hx - 0.6, hy - 5.4, hx + 2.6, hy - 4], LUD.wingHi, 0.6);
+  } else { lcDot(c, hx + 2.3, hy - 0.1, 0.9, q.ey > 0.7 ? LUD.blueHi : LC_C.blue); lcDot(c, hx - 1, hy - 0.1, 0.9, q.ey > 0.7 ? LUD.blueHi : LC_C.blue); lcLine(c, [hx - 2.6, hy - 1.8, hx + 3.8, hy - 2], skd, 0.8); }
+  if (ash < 0.6 && q.ey > 0.8) { lcDot(c, hx + 2.4, hy + 0.6, 0.8, "#fff6c8"); lcDot(c, hx - 0.8, hy + 0.6, 0.8, "#fff6c8"); }
+  lcLine(c, [hx - 0.4, hy + 2.8, hx + 1.8, hy + 2.8 + q.mo], q.mo > 0.3 ? "#5a2030" : skd, 0.7);
+  if (horn > 0.02) {   // horns of blue fire, curling up
+    const g = horn * (1 - (q.sp || 0) * 0.6);
     for (const s of [-1, 1]) {
-      c.strokeStyle = LC_C.blueDk; c.lineWidth = 2.7; c.beginPath(); c.moveTo(hx + s * 3.6, hy - 4); c.bezierCurveTo(hx + s * 9, hy - 8, hx + s * 12.5, hy - 13, hx + s * 8.5, hy - 17); c.stroke();
-      c.strokeStyle = LC_C.blue; c.lineWidth = 1.5; c.stroke();
-      c.strokeStyle = LC_C.blueHi; c.lineWidth = 0.55; c.stroke();
-      lcDot(c, hx + s * 8.3, hy - 17.2, 1.1, LC_C.blueHi);
+      const bx = hx + s * 2.8, by = hy - 3, w = Math.sin(ph + s) * 1.2;
+      const pts = [[bx, by], [bx + s * 4.6 * g, by - 1.6 * g], [bx + s * 5.4 * g, by - 6.4 * g], [bx + s * (3 * g) + w * g, by - 10.4 * g], [bx + s * 5 * g - w * g, by - 14.6 * g]];
+      for (const [col, w0] of [[LUD.blueDk, 3.6], [LC_C.blue, 2.3], [LUD.blueHi, 0.9]]) for (let i = 0; i < 4; i++) lcLine(c, [...pts[i], ...pts[i + 1]], col, w0 * (1 - i * 0.2) * (q.sp && (i + (ph * 2 | 0)) % 3 === 0 ? 0.35 : 1));
     }
-    const eg = q.ey > 0.7 ? LC_C.blueHi : LC_C.blue;
-    lcDot(c, hx + 2.3, hy + 0.7 + pit * 0.3, 1.25, eg); lcDot(c, hx - 2.3, hy + 0.7 + pit * 0.3, 1.25, eg);
-    lcLine(c, [hx - 2, hy + 3.6 + pit * 0.3, hx + 2, hy + 3.6 + pit * 0.3 + q.mo * 1.2], q.mo > 0.3 ? LC_C.blue : LC_C.fskinDk, 0.8);
   }
 }
 
-function mkLuc(F, pose, fr) {
-  const tab = LC_P[pose] || LC_P.idle, n = tab.length, fi = ((fr % n) + n) % n, q = tab[fi], f = F ? 1 : 0;
-  return lcSpr("LC" + f + pose + fi, c => lcDraw(c, q, f));
+// A drawing of him: a pose at one of four moments of the sway of hair, hems and wing tips; or partway between two poses.
+// The in-between drawings are many, so only the latest are kept.
+const LC_LRU = [];
+function lcKeep(key) { if (!LC_LRU.includes(key)) { LC_LRU.push(key); if (LC_LRU.length > 140) delete SC[LC_LRU.shift()]; } }
+const lcTab = (pose, fr) => { const t = LC_P[pose] || LC_P.idle, n = t.length; return t[((fr % n) + n) % n]; };
+function mkLuc(F, pose, fr, ph = 0) {
+  const tab = LC_P[pose] || LC_P.idle, n = tab.length, fi = ((fr % n) + n) % n, f = F ? 1 : 0, w = ph & 3, key = "LC" + f + pose + fi + "p" + w;
+  if (!SC[key]) lcKeep(key);
+  return lcSpr(key, c => lcDraw(c, Object.assign({}, tab[fi], { ph: w * 1.5708 }), f));
+}
+function mkLucBetween(F, a, b, k, ph) {   // k of 3 steps from pose a to pose b
+  const f = F ? 1 : 0, w = ph & 3, key = "LCb" + f + a[0] + a[1] + "_" + b[0] + b[1] + "_" + k + "p" + w;
+  if (!SC[key]) lcKeep(key);
+  return lcSpr(key, c => { const A = lcTab(a[0], a[1]), B = lcTab(b[0], b[1]), q = {}; for (const i in B) q[i] = lcLerp(A[i], B[i], lcSm(k / 3)); q.ph = w * 1.5708; lcDraw(c, q, f); });
+}
+// his change, in 24 drawings over the whole of it
+function mkLucTurn(t) {
+  const n = Math.min(24, t * 25 / LC_TF | 0), at = n / 25 * LC_TF, key = "LCt" + n;
+  if (!SC[key]) lcKeep(key);
+  return lcSpr(key, c => {
+    const r = (a, b) => Math.max(0, Math.min(1, (at - a) / (b - a)));
+    const q = {}, A = LC_P.hurt[1], B = LC_P.clutch[0], C = LC_P.burn[1];
+    const u = r(0, 30), v = r(150, 190);
+    for (const i in B) q[i] = v > 0 ? lcLerp(B[i], C[i], lcSm(v)) : lcLerp(A[i], B[i], lcSm(u));
+    q.ph = n * 1.3;
+    lcDraw(c, q, at > 120 ? 1 : 0, { crack: r(10, 80), burn: r(55, 140), ash: r(70, 135), horn: r(100, 160), tear: r(125, 175), x: r(165, 182) });
+  });
 }
 
 // ===== Tuning =====
@@ -255,10 +301,10 @@ const lcDm = (e, m) => e.dm * m;
 const lcMsg = (a, b) => (SET.keys.atk ? a : b);
 
 function lucInit(e) {
-  Object.assign(e, { luc: 1, ph: 1, form: 1, ab: [], w: 30, h: 60, mv: 0, cmb: [], cn: 0, rec: 60, am: "sit", af: 0, apT: 0, lc: -1, chain: 0,
-    ent: 1, eph: 0, et: 0, ghost: 1, f: -1, hy: 0, hyT: 0, al: 1, tf: 0, blCd: 540, clCd: 600, fu: 0, cl: null, dcol: null, wk: 0, spd: 1 });
+  Object.assign(e, { luc: 1, ph: 1, form: 1, ab: [], w: 26, h: 68, mv: 0, cmb: [], cn: 0, rec: 60, am: "sit", af: 0, apT: 0, lc: -1, chain: 0,
+    ts: null, sph: 0, ent: 1, eph: 0, et: 0, ghost: 1, f: -1, hy: 0, hyT: 0, al: 1, tf: 0, blCd: 540, clCd: 600, fu: 0, cl: null, dcol: null, wk: 0, spd: 1 });
   e.x = Math.min(e.x, LW - 110);
-  lucMd = { x: e.x };
+  lucMd = { x: e.x }; lucSpears = [];
 }
 
 // Entrance: seated on the throne; when Dante comes near he stands, spreads his wings and the hall brightens. Untouchable until it is over.
@@ -477,6 +523,74 @@ let lucBoom = [];
 // ===== Move table =====
 // sq = [pose, frame] per step, fr = frames (scaled by e.asp unless listed in fix), hit = first damaging step (steps before it are shortened when chained), warn = steps that
 // show the warning flash and can be staggered, hy = height to rise to at the start of a step, al = [from,to] opacity (teleport fades), ev = per-step event, tick = every frame in a step.
+// ----- Phase 1: the Flaming Spear -----  Dodge only. As heavy as the Divine Descent. No homing once the aim is locked.
+const SPEAR_V = 17, SPEAR_H = 96, SPEAR_DM = 1.7, TS_DM = 50;
+var lucSpears = [];
+const lcSpearAt = e => [e.x + e.f * 6, e.y - 92];   // where it forms, above his raised hand (flat coords, as e.y)
+function lcSpearAim(e) {   // from the spear to Dante's middle, along the line as it is drawn (the land counted in)
+  const [x, y] = lcSpearAt(e); e.spa = Math.atan2(p.y - 22 - lift(p.x) - (y - lift(x)), p.x - x);
+}
+function lcThrow(e) {
+  const [x, y] = lcSpearAt(e), a = e.spa;
+  lucSpears.push({ x, y, a, vx: Math.cos(a) * SPEAR_V, vy: Math.sin(a) * SPEAR_V, dm: lcDm(e, SPEAR_DM), t: 0, hit: 0 });
+  e.sph = 0; SFX.swing && SFX.swing(); sh = Math.max(sh, 8); burst(x, y, 14, LC_C.fireHi);
+}
+// does the straight run from (x0, y0) to (x1, y1) pass through Dante's body?
+function lcRunsThrough(x0, y0, x1, y1, pad) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
+  for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (Math.abs(x - p.x) <= 7 + pad && y >= p.y - 40 - pad && y <= p.y + pad) return true; }
+  return false;
+}
+function stepLucSpears() {
+  lucSpears = lucSpears.filter(o => {
+    const x0 = o.x, y0 = o.y, under = lift(o.x);
+    o.x += o.vx; o.y += o.vy + lift(o.x + o.vx) - under; o.t++;   // straight on screen: a slope in the way stops it
+    if (!o.hit && p.hp > 0 && p.inv <= 0 && !p.grab && lcRunsThrough(x0, y0, o.x, o.y, 3)) { o.hit = 1; hurt(o.dm, Math.sign(o.vx) || 1, { np: 1, kb: 2 }); burst(p.x, p.y - 22, 14, LC_C.fire); }
+    if (o.y >= G - 1) { burst(o.x, G - 3, 22, LC_C.fireHi); burst(o.x, G - 3, 12, LC_C.fire, "chip"); sh = Math.max(sh, 10); SFX.land(); return false; }
+    return o.t < 90 && o.x > -40 && o.x < LW + 40 && o.y > -160;
+  });
+}
+function lcSpearShape(x, y, a, len, al) {   // the flaming spear, its point at (x, y)
+  X.save(); X.translate(x, y); X.rotate(a); X.globalAlpha = al; X.lineCap = "round";
+  for (const [col, w] of [["#c2330f", 5], ["#ff8a2a", 3], ["#ffe9a0", 1.2]]) { X.strokeStyle = col; X.lineWidth = w; X.beginPath(); X.moveTo(-len, 0); X.lineTo(0, 0); X.stroke(); }
+  X.fillStyle = "#ffd36a"; X.beginPath(); X.moveTo(9, 0); X.lineTo(-4, -5); X.lineTo(-1, 0); X.lineTo(-4, 5); X.fill();
+  for (let i = 0; i < 6; i++) { const u = (tm * 0.13 + i / 6) % 1; X.globalAlpha = al * (1 - u); X.fillStyle = i % 2 ? "#ff8a2a" : "#ffd36a"; X.fillRect(-len * u - 3, Math.sin(tm / 2 + i * 2) * 4 - 1, 4, 2); }
+  X.restore();
+}
+
+// ----- Phase 2: four slashes from nowhere -----  He appears, aims, locks with a flash, and cuts along that line. Dodge or parry each.
+const LC_TS = { gone: 5, aim: 17, lock: 13, dash: 6, rest: 7 };
+function lcTsAppear(e) {
+  const air = R() < 0.5, side = R() < 0.5 ? -1 : 1, d = 105 + R() * 40;
+  let x = p.x + side * d * (air ? 0.75 : 1); if (x < 50 || x > LW - 50) x = p.x - side * d * (air ? 0.75 : 1);
+  e.x = lcClamp(x); e.hy = e.hyT = air ? 62 + R() * 55 : 0; e.y = G - e.hy; e.f = Math.sign(p.x - e.x) || e.f;
+  burst(e.x, e.y - 34, 16, LC_C.blue); SFX.wing && SFX.wing();
+}
+function lcTsAim(e) {   // the line: from him, through Dante, and on past
+  const x0 = e.x, y0 = e.y - 30, dx = p.x - x0, dy = p.y - 22 - y0, d = Math.hypot(dx, dy) || 1;
+  let x1 = p.x + dx / d * 70, y1 = p.y - 22 + dy / d * 70;
+  if (y1 > G - 8 && dy > 0) { const k = (G - 8 - y0) / (y1 - y0); x1 = x0 + (x1 - x0) * k; y1 = G - 8; }   // it does not go under the floor
+  e.tl = [x0, y0, Math.max(40, Math.min(LW - 40, x1)), y1];
+}
+function lcTsTick(e) {
+  const s = e.ts, t = ++s.t;
+  e.hyT = e.hy;
+  if (s.ph === "gone") { e.am = "vanish"; e.af = 1; e.al = 0; e.ghost = 1; if (t >= LC_TS.gone) { lcTsAppear(e); s.ph = "aim"; s.t = 0; } }
+  else if (s.ph === "aim") { e.am = "sword0"; e.af = 2; e.al = Math.min(1, t / 6); e.ghost = 0; e.wu = 2; lcFace(e); lcTsAim(e); if (t >= LC_TS.aim) { s.ph = "lock"; s.t = 0; SFX.telegraph(); lucFlash = Math.max(lucFlash, 5); burst(e.x, e.y - 34, 12, LC_C.blueHi); } }
+  else if (s.ph === "lock") { e.am = "sword1"; e.af = 0; e.al = 1; e.ghost = 0; e.wu = 2; if (t >= LC_TS.lock) { s.ph = "dash"; s.t = 0; s.hit = 0; SFX.swing && SFX.swing(); e.slx = { t: 10, a: s.n % 2 + 1 }; } }
+  else if (s.ph === "dash") {
+    const [x0, y0, x1, y1] = e.tl, u = t / LC_TS.dash, px = e.x, py = e.y - 30;
+    e.am = "slashA"; e.af = t > 3 ? 1 : 0; e.al = 1; e.ghost = 0;
+    e.x = x0 + (x1 - x0) * u; e.y = y0 + (y1 - y0) * u + 30; e.hy = e.hyT = Math.max(0, G - e.y); e.y = G - e.hy;
+    burst(e.x, e.y - 30, 3, LC_C.blueHi, "spark");
+    if (!s.hit && p.hp > 0 && p.inv <= 0 && !p.grab && lcRunsThrough(px, py, e.x + Math.sign(x1 - x0) * 18, e.y - 30, 6)) {
+      s.hit = 1; hurt(TS_DM * (DIFFS[diff].dmgIn || 1), Math.sign(x1 - x0) || e.f, { kb: 1.4, inv: 14 });   // a parry staggers him (hurt) and ends the run
+    }
+    if (e.mv !== "tslash") return;
+    if (t >= LC_TS.dash) { s.ph = "rest"; s.t = 0; }
+  } else if (t >= LC_TS.rest) { if (++s.n >= 4) { e.ts = null; e.tl = null; e.mt = 1e6; } else { s.ph = "gone"; s.t = 0; burst(e.x, e.y - 34, 10, LC_C.blue); } }
+}
+
 const LUC_M = {
   beams: { sq: [["aim", 0], ["shoot", 0], ["aim", 1], ["shoot", 0], ["aim", 1], ["shoot", 0], ["idle", 0]], fr: [44, 12, 36, 12, 36, 12, 30], hit: 1, warn: [0, 2, 4], gap: 230,
     ev: { 0: e => lcBeam(e), 1: e => lcBeamFire(e), 2: e => lcBeam(e), 3: e => lcBeamFire(e), 4: e => lcBeam(e), 5: e => lcBeamFire(e) }, tick: (e, i) => { if (i === 0 || i === 2 || i === 4) lcFace(e); } },
@@ -487,7 +601,11 @@ const LUC_M = {
   rain: { sq: [["raise", 0], ["raise", 1], ["raise", 1], ["idle", 0]], fr: [34, 20, 80, 46], hit: 2, warn: [0, 1, 2], gap: 0, hy: { 0: 62, 3: 0 }, fix: [2],
     ev: { 1: e => lcRain(e) } },
   blind: { sq: [["flare", 0], ["flare", 1], ["flare", 2], ["idle", 0]], fr: [50, 8, 6, 8], hit: 1, warn: [0], gap: 0, ev: { 1: e => lcFlash(e), 0: e => { SFX.telegraph(); say("Lucifer gathers a blinding light - roll or parry the flash!"); } } },
+  spear: { sq: [["raise", 0], ["aim", 0], ["aim", 1], ["shoot", 0], ["idle", 0]], fr: [40, 34, 9, 7, 36], hit: 3, warn: [0, 1, 2], gap: 0, fix: [2, 3], hy: { 0: SPEAR_H, 4: LC_HOV1 },
+    ev: { 0: e => { e.sph = tm; lcFace(e); lcSpearAim(e); }, 2: e => { SFX.telegraph(); lucFlash = Math.max(lucFlash, 4); }, 3: e => lcThrow(e) },
+    tick: (e, i) => { if (i < 2) { lcFace(e); lcSpearAim(e); } if (!(i >= 3)) e.af = i === 0 ? (e.mt / 20 | 0) : e.af; } },
   // phase II
+  tslash: { sq: [["vanish", 1]], fr: [99999], hit: 9, warn: [], gap: 0, fix: [0], ev: { 0: e => { e.ts = { n: 0, ph: "gone", t: 0, hit: 0 }; } }, tick: e => lcTsTick(e) },
   fire: { sq: [["cast", 0], ["shoot", 0], ["cast", 1], ["shoot", 0], ["idle", 0]], fr: [26, 10, 14, 10, 26], hit: 1, warn: [0, 2], gap: 0,
     ev: { 1: e => lcFireball(e, 4, 0), 3: e => lcFireball(e, 5, 1) } },
   combo4: { sq: [["vanish", 0], ["vanish", 1], ["sword0", 2], ["sword1", 0], ["slashA", 0], ["slashA", 1], ["slashB", 0], ["slashB", 1], ["slashC", 0], ["slashC", 1], ["slashA", 0], ["idle", 0]],
@@ -506,9 +624,9 @@ const LUC_M = {
   tp: { sq: [["vanish", 0], ["vanish", 1]], fr: [7, 6], hit: 9, warn: [], gap: 0, al: { 0: [1, 0], 1: [0, 1] }, fix: [0, 1], ev: { 1: e => lcTpTo(e, lcNear(e, 100)) } }
 };
 const lcClampSlot = e => lcClamp(e.x);
-const LUC_C1 = [["beams"], ["sword"], ["descent"], ["rain"], ["beams", "sword"], ["sword", "descent"], ["descent", "beams"], ["sword"], ["rain"]];
+const LUC_C1 = [["beams"], ["sword"], ["descent"], ["rain"], ["beams", "sword"], ["sword", "descent"], ["descent", "beams"], ["sword"], ["rain"], ["spear"], ["spear"], ["spear", "sword"]];
 const LUC_C1R = [["beams", "beams"], ["descent", "sword"], ["sword", "beams", "descent"]];
-const LUC_C2 = [["fire"], ["combo4"], ["wave"], ["impact"], ["fire", "wave"], ["wave", "combo4"], ["impact", "fire"], ["combo4"], ["fire", "impact"]];
+const LUC_C2 = [["fire"], ["combo4"], ["wave"], ["impact"], ["fire", "wave"], ["wave", "combo4"], ["impact", "fire"], ["combo4"], ["fire", "impact"], ["tslash"], ["tslash"], ["wave", "tslash"]];
 const LUC_C2R = [["combo4", "wave"], ["fire", "combo4"], ["impact", "wave", "fire"]];
 
 function lucPick(e, ad) {
@@ -569,6 +687,7 @@ function stepLuc(e, dx, ad) {
   e.asp = (ph2 ? 0.66 : 1) / bs * (e.rg ? 0.92 : 1);
   if (e.blCd > 0) e.blCd--; if (e.clCd > 0) e.clCd--;
   if (e.slx && e.slx.t > 0) e.slx.t--;
+  if (lucSpears.length) stepLucSpears();
   if (e.ent) { lucEntrance(e, ad); return; }
   if (e.tf) { lucTransform(e); return; }
   if (e.mv) { lucMove(e, dx); return; }
@@ -601,7 +720,7 @@ function stepLuc(e, dx, ad) {
 function lucTransformStart(e) {
   e.tf = 1; e.tft = 0; e.ghost = 1; e.mv = 0; e.cmb = []; e.cn = 0; e.wu = 0; e.al = 1; e.hyT = 0; e.fu = 0;
   if (e.cl) lcCloneEnd(e, 0);
-  pj = pj.filter(o => !o.lc);
+  pj = pj.filter(o => !o.lc); lucSpears = []; e.ts = null; e.tl = null; e.sph = 0; p.brn = 0;
   e.dcol = null;
   sh = 14; hitstop = 8; SFX.phase(); lucFlash = 30;
   burst(e.x, e.y - 30, 30, LC_C.goldHi);
@@ -613,6 +732,10 @@ function lucTransform(e) {
   e.hy += (20 - e.hy) * 0.06; e.y = G - e.hy;
   if (t % 3 === 0) fx.push({ x: e.x + (R() - 0.5) * 36, y: e.y - R() * 62, vx: (R() - 0.5) * 0.8, vy: -1.3 - R(), l: 30, c: R() < 0.5 ? LC_C.blue : LC_C.blueHi });
   if (t % 10 === 0) { sh = Math.max(sh, 5); }
+  if (t > 55 && t < 140 && t % 4 === 0) fx.push({ x: e.x + (R() < 0.5 ? -1 : 1) * (10 + R() * 34), y: e.y - 30 - R() * 45, vx: (R() - 0.5) * 0.9, vy: 0.4 + R() * 0.6, l: 44, c: R() < 0.6 ? "#c99a68" : "#8a8288" });   // feathers, and ash
+  if (t === 130 || t === 150) { SFX.shatter(); sh = Math.max(sh, 10); }
+  if (t === 172) { SFX.phase(); sh = 26; hitstop = 6; lucFlash = 22; burst(e.x, e.y - 36, 44, LC_C.blueHi); }
+  if (t >= 172 && t <= 188 && t % 4 === 0) lucBoom.push({ x: e.x, y: e.y - 34, t: 0 });   // the shockwave that names him
   if (t === 80) {   // the angel is gone
     e.ph = 2; e.form = 2; e.dm = Math.round(e.dm * 1.2); e.bossName = "Lucifer · Phase II";
     SFX.roar(); sh = 24; hitstop = 6; lucFlash = 24; burst(e.x, e.y - 30, 40, LC_C.blue);
@@ -625,6 +748,7 @@ function lucTransform(e) {
 function lucCancel(e) {
   if (e.ent || e.tf) return;
   if (e.cl) lcCloneEnd(e, 0);
+  e.ts = null; e.tl = null; e.sph = 0;
   if (e.mv) { e.mv = 0; e.cmb = []; e.cn = 0; e.wu = 0; e.rec = 40; e.fu = 0; }
   e.al = 1; e.ghost = 0; e.dcol = null;
   pj = pj.filter(o => o.pk !== "lcol" || o.dl <= 0);
@@ -655,9 +779,13 @@ function stepLucDead() {
 // ===== Drawing =====
 const lcForm = e => e.ph === 2 ? 1 : 0;
 function lucSprite(e) {
-  if (e.stagger > 0) return mkLuc(lcForm(e), "hurt", 1);
-  if (e.hurtT > 0 && !e.mv && !e.ent && !e.tf) return mkLuc(lcForm(e), "hurt", 0);
-  return mkLuc(lcForm(e), e.am || "idle", e.af | 0);
+  const F = lcForm(e), ph = (tm / 8 | 0) + (e.cl ? 1 : 0);
+  if (e.tf) return mkLucTurn(e.tft);
+  const want = e.stagger > 0 ? ["hurt", 1] : e.hurtT > 0 && !e.mv && !e.ent ? ["hurt", 0] : [e.am || "idle", e.af | 0];
+  // a change of pose is eased through two drawings between, so nothing snaps
+  if (!e.lpNow || e.lpNow[0] !== want[0] || e.lpNow[1] !== want[1]) { e.lpWas = e.lpNow || want; e.lpNow = want; e.lpAt = tm; }
+  const k = 1 + ((tm - e.lpAt) / 3 | 0);
+  return k < 3 && e.lpWas !== e.lpNow ? mkLucBetween(F, e.lpWas, e.lpNow, k, ph) : mkLuc(F, want[0], want[1], ph);
 }
 function lucCloneSprite(c) { const m = c.lcm; return mkLuc(1, "idle", (tm / 9 | 0) % 6); }
 
@@ -768,17 +896,62 @@ function lucDeadDraw() {
         X.restore();
       }
     }
-    // Lucifer: panics (flaps wildly, flails), hovers, then plunges when the floor gives way
-    const F = 1;   // he is already the Fallen when he dies; (an angel never dies here)
-    if (t < LC_DIE.crack) {
-      dsLuc(mkLuc(F, "panic", (t / 6 | 0) % 4), cx + (t & 2 ? 1 : -1), G - (z.hy || 0) - Math.sin(t / 5) * 2 + Math.min(10, t / 8), z.f);
-    } else if (t < LC_DIE.fall) {
-      const u = (t - LC_DIE.crack) / (LC_DIE.fall - LC_DIE.crack);
-      const sink = t < LC_DIE.split ? Math.min(14, (t - LC_DIE.crack) * 0.3) : Math.pow((t - LC_DIE.split) / 60, 2) * 120;
-      X.save(); X.beginPath(); X.rect(cx - 160, 0, 320, G + 1); if (t > LC_DIE.split + 20) X.rect(cx - 76, G, 152, H - G); X.clip();
-      const rot = t > LC_DIE.split ? Math.min(0.9, (t - LC_DIE.split) / 90) * z.f * 0.5 : 0;
-      X.translate(cx, G + sink); X.rotate(rot);
-      dsLuc(mkLuc(F, t < LC_DIE.split ? "panic" : "fall", (t / 5 | 0) % (t < LC_DIE.split ? 4 : 2)), t < LC_DIE.split ? (t & 2 ? 1 : -1) : 0, 0, z.f, LC_K, 0, t > LC_DIE.split + 60 ? Math.max(0, 1 - (t - LC_DIE.split - 60) / 60) : 1);
+    lcDeathAct(z);
+  }
+}
+// Lucifer's end: staggers, horns guttering; crashes to his knees; claws to rise as the floor cracks; the floor splits, he
+// catches the edge, loses it and falls; blue flame bursts up out of the pit and dies away.
+function lcDeathAct(z) {
+  const t = z.t, cx = z.x, f = z.f, D = LC_DIE, sputter = (tm * 7) % 11 < 4;
+  const spr = (pose, fr, sp) => sp ? lcSpr("LCs" + pose + fr, c => lcDraw(c, Object.assign({}, lcTab(pose, fr), { sp: 1 }), 1)) : mkLuc(1, pose, fr, tm / 8 | 0);
+  if (t < D.crack) {
+    let pose = "hurt", fr = (t / 14 | 0) % 2, y = G - (z.hy || 0) * (1 - ramp(t, 0, 40)), x = cx + Math.sin(t / 6) * 4 * (1 - ramp(t, 30, 50));
+    if (t >= 40) { pose = "kneel"; fr = 0; x = cx; y = G; }
+    if (t >= 58) { pose = "claw"; fr = (t / 9 | 0) % 2; y = G - (fr ? 3 : 0); }
+    dsLuc(spr(pose, fr, sputter && t < 70), x, y, f);
+  } else if (t < D.split) {
+    const fr = (t / 8 | 0) % 2;
+    dsLuc(spr("claw", fr, sputter), cx + (t & 2 ? 1 : -1) * ramp(t, D.split - 40, D.split), G - (fr ? 3 : 0) + ramp(t, D.split - 25, D.split) * 6, f);
+  } else if (t < 300) {   // he drops, catches the lip, hangs; then one hand goes
+    const catchIt = easeS(ramp(t, D.split, D.split + 26)), x = cx + f * 62 * catchIt, y = G + 6 + 60 * catchIt + (t > D.split + 26 ? Math.sin(t / 7) * 1.5 : 0);
+    X.save(); X.beginPath(); X.rect(cx - 74, G - 3, 148, H - G + 3); X.clip();
+    dsLuc(spr(t < 276 ? "hang" : "slip", t < 276 ? (t / 10 | 0) % 2 : 0, sputter), x + (t > 268 ? (t & 2 ? 1 : -1) : 0), y + ramp(t, 276, 300) * 12, f); X.restore();
+  } else if (t < D.fall) {   // flailing into the fire
+    const u = ramp(t, 300, D.fall - 10), x = cx + f * 62 - f * 26 * u;
+    X.save(); X.beginPath(); X.rect(cx - 74, G - 3, 148, H - G + 3); X.clip();
+    X.translate(x, G + 44 + 150 * u * u); X.rotate(-f * 0.9 * u);
+    dsLuc(spr("fall", (t / 5 | 0) % 2, 0), 0, 34 * (1 - u), f, LC_K, 0, 1 - ramp(u, 0.6, 1)); X.restore();
+  }
+  if (t >= D.fall - 30 && t < D.fade) {   // the burst of blue flame
+    const up = easeS(ramp(t, D.fall - 30, D.fall + 14)), out = 1 - ramp(t, D.fall + 30, D.fade);
+    X.save(); X.globalAlpha = out;
+    for (let i = 0; i < 26; i++) {
+      const q = (tm * 0.03 + i * 0.137) % 1, x = cx + Math.sin(i * 2.4) * 46 * (1 - q * 0.6), y = H - q * (H - G + 120) * up, r = (9 - q * 7) * up;
+      if (r <= 0) continue;
+      X.fillStyle = i % 3 === 0 ? LC_C.blueHi : i % 3 === 1 ? LC_C.blue : LC_C.blueDk; X.beginPath(); X.moveTo(x - r * 0.7, y); X.quadraticCurveTo(x, y - r * 3, x + r * 0.7, y); X.quadraticCurveTo(x, y + r, x - r * 0.7, y); X.fill();
+    }
+    glow(cx, G - 20, 110 * up, "#3a8cff", 0.45 * out);
+    X.restore();
+  }
+}
+function lucSpearDraw() {
+  for (const o of lucSpears) onLand(o.x, () => lcSpearShape(o.x, o.y, o.a, 40, 1), 0);
+  for (const e of en) {
+    if (!e.luc || e.dead) continue;
+    if (e.mv === "spear" && e.mi < 3) {   // forming over his hand, then the line it will take
+      const [x, y] = lcSpearAt(e), k = Math.min(1, (tm - e.sph) / 40), sy = y - lift(x), locked = e.mi === 2;
+      glow(x, sy, 26 * k, "#ff8a2a", 0.45);
+      lcSpearShape(x + Math.cos(e.spa) * 18 * k, sy + Math.sin(e.spa) * 18 * k, e.spa, 36 * k, 0.4 + 0.6 * k);
+      if (e.mi > 0) { X.save(); X.globalAlpha = locked ? 0.9 : 0.35; X.strokeStyle = locked ? (tm & 2 ? "#fff6cc" : "#ff5030") : "#ff9a40"; X.lineWidth = locked ? 1.6 : 0.8; if (!locked) X.setLineDash([3, 5]); const L = Math.sin(e.spa) > 0.05 ? Math.min(320, (G - lift(p.x) - sy) / Math.sin(e.spa)) : 320; X.beginPath(); X.moveTo(x, sy); X.lineTo(x + Math.cos(e.spa) * L, sy + Math.sin(e.spa) * L); X.stroke(); X.restore(); }   // ends at the floor
+    }
+    if (e.mv === "tslash" && e.ts && e.tl && (e.ts.ph === "aim" || e.ts.ph === "lock" || e.ts.ph === "dash")) {
+      const [x0, y0, x1, y1] = e.tl, ph = e.ts.ph, a = [x0, y0 - lift(x0)], b = [x1, y1 - lift(x1)];
+      X.save(); X.lineCap = "round";
+      if (ph === "aim") { X.globalAlpha = 0.4; X.strokeStyle = LC_C.blue; X.lineWidth = 0.8; X.setLineDash([3, 5]); }
+      else if (ph === "lock") { X.globalAlpha = 0.95; X.strokeStyle = e.ts.t < 4 ? "#ffffff" : LC_C.blueHi; X.lineWidth = e.ts.t < 4 ? 3.4 : 1.4; }
+      else { X.globalAlpha = 0.7; X.strokeStyle = LC_C.blueHi; X.lineWidth = 2.4; }
+      X.beginPath(); X.moveTo(a[0], a[1]); X.lineTo(b[0], b[1]); X.stroke(); X.setLineDash([]);
+      if (ph === "lock" && e.ts.t < 6) starGlint(a[0], a[1], 12, "#ffffff", 1 - e.ts.t / 6);
       X.restore();
     }
   }

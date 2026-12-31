@@ -438,7 +438,7 @@ function furStatusTick() {
   if (p.brn % 30 === 0 && p.hp > 0) {
     const d = p.brnD || 2;
     if (p.hp - d <= 0) { p.inv = 0; p.parry = 0; hurt(d, 0, { np: 1, kb: 0, inv: 0 }); }
-    else { p.hp -= d; fx.push({ x: p.x + (R() - 0.5) * 8, y: p.y - 44, vx: 0, vy: -0.7, l: 26, c: "#ffb060", t: "-" + d }); }
+    else { p.hp -= d; fx.push({ x: p.x + (R() - 0.5) * 8, y: p.y - 44, vx: 0, vy: -0.7, l: 26, c: "#ffb060", t: "-" + +d.toFixed(1) }); }
   }
 }
 

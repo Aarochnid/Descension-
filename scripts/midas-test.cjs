@@ -68,7 +68,7 @@ vm.runInContext(`
   if (b.mv) throw new Error('Parrying the first punch did not interrupt the flurry');
   if (!(b.stagger > 0)) throw new Error('Parried punch did not leave Midas staggered');
   setup(); p.parry = 8;
-  MID_M.punch4.ev[2](b);
+  MID_M.punch4.ev[3](b);
   if (p.hp >= 100) throw new Error('Second punch must ignore the parry window');
   if (!b.mv) throw new Error('A non-parryable punch should not interrupt the flurry');
   if (p.inv > 5) throw new Error('Punch i-frames too long, later punches would never land: ' + p.inv);
@@ -101,9 +101,9 @@ vm.runInContext(`
   // phase II punches: first two parry, third does not
   load(40, 1, 0); b = en.find(e => e.boss); b.hp = b.mh * 0.49; step();
   const setup2 = () => { p.hp = p.mhp = 100; p.inv = 0; p.x = 200; p.y = G; b.x = 170; b.f = 1; b.stagger = 0; b.mv = 'punch6'; b.mi = 1; b.cmb = ['x']; p.grab = null; };
-  setup2(); p.parry = 8; MID_M.punch6.ev[2](b);
-  if (p.hp !== 100 || b.mv) throw new Error('Second phase II punch should be parryable and interrupt');
   setup2(); p.parry = 8; MID_M.punch6.ev[3](b);
+  if (p.hp !== 100 || b.mv) throw new Error('Second phase II punch should be parryable and interrupt');
+  setup2(); p.parry = 8; MID_M.punch6.ev[5](b);
   if (p.hp >= 100) throw new Error('Third phase II punch must ignore parry');
 
   // ---- Grab escape: mashing frees Dante, doing nothing gets him crushed ----

@@ -120,7 +120,7 @@ var LORE = [
 "g": "Circle I · Limbo",
 "t": "Julius Caesar",
 "p": [
-"Conqueror, dictator, and the lover of a queen. Rome called him a god, and then answered him with knives on the Ides of March. In Limbo he is only a soldier who will not sit down. He wanders the grey halls with his spear, searching for Cleopatra, and he never learns that the way to her is down."
+"Conqueror, dictator, and the lover of a queen. Rome called him a god, and then answered him with knives on the Ides of March. In Limbo he is only a soldier who will not sit down. He wanders the grey halls with his spear, searching for his queen, and he never learns that the way to her is down."
 ],
 "u": {
 "cae": 1

@@ -43,6 +43,9 @@ function caePar(pose, fr) {
     case "grab": return [{ bob: 0, lean: 3, hx: 18, hy: -34, a: 1.5, cape: -4, pin: 1 }, { bob: 0, lean: -3, hx: 6, hy: -56, a: 0.9, cape: -4, pin: 1 }, { bob: 0, lean: 4, hx: 18, hy: -40, a: 1.2, cape: -8, nosp: 0 }][fr] || { hx: 9, hy: -31, a: 0 };
     case "butt": return [{ bob: 1, lean: -3, hx: 2, hy: -33, a: -1.55, cape: -2, crouch: 1, rot: -0.06 }, { bob: 0, lean: 7, hx: 22, hy: -31, a: -1.55, cape: -8, rot: 0.14 }][fr] || { hx: 9, hy: -31, a: 0 };   // the butt of the spear driven forward
     case "hurt": return { bob: 1, lean: -6, hx: 4, hy: -30, a: -0.3, cape: 3, rot: -0.18 };
+    case "fallen": return [   // dying: down to his knees, then bent over, the empty hand reaching below the floor
+      { bob: 4, lean: 3, hx: 14, hy: -22, a: 0, cape: 2, crouch: 6, nosp: 1, bare: 1, legs: 0.3 }, { bob: 8, lean: 9, hx: 19, hy: -12, a: 0, cape: 1, crouch: 10, nosp: 1, bare: 1, legs: 0.5, rot: 0.14 },
+      { bob: 10, lean: 13, hx: 23, hy: -3, a: 0, cape: 0, crouch: 11, nosp: 1, bare: 1, legs: 0.6, rot: 0.3 }][fr];
   }
   return caePar("idle", 0);
 }
@@ -93,13 +96,13 @@ function caePaint(c, pose, fr) {
   const hx = lean * 0.6, hy = -52 + by;
   c.fillStyle = CAE_C.bone; c.beginPath(); c.ellipse(hx, hy, 5, 5.6, 0, 0, 7); c.fill();
   rc(c, CAE_C.shade, hx - 3.4, hy + 3.6, 6.8, 2.6); rc(c, CAE_C.void, hx - 3, hy - 1.4, 2.2, 2.6); rc(c, CAE_C.void, hx + 0.8, hy - 1.4, 2.2, 2.6); rc(c, CAE_C.void, hx - 0.5, hy + 1.8, 1, 1.6);
-  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { c.fillStyle = CAE_C.gold; c.beginPath(); c.ellipse(hx + sx * (3.9 + i * 0.4), hy - 5.4 + i * 1.1, 1.5, 0.65, sx * (-0.9 + i * 0.3), 0, 7); c.fill(); }
+  if (!o.bare) for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { c.fillStyle = CAE_C.gold; c.beginPath(); c.ellipse(hx + sx * (3.9 + i * 0.4), hy - 5.4 + i * 1.1, 1.5, 0.65, sx * (-0.9 + i * 0.3), 0, 7); c.fill(); }
   c.fillStyle = CAE_C.gold; c.beginPath(); c.arc(-1.2 + lean * 0.4, -46.4 + by, 1.8, 0, 7); c.fill(); c.fillStyle = CAE_C.dark; c.beginPath(); c.arc(-1.2 + lean * 0.4, -46.4 + by, 0.8, 0, 7); c.fill();   // the brooch
   if (!o.nosp) caeSpearDraw(c, o.hx, o.hy + by * 0.5, o.a); else { c.fillStyle = CAE_C.skin; c.beginPath(); c.arc(o.hx, o.hy + by * 0.5, 2.8, 0, 7); c.fill(); }
   c.restore();
 }
 const caeSpr = (pose, fr) => mkSprite("CAE" + pose + fr, 160, 140, 80, 120, c => { caePaint(c, pose, fr); return [0, 0]; }, { hi: 1.12, lo: 0.74, out: [30, 14, 18], white: "rgba(255,240,220,0.8)" });
-const CAE_FR = { idle: 6, walk: 6, run: 6, throw: 4, empty: 6, catch: 3, lunge: 4, kick: 3, slash: 4, slam: 4, grab: 3, butt: 2, hurt: 1 };
+const CAE_FR = { idle: 6, walk: 6, run: 6, throw: 4, empty: 6, catch: 3, lunge: 4, kick: 3, slash: 4, slam: 4, grab: 3, butt: 2, hurt: 1, fallen: 3 };
 function caeDrawAt(x, y, f, pose, fr, k = 1, al = 1) {
   const s = caeSpr(pose, fr % CAE_FR[pose]);
   X.save(); if (al < 1) X.globalAlpha *= al; X.translate(x | 0, y | 0); X.scale(f * k, k); blit(X, s, -80, -120, 0); X.restore();
@@ -120,7 +123,7 @@ function caeHitLantern(reach) {   // a blow of the player's: reaching up and out
   }
 }
 function caeSummon(x, quiet) {   // he arrives out of the red light
-  const e = sp("brute", x, 0, 0), mh = Math.round(792 * (DIFFS[diff]?.bossHp || 1));
+  const e = sp("brute", x, 0, 0), mh = Math.round(792 * (mode === "bossrush" ? 1 : CAE_RUN_HP) * (DIFFS[diff]?.bossHp || 1));
   Object.assign(e, {
     boss: 1, bi: 18, cae: 1, form: 1, ab: [], ai: 0, ct: 0, a: "#d8b45a", c: "#8e1a22", w: 30, h: 60, sp: 2.3 * (DIFFS[diff]?.bossSpeed || 1), r: 60,
     dm: (22 + ci * 2) * (DIFFS[diff]?.dmgIn || 1), hp: mh, mh, stagger: 0, bossName: "Julius Caesar", bossTeam: "", skin: 0, arrivalAt: tm,
@@ -130,6 +133,16 @@ function caeSummon(x, quiet) {   // he arrives out of the red light
   gate = 0; qm = qm || 0;
   if (!quiet) { sh = Math.max(sh, 6); caeSfx("roar"); }
   return e;
+}
+const CAE_RUN_HP = 0.75, CAE_SPEAR_BACK = 0.05;   // health in a regular run (Boss Rush keeps it all) · what his own spear costs him
+function caeSpearHome(e, s) {   // a perfectly parried spear strikes its owner: damage, the ordinary stagger, then back to his hand
+  const d = Math.round(e.mh * CAE_SPEAR_BACK);
+  e.hp = Math.max(0, e.hp - d); e.flash = 8; e.hurtT = 8; sh = Math.max(sh, 7); hitstop = Math.max(hitstop, 5); caeSfx("hit", true, false);
+  burst(s.x, s.y, 14, "#ffe9a0"); fx.push({ x: e.x, y: e.y - 70, vx: 0, vy: -0.8, l: 40, c: "#ffd86a", t: "-" + d });
+  if (e.hp <= 0) { CAE.sp = null; kill(e); return; }
+  e.mv = 0; e.mi = 0; e.mt = 0; e.tw = 0; e.cmb = []; e.wu = 0; e.rec = 30; e.ghost = 0; e.al = 1;
+  staggerBoss(e, caeDm(e, 1.7));
+  s.mode = "off"; s.ot = 0; s.vx = -Math.sign(s.vx || 1) * 3.5; s.vy = -6;   // it springs off him
 }
 function caeTick() {
   CAE.tk++;
@@ -157,12 +170,16 @@ function caeTick() {
     s.t++;
     const hx = e.x + e.f * 12, hy = e.y - 34;
     if (s.mode === "fly") {
-      s.x += s.vx; s.y += s.vy;
+      const under = lift(s.x);
+      s.x += s.vx; s.y += s.vy + lift(s.x + s.vx) - under;   // straight over the hills (see the shots in src/engine.js)
+      if (s.y >= G - 2) { s.y = G - 2; s.mode = "ret"; burst(s.x, G - 2, 8, "#e8d8b8", "chip"); }
       if (s.t % 2 === 0) fx.push({ x: s.x - s.vx * 2, y: s.y, vx: 0, vy: 0, l: 8, c: "#e0bc62", t: 0 });
       if (p.hp > 0 && Math.abs(s.x - p.x) < 13 && Math.abs(s.y - (p.y - 24)) < 22 && !(p.inv > 0 && p.inv < 900 && p.roll > 0)) {
         const parried = p.parry > 0 && p.inv <= 0, hp0 = p.hp;
+        const perf = parried && p.pAge < (PERFECT[diff] || 5);   // the engine's own perfect-parry window, read before hurt() spends it
         hurt(caeDm(e, 1.7), Math.sign(s.vx) || 1, { nost: 1, np: 0 });
-        if (parried) {   // it is turned aside: no harm to him, and it goes home
+        if (perf) { s.mode = "back"; s.t = 0; fx.push({ x: s.x, y: s.y - 10, vx: 0, vy: -0.7, l: 40, c: "#fff6cc", t: "DEFLECTED!" }); burst(s.x, s.y, 10, "#fff6cc"); }
+        else if (parried) {   // it is turned aside: no harm to him, and it goes home
           s.mode = "ret"; s.vx = 0; fx.push({ x: s.x, y: s.y - 10, vx: 0, vy: -0.7, l: 40, c: "#ffd86a", t: "DEFLECTED!" }); burst(s.x, s.y, 8, "#ffe9a0");
         } else if (p.hp < hp0 && p.hp > 0) {   // it pierces
           s.mode = "pin"; s.vx = s.vy = 0; caeBleed(e); sh = Math.max(sh, 6);
@@ -170,6 +187,13 @@ function caeTick() {
         }
       }
       if (s.mode === "fly" && (s.x < 6 || s.x > LW - 6 || s.t > 140)) { s.mode = "ret"; }
+    } else if (s.mode === "back") {   // deflected: it flies at him
+      const dx = e.x - s.x, dy = e.y - 34 - s.y, d = Math.hypot(dx, dy) || 1, v = Math.min(d, 12);
+      s.x += dx / d * v; s.y += dy / d * v; s.vx = dx / d * 12; s.vy = dy / d * 12;
+      if (d < 14) caeSpearHome(e, s);
+    } else if (s.mode === "off") {
+      s.x += s.vx; s.y += s.vy; s.vy += 0.6;
+      if (++s.ot >= 14) s.mode = "ret";
     } else if (s.mode === "pin") {
       if (e.mv !== "pierce") s.mode = "ret";
     }
@@ -180,7 +204,7 @@ function caeTick() {
     }
   }
   if (CAE.wave) { CAE.wave.t++; if (CAE.wave.t > 40) CAE.wave = null; }
-  CAE.dead = CAE.dead.filter(d => ++d.t < 70);
+  CAE.dead = CAE.dead.filter(d => ++d.t < 320);
 }
 function caeBleed(e) {
   if (!(p.bld > 0)) say("You are bleeding!");
@@ -217,7 +241,7 @@ function caeRabble(e) {   // the other foes in the hall hate him; he does not se
   if (e.poke > 0) e.poke--;
 }
 function caeThrow(e, aimAt) {
-  const sx = e.x + e.f * 14, sy = e.y - 44, tx = p.x, ty = p.y - 24, d = Math.max(60, Math.hypot(tx - sx, ty - sy)), v = 12;
+  const sx = e.x + e.f * 14, sy = e.y - 44, tx = p.x, ty = p.y - 24 - (lift(p.x) - lift(sx)), d = Math.max(60, Math.hypot(tx - sx, ty - sy)), v = 12;
   CAE.sp = { x: sx, y: sy, vx: (tx - sx) / d * v, vy: (ty - sy) / d * v, mode: "fly", t: 0 };
   if (Math.sign(CAE.sp.vx) !== e.f) { CAE.sp.vx = e.f * v; CAE.sp.vy = 0; }
   e.nosp = 1; caeSfx("swing"); sh = Math.max(sh, 2);
@@ -405,10 +429,7 @@ function caeDrawWorld() {   // the lantern, the spear in the air, the quake, the
     for (const k of [0, 0.18]) { const r = Math.max(0, q - k) * 380; X.beginPath(); X.ellipse(w.x, G - 2, r, r * 0.06 + 1, 0, 0, 7); X.stroke(); }
     X.restore();
   }
-  for (const d of CAE.dead) {   // he comes apart into dust
-    const q = d.t / 70; X.save(); X.globalAlpha = Math.max(0, 1 - q * 1.2); caeDrawAt(d.x, d.y - q * 6, d.f, "hurt", 0, 1, 1); X.restore();
-    if (d.t % 3 === 0) fx.push({ x: d.x + (R() - 0.5) * 24, y: d.y - R() * 56, vx: (R() - 0.5) * 0.6, vy: -0.4 - R() * 0.6, l: 40, c: R() < 0.5 ? "#c9a060" : "#8e1a22", t: 0 });
-  }
+  drawCaeDead();
 }
 function caeDeath(e) {   // no spoils: the lore of him, and nothing more
   e.dead = 1; CAE.sp = null; p.grab = null;

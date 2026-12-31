@@ -256,6 +256,14 @@ function drawProjectile(o) {
     X.strokeStyle = "#ffd1d8"; X.lineWidth = 1; X.beginPath(); X.moveTo(-5, -11); X.quadraticCurveTo(14, 0, -5, 11); X.stroke();
     if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 16, 0, 7); X.stroke(); }
     X.restore();
+  } else if (pk === "argflat") {   // the red slash laid level: a long blade of light, its point leading
+    X.save(); X.translate(o.x, o.y); X.scale(Math.sign(o.vx) || 1, 1);
+    const blade = (tip, tail, h, mid, c) => { X.fillStyle = c; X.beginPath(); X.moveTo(tail, -h * 0.6); X.quadraticCurveTo(mid, -h * 1.5, tip, 0); X.quadraticCurveTo(mid, h * 1.5, tail, h * 0.6); X.quadraticCurveTo(mid * 0.3, 0, tail, -h * 0.6); X.fill(); };
+    X.globalAlpha = 0.28; blade(10, -30, 4, -6, "#ff2a40");
+    X.globalAlpha = 1; blade(19, -19, 5, 5, "#5a0a14"); blade(17, -15, 3.8, 5, "#d01828"); blade(15, -7, 2.4, 6, "#ff5265");
+    X.strokeStyle = "#ffd1d8"; X.lineWidth = 1; X.beginPath(); X.moveTo(-9, -0.5); X.lineTo(14, 0); X.stroke();
+    if (hc) { X.strokeStyle = "#fff"; X.lineWidth = 1.5; X.beginPath(); X.ellipse(0, 0, 21, 7, 0, 0, 7); X.stroke(); }
+    X.restore();
   } else if (pk === "blood") {
     X.fillStyle = "#b81828"; X.beginPath(); X.arc(o.x, o.y, o.rw > 9 ? 8 : 5, 0, 7); X.fill();
     X.fillStyle = "#ff7888"; X.fillRect(o.x - 2, o.y - 2, 3, 3);
@@ -328,35 +336,100 @@ function dShock() {
 }
 
 // Cleopatra's runtime effects: the extended whip (crack sweep, snare line to the caught player) and the seduction haze and hearts.
-function cleHand(e, y, k, ox) {
+function cleHand(e) {   // where her whip hand is, in the same flat coordinates as e.x / e.y
   const tab = CL_P[e.stagger > 0 ? "hurt" : e.am || "idle"] || CL_P.idle, fi = e.stagger > 0 ? 1 : e.af | 0, q = tab[((fi % tab.length) + tab.length) % tab.length], h = clPts(q).hand;
-  return [e.x + ox + e.f * k * (h[0] - 32), y + k * (h[1] - 62)];
+  return [e.x + e.f * (h[0] - 30), e.y + (h[1] - 62), q.coil > 0.6];
+}
+// The lash at one moment of a move, as two control points and a tip, each [ahead of her, above the floor]; null when it hangs in her hand
+function cleLashAt(e, mv, mi, u, h) {
+  const sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, mix = (a, b, v) => a + (b - a) * v;
+  const pt = (A, B, v) => A.map((a, i) => [mix(a[0], B[i][0], v), mix(a[1], B[i][1], v)]);
+  const [hx, hy] = h;
+  const trail = [[hx - 14, hy + 4], [hx - 22, 2], [hx - 34, 2]];                       // drawn back, the end on the floor
+  const over = [[hx - 8, hy + 30], [hx + 16, hy + 36], [hx - 14, hy + 16]];           // thrown over her shoulder
+  const flat = r => [[hx + r * 0.33, hy + 2], [hx + r * 0.66, hy + 1], [r, hy]];       // cracked out, level
+  const curl = [[hx + 30, hy + 20], [hx + 56, hy + 34], [hx + 26, hy + 26]];
+  const coil = [[hx + 9, hy - 8], [hx + 8, 10], [hx + 2, 2]];
+  const throwTo = (v, r) => v < 0.5 ? pt(trail, over, sm(v * 2)) : pt(over, flat(r), sm(v * 2 - 1));
+  if (mv === "whiplash") {
+    if (mi === 0) return pt(coil, trail, sm(u));
+    if (mi === 1) return throwTo(u, 104);
+    if (mi === 2) return u < 0.25 ? flat(104) : pt(flat(104), curl, sm((u - 0.25) / 0.5));
+    if (mi === 3) return u < 0.5 ? pt(curl, [[hx + 40, hy + 16], [hx + 80, hy + 22], [96, hy + 16]], sm(u * 2)) : pt([[hx + 40, hy + 16], [hx + 80, hy + 22], [96, hy + 16]], flat(104), sm(u * 2 - 1));
+    if (u < 0.4) return pt(flat(104), [[hx - 2, hy + 1], [-6, hy - 1], [-36, hy - 4]], sm(u / 0.4));   // dragged back past her
+    return pt([[hx - 2, hy + 1], [-6, hy - 1], [-36, hy - 4]], coil, sm((u - 0.4) / 0.6));
+  }
+  if (mv === "snare") {
+    if (mi === 0) return u < 0.45 ? pt(coil, trail, sm(u / 0.45)) : u < 0.7 ? trail : throwTo((u - 0.7) / 0.3, 128);
+    if (p.grab && p.grab.e === e) return null;   // she has him: drawn to Dante instead
+    const floor = [[hx + 10, hy], [28, 16], [34, 2]];
+    if (e.whiff) return mi === 5 ? pt(flat(128), coil, sm(u)) : flat(128);
+    return mi === 4 ? floor : pt(floor, coil, sm(u));
+  }
+  if (mv === "aspstrike") {
+    const slam = [[hx + 14, hy + 12], [hx + 26, 14], [46, 1]];
+    if (mi === 0) return u < 0.3 ? pt(coil, trail, sm(u / 0.3)) : u < 0.75 ? pt(trail, over, sm((u - 0.3) / 0.45)) : pt(over, slam, sm((u - 0.75) / 0.25));
+    if (mi === 1) return slam;
+    return pt(slam, coil, sm(mi === 2 ? e.mt / 24 : 1));
+  }
+  return null;
 }
 
+function cleSerpents() {
+  for (const e of en) {
+    const s = e.cle && !e.dead && e.snk; if (!s) continue;
+    const f = s.f, rise = s.st === "race" ? 0 : s.st === "rear" ? Math.min(1, s.t / 8) : 1, hit = s.st === "strike" ? Math.min(1, s.t / 4) : 0, sink = s.st === "strike" ? Math.max(0, (s.t - 9) / 6) : 0;
+    const P = i => {   // segment i, counted from the head
+      const x = s.x - f * i * 4.4, up = Math.max(0, 1 - i / 6), h = (rise * 20 + hit * 32) * up * up * (1 - sink);
+      return [x + f * (hit * 14 * up - rise * (1 - hit) * 5 * up), G - lift(x) - 3 - h + (rise ? 0 : Math.sin(tm * 0.6 - i * 0.9) * 2.6)];
+    };
+    X.save(); X.lineCap = "round"; X.globalAlpha = 1 - sink;
+    glow(P(1)[0], P(1)[1], 20 + hit * 10, "#b8ff5a", 0.4 * (1 - sink));
+    for (const [col, w] of [["#16240c", 7], ["#7fb83a", 4.6], ["#e8ffa0", 1.4]]) for (let i = 11; i > 0; i--) { const a = P(i), b = P(i - 1); X.strokeStyle = col; X.lineWidth = w * (1 - i / 16); X.beginPath(); X.moveTo(a[0], a[1]); X.lineTo(b[0], b[1]); X.stroke(); }
+    const [x, y] = P(0); X.fillStyle = "#16240c"; X.beginPath(); X.ellipse(x + f * 2, y, 5.6, 3.8, -f * hit * 0.9, 0, 7); X.fill();
+    X.fillStyle = "#a8e050"; X.beginPath(); X.ellipse(x + f * 2, y, 4.4, 2.7, -f * hit * 0.9, 0, 7); X.fill();
+    X.fillStyle = "#ff3048"; X.fillRect(x + f * 3.4 - 0.7, y - 1.6, 1.4, 1.4);
+    if (rise > 0.5) { X.strokeStyle = "#fff4d0"; X.lineWidth = 0.8; X.beginPath(); X.moveTo(x + f * 6, y); X.lineTo(x + f * 8, y + 3); X.moveTo(x + f * 4, y + 1); X.lineTo(x + f * 5, y + 4); X.stroke(); }
+    if (s.st === "rear") { X.fillStyle = "#ffd86a"; X.font = FONT(10, 1); X.textAlign = "center"; X.fillText("!", x, y - 12); }
+    X.restore();
+  }
+}
+function cleBubble(e) {
+  const l = e.line; if (!l || tm >= l.until || tm < l.at) return;
+  X.save(); X.globalAlpha = Math.min(1, (l.until - tm) / 15, (tm - l.at + 1) / 6); X.font = FONT(7.5); X.textAlign = "center";
+  const x = Math.max(cam + 60, Math.min(cam + W - 60, e.x));
+  X.lineWidth = 2.4; X.lineJoin = "round"; X.strokeStyle = "#0a0406e0"; X.strokeText(l.t, x, e.y - 70); X.fillStyle = "#ffd0e4"; X.fillText(l.t, x, e.y - 70); X.restore();
+}
 function drawHeart(x, y, s, col) {
   X.fillStyle = col;
   X.beginPath(); X.arc(x - s * 0.5, y - s * 0.3, s * 0.55, 0, 7); X.arc(x + s * 0.5, y - s * 0.3, s * 0.55, 0, 7); X.fill();
   X.beginPath(); X.moveTo(x - s * 1.02, y - s * 0.05); X.lineTo(x + s * 1.02, y - s * 0.05); X.lineTo(x, y + s * 1.05); X.closePath(); X.fill();
 }
 
+// Everything here is inside onLand(e.x): up(x) re-seats a point that belongs to another part of the hill
 function cleFx(e, y, k, ox) {
-  const [hx, hy] = cleHand(e, y, k, ox);
-  X.save();
-  const wz = e.wz;
-  if (wz && wz.t > 0) {
-    const u = 1 - wz.t / wz.tot, a = wz.a0 + (wz.a1 - wz.a0) * u;
-    const tx = hx + e.f * Math.cos(a) * wz.reach, ty = hy + Math.sin(a) * wz.reach, sag = (1 - u) * 9 * (wz.a1 > wz.a0 ? 1 : -1);
-    X.globalAlpha = Math.min(1, wz.t / 3 + 0.3);
-    for (const [col, lw] of [["#2a1a30", 2.4], ["#9a6a98", 1]]) {
-      X.strokeStyle = col; X.lineWidth = lw; X.beginPath(); X.moveTo(hx, hy);
-      X.quadraticCurveTo((hx + tx) / 2, (hy + ty) / 2 - sag - 3, tx, ty); X.stroke();
-    }
-    if (u > 0.35) { X.fillStyle = "#fff4d0"; X.fillRect(tx - 1.5, ty - 1.5, 3, 3); X.fillStyle = "#ffd070"; X.fillRect(tx - 4, ty - 0.5, 8, 1); X.fillRect(tx - 0.5, ty - 4, 1, 8); }
+  const [hx, hy, coiled] = cleHand(e), up = x => lift(e.x) - lift(x);
+  X.save(); X.lineCap = "round";
+  const strokeLash = (pts, alpha, col, lw) => {
+    const [c1, c2, t] = pts.map(q => { const x = e.x + e.f * q[0]; return [x, G - q[1] + up(x)]; });
+    X.globalAlpha = alpha; X.strokeStyle = col; X.lineWidth = lw; X.beginPath(); X.moveTo(hx, hy); X.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], t[0], t[1]); X.stroke();
+    return t;
+  };
+  if (e.mv && e.mv !== "seduce" && !(e.stagger > 0) && !coiled) {
+    const h = [e.f * (hx - e.x), G - hy], u = Math.min(1, (e.mt + 1) / (e.du || 1)), now = cleLashAt(e, e.mv, e.mi, u, h);
+    if (now) {
+      const fast = (e.mv === "whiplash" && (e.mi === 1 || e.mi === 3 || (e.mi === 4 && u < 0.45))) || (e.mv !== "whiplash" && e.mi === 0 && u > 0.7);
+      if (fast) for (let i = 4; i >= 1; i--) { const was = cleLashAt(e, e.mv, e.mi, Math.max(0, u - i * 0.09), h); if (was) strokeLash(was, 0.28 - i * 0.05, "#e8a0c8", 3.4 - i * 0.4); }   // the trail
+      strokeLash(now, 1, "#1c0f20", 2.6); const t = strokeLash(now, 1, "#9a6a98", 1);
+      if (e.mv === "whiplash" && ((e.mi === 2 && e.mt < 5) || (e.mi === 4 && e.mt < 5))) { X.globalAlpha = 1 - e.mt / 5; X.fillStyle = "#fff4d0"; X.fillRect(t[0] - 7, t[1] - 0.7, 14, 1.4); X.fillRect(t[0] - 0.7, t[1] - 7, 1.4, 14); }
+    } else if (!(p.grab && p.grab.e === e)) strokeLash([[h[0] + 6, h[1] - 10], [h[0] + 6, 8], [h[0], 2]], 1, "#35203a", 1.4);
   }
-  if (p.grab && p.grab.e === e && p.grab.snare) {
-    const tx = p.x, ty = p.y - 26;
-    X.strokeStyle = "#2a1a30"; X.lineWidth = 2.2; X.beginPath(); X.moveTo(hx, hy); X.lineTo(tx, ty); X.stroke();
-    X.strokeStyle = "#b83c58"; X.lineWidth = 1; X.beginPath(); X.moveTo(hx, hy); X.lineTo(tx, ty); X.stroke();
+  if (p.grab && p.grab.e === e && p.grab.snare) {   // wraps round him, draws tight, lifts and drags him down
+    const tx = p.x, ty = p.y - 22 + up(p.x), wrap = e.mi <= 1 ? Math.min(1, (e.mt + 1) / (e.du || 1)) : 1, slack = e.mi <= 1 ? (1 - wrap) * 14 : 0, buzz = e.mi === 2 ? Math.sin(tm * 2.3) * 1.2 * Math.max(0, 1 - e.mt / 10) : 0;
+    for (const [col, lw] of [["#1c0f20", 2.6], ["#b83c58", 1]]) {
+      X.globalAlpha = 1; X.strokeStyle = col; X.lineWidth = lw; X.beginPath(); X.moveTo(hx, hy); X.quadraticCurveTo((hx + tx) / 2, (hy + ty) / 2 + slack + buzz, tx, ty); X.stroke();
+      for (let i = 0; i < 3; i++) { const a = Math.max(0, Math.min(1, wrap * 3 - i)); if (!a) continue; X.beginPath(); X.ellipse(tx, ty - 6 + i * 6, 8 - (e.mi >= 2 ? 1.5 : 0), 2.6, 0.12, 0, a * 6.283); X.stroke(); }
+    }
   }
   if (e.mv === "seduce") {
     const charmed = p.grab && p.grab.e === e && p.grab.sed, ramp = e.mi === 0 ? Math.min(1, e.mt / 30) : 1;
@@ -478,7 +551,7 @@ function dE(e) {
   const luc = e.boss && e.luc, ant = e.boss && e.ant, mal = e.boss && e.mal, ger = e.boss && e.ger, fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
   if (arg && e.hid) return;
   if (e.boss && (e.mnt || e.nes)) { vioDraw(e); return; }
-  const k = luc ? LC_K : ant ? AN_K : mal ? MAL_K : ger ? GER_K : fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1.25 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
+  const k = luc ? LC_K : ant ? AN_K : mal ? MAL_K : ger ? GER_K : fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
   const anim = e.m === "walk" ? 5 : 11;
   const fr = ((tm + (e.x | 0)) / anim | 0) & 7;
   if (e.boss && e.wu > 0 && !(e.stagger > 0)) {
@@ -508,7 +581,7 @@ function dE(e) {
     : cle ? (e.stagger > 0 ? mkCle("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkCle("hurt", 0) : mkCle(e.am || "idle", e.af | 0))
     : mid ? (e.stagger > 0 ? mkMid(e.mid, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMid(e.mid, "hurt", 0) : mkMid(e.mid, e.am || "idle", e.af | 0))
     : e.boss ? mkB(e.bi, e.m || "idle", fr, e.form, e.skin) : mkE(e.t, ...foeFrame(e, fr), e.elite, e.vi);
-  const ox = arg ? e.f * (8 - s.hx) : hom ? e.f * 6 * k : vir ? e.f * 6 * k : cle ? e.f * 4 * k : 0; // sprite is authored off-centre for sword room; s.hx = in-canvas body shift
+  const ox = arg ? e.f * (8 - s.hx) : hom ? e.f * 6 * k : vir ? e.f * 6 * k : cle ? e.f * 2 : 0; // sprite is authored off-centre for sword room; s.hx = in-canvas body shift
 
   if (arg && (e.am === "dash" || e.am === "air" || (e.vx || 0) !== 0)) {
     X.save();
@@ -526,7 +599,7 @@ function dE(e) {
   if (arg) argDraw(e, y, 0);
   if (hom) homFx(e, y, k, ox);
   if (vir) virGlow(e, y, k, ox);
-  if (cle) cleFx(e, y, k, ox);
+  if (cle) { cleFx(e, y, k, ox); cleBubble(e); }
   if (min) minFx(e);
   if (cer) cerFx(e);
   if (plu) pluFx(e);
@@ -551,8 +624,8 @@ function dE(e) {
     else if (min) dsMin(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
     else if (cer) dsCer(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
     else if (plu) dsPlu(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
-    else if (ger) dsGer(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
-    else if (mal) dsMal(s, e.x, y, e.f, k, e.fl > 0 && !SET.flashRed);
+    else if (ger) drawGerLive(e, y, e.fl > 0 && !SET.flashRed);
+    else if (mal) drawMalLive(e, y, e.fl > 0 && !SET.flashRed);
     else ds(s, e.x + ox, y, e.f, k, e.fl > 0 && !SET.flashRed);
     if (va < 1) X.restore();
     X.restore();
@@ -961,8 +1034,9 @@ function draw() {
   drawDrops();
   if (vg) dV();
   drawSoul();
-  for (let i = acidRings.length - 1; i >= 0; i--) { const a = acidRings[i]; if (++a.t > 30) { acidRings.splice(i, 1); continue; }
-    X.save(); X.globalAlpha = 1 - a.t / 30; X.strokeStyle = "#8ee020"; X.lineWidth = 1.5; X.beginPath(); X.ellipse(a.x, G - 4 - lift(a.x), 6 + a.t * 2, 2 + a.t * 0.5, 0, 0, 7); X.stroke(); X.restore(); }
+  drawAcidPools();
+  drawAcidRings();
+  cleSerpents();
   drawCerDead();
   drawPluThrone();
   drawPluDead();
@@ -991,6 +1065,7 @@ function draw() {
   drawShat();
   for (const o of pj) onLand(o.x, () => drawProjectile(o));
   lucBoomDraw();
+  lucSpearDraw();
   drawMist();
   onLand(p.x, () => { LITE = litBy(p.x, p.y - 24, p.f); if (goldStat) dGoldStat(); else if (st === "dead") dFallen(); else if (comingOn()) dComing(); else dP(); LITE = null; }, p.onL && p.onL.dip || 0);
   drawPits(1);
@@ -1233,6 +1308,11 @@ function dm() {
       return;
     } else if (typeof bestSel === "number" && DISC.bosses[bestSel]) {
       if (bestSel === 17) { const a = mkLuc(0, "idle", (T / 12 | 0) % 6); blit(g, a, 8, 28, 0, 1.6); return; }
+      if (bestSel === 2) { blit(g, mkCle("idle", (T / 12 | 0) % 6), 28, 30, 0, 3.125); return; }
+      if (bestSel === 12) { blit(g, mkMnt("idle", (T / 10 | 0) % 4), 28, 30, 0, 3.125); return; }
+      if (bestSel === 14) { blit(g, mkGer("idle", (T / 10 | 0) % 4), -10, -1, 0, 1.2); return; }
+      if (bestSel === 15) { blit(g, mkMal("idle", (T / 10 | 0) % 4), -10, 24, 0, 1.3); return; }
+      if (bestSel === 13) { blit(g, mkNes("draw", 1), 8, 22, 0, 3); return; }
       if (bestSel === 16) { const a = mkAnt("idle", (T / 12 | 0) % 6); blit(g, a, 8, 28, 0, 1.41); return; }
       const s = mkB(bestSel, (T / 30 | 0) % 2 ? "walk" : "idle", (T / 7 | 0) & 7, 1, 0);
       blit(g, s, 28, 30, 0, 3.125);

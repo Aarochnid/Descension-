@@ -487,67 +487,14 @@ function pluDeath(e) {
   pj = pj.filter(o => o.pk !== "pcoin");
   if (p.grab && p.grab.e === e) p.grab = null;
   let f = e.f || 1;
-  if (e.x - f * 130 < 10 || e.x - f * 130 > LW - 10) f = -f;   // always fall toward the side with room
+  if (e.x + f * 150 < 10 || e.x + f * 150 > LW - 10) f = -f;   // the last coin rolls toward the side with room
   pluDead.push({ x: e.x, f, t: 0, coins: [], crown: null, done: 0 });
   e.y = G;
   SFX.roar(); sh = Math.max(sh, 12); hitstop = Math.max(hitstop, 6);
   say("Plutus's back gives way!");
 }
 
-function stepPluDead() {
-  for (const z of pluDead) {
-    z.t++;
-    if (z.t === PL_BUCKLE - 6) { SFX.hit(1, 1); sh = Math.max(sh, 9); burst(z.x - z.f * 14, G - 52, 10, PL_C.bone); fx.push({ x: z.x, y: G - 120, vx: 0, vy: -0.6, l: 44, c: PL_C.goldLt, t: "CRACK!" }); }
-    if (z.t === PL_LAID) {
-      SFX.land(); SFX.roar(); sh = Math.max(sh, 16); hitstop = Math.max(hitstop, 3);
-      const bx = z.x - z.f * 60;
-      burst(bx, G - 4, 16, "#6a5440"); burst(bx, G - 6, 10, PL_C.gold);
-      for (let k = 0; k < 20; k++) z.coins.push({ x: bx + (R() - 0.5) * 50, y: G - 24 - R() * 20, vx: (R() - 0.5) * 6, vy: -2 - R() * 4, rest: 0, a: R() * 6.28 });
-      z.crown = { x: bx - z.f * 62, y: G - 20, vx: -z.f * 2.2, vy: -3.6, a: 0, rest: 0 };
-    }
-    for (const c of z.coins) if (!c.rest) {
-      c.x += c.vx; c.y += c.vy; c.vy += 0.3; c.vx *= 0.99;
-      if (c.y >= G - 1) { c.y = G - 1; if (Math.abs(c.vy) > 1.4) { c.vy = -c.vy * 0.4; c.vx *= 0.7; } else { c.rest = 1; c.vx = c.vy = 0; } }
-    }
-    const cr = z.crown;
-    if (cr && !cr.rest) {
-      cr.x += cr.vx; cr.y += cr.vy; cr.vy += 0.3; cr.a += cr.vx * 0.12;
-      if (cr.y >= G - 3) { cr.y = G - 3; if (Math.abs(cr.vy) > 1.6) { cr.vy = -cr.vy * 0.35; cr.vx *= 0.6; } else { cr.rest = 1; cr.a = 0.3 * -z.f; } }
-    }
-    if (z.t > PL_LAID && z.t % 24 === 0 && z.coins.length) { const c = z.coins[(R() * z.coins.length) | 0]; fx.push({ x: c.x, y: c.y - 2, vx: 0, vy: -0.4, l: 22, c: PL_C.coinLt }); }
-    if (z.t > PL_LAID + 90) z.done = 1;
-  }
-}
 
-function drawPluDead() {
-  for (const z of pluDead) {
-    const k = PL_K;
-    if (z.t < PL_BUCKLE) {
-      const sh2 = z.t > 8 && z.t < PL_BUCKLE - 6 ? (z.t & 2 ? 1 : -1) : 0;
-      dsPlu(mkPlu("buckle", z.t < PL_BUCKLE * 0.6 ? 0 : 1), z.x + sh2, G, z.f, k);
-    } else {
-      const u = Math.min(1, (z.t - PL_BUCKLE) / PL_FALL), th = Math.min(1.5, u * u * 1.5) + (z.t > PL_LAID ? Math.max(0, 0.05 * Math.sin((z.t - PL_LAID) * 0.5) * (1 - (z.t - PL_LAID) / 30)) : 0);
-      const px = z.x - z.f * 30;
-      X.save();
-      X.translate(px, G); X.rotate(-z.f * th);
-      dsPlu(mkPlu(u < 0.85 ? "buckle" : "dead", u < 0.85 ? 1 : 0), z.f * 30, 0, z.f, k);
-      X.restore();
-    }
-    for (const c of z.coins) {
-      X.fillStyle = PL_C.coinDk; X.beginPath(); X.ellipse(c.x, c.y, 3.2, 2.2, 0, 0, 7); X.fill();
-      X.fillStyle = PL_C.coin; X.beginPath(); X.ellipse(c.x, c.y - 0.4, 2.6, 1.7, 0, 0, 7); X.fill();
-      X.fillStyle = PL_C.coinLt; X.fillRect(c.x - 1, c.y - 1.4, 1.4, 1);
-    }
-    const cr = z.crown;
-    if (cr) {
-      X.save(); X.translate(cr.x, cr.y); X.rotate(cr.a);
-      X.fillStyle = PL_C.gold; X.fillRect(-7, -3, 14, 4);
-      for (const dx of [-6, -3, 0, 3, 6]) { X.beginPath(); X.moveTo(dx - 1.6, -3); X.lineTo(dx, dx === 0 ? -12 : -8); X.lineTo(dx + 1.6, -3); X.fill(); }
-      X.fillStyle = PL_C.goldDk; X.fillRect(-7, 0, 14, 1);
-      X.restore();
-    }
-  }
-}
 
 // ===== Effects drawn behind and around him =====
 function pluFx(e) {

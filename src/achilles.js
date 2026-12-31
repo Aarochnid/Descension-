@@ -43,6 +43,8 @@ function achPar(pose, fr) {
     case "parry": return P([   // the warning: shield up and the sword lifted · the stance
       { lean: -1, hx: 2, hy: -52, a: 0.15, shx: 13, shy: -41, shr: 10, cape: -2 }, { lean: 1, hx: -4, hy: -26, a: -2.5, shx: 17, shy: -36, shr: 11, cape: -3 }][fr] || {});
     case "kick": return P([{ lean: 1, shx: 14, shy: -38, shr: 9.5, kick: 0.4 }, { lean: -2, shx: 14, shy: -38, shr: 9.5, kick: 1 }, { lean: 0, shx: 12, shy: -35, kick: 0.3 }][fr] || {});
+    case "kneel": return P([{ bob: 9, lean: 3, crouch: 8, legs: 0.7, hx: 13, hy: -20, a: 1.8, shx: 10, shy: -30, cape: 1 }, { bob: 14, lean: 6, crouch: 11, legs: 1.1, hx: 15, hy: -16, a: 1.7, shx: 14, shy: -20, cape: 0, rot: 0.08 }][fr]);
+    case "bare": return P([{ bob: 14, lean: 7, crouch: 11, legs: 1.1, hx: 13, hy: -12, a: 1.75, shx: 9, cape: 0, bare: 1 }, { bob: 16, lean: 10, crouch: 12, legs: 1.1, hx: 12, hy: -8, a: 1.62, shx: 8, cape: -1, bare: 1, rot: 0.1 }][fr]);
     case "hurt": return P({ bob: 1, lean: -6, hx: 2, hy: -27, a: 2.8, shx: 6, cape: 3, hair: 3, rot: -0.18 });
   }
   return P({});
@@ -102,6 +104,7 @@ function achPaint(c, pose, fr, glow) {
   pg(c, ACH_C.blond, hx - 3, hy - 2, hx - 8 + hr * 0.6, hy + 1, hx - 12 + hr * 1.1, hy + 6, hx - 8 + hr, hy + 7, hx - 4, hy + 3);
   c.fillStyle = ACH_C.skin; c.beginPath(); c.ellipse(hx + 1, hy + 1, 4.2, 5, 0, 0, 7); c.fill();
   rc(c, ACH_C.void, hx + 2.2, hy - 0.8, 1.6, 1.4); rc(c, ACH_C.skin2, hx - 2, hy + 2, 1.2, 2);
+  if (!o.bare) {
   pg(c, ACH_C.red, hx - 3.4, hy - 6, hx - 5 + hr * 0.5, hy - 13, hx - 2, hy - 17.5, hx + 3.4, hy - 17, hx + 4, hy - 12, hx + 3, hy - 6);   // the crest
   pg(c, ACH_C.dred, hx - 3.4, hy - 6, hx - 5 + hr * 0.5, hy - 13, hx - 1.4, hy - 12, hx - 0.6, hy - 6);
   for (let i = 0; i < 4; i++) rc(c, ACH_C.lred, hx - 3.4 + i * 1.8 + hr * 0.1, hy - 16 + i * 0.4, 0.5, 8);
@@ -110,14 +113,15 @@ function achPaint(c, pose, fr, glow) {
   pg(c, ACH_C.bronze, hx + 3.4, hy - 3, hx + 4.6, hy - 2.4, hx + 3.8, hy + 4.4, hx + 1.4, hy + 5.4, hx + 1.8, hy + 1);   // the cheek-piece
   rc(c, ACH_C.gold, hx - 5.4, hy - 3.1, 10.4, 0.9); c.fillStyle = ACH_C.lite; c.beginPath(); c.ellipse(hx - 1.6, hy - 4.4, 2.8, 1.3, -0.3, 0, 7); c.fill();
   rc(c, ACH_C.lite, hx + 2.2, hy - 3, 0.9, 4.4);   // the nose-guard
+  }
   c.fillStyle = ACH_C.gold; c.beginPath(); c.arc(-1 + lean * 0.4, -46.6 + by, 1.9, 0, 7); c.fill(); c.fillStyle = ACH_C.dark; c.beginPath(); c.arc(-1 + lean * 0.4, -46.6 + by, 0.8, 0, 7); c.fill();   // the brooch
   // the shield arm (his right, the front)
   ln(c, ax, ay, o.shx - 2, o.shy + 1 + by * 0.5, 3.6, ACH_C.skin);
-  achShield(c, o.shx, o.shy + by * 0.5, o.shr, glow);
+  if (!o.bare) achShield(c, o.shx, o.shy + by * 0.5, o.shr, glow);
   c.restore();
 }
 const achSpr = (pose, fr, glow) => mkSprite("ACHL" + pose + fr + (glow ? "g" : ""), 160, 140, 80, 120, c => { achPaint(c, pose, fr, glow); return [0, 0]; }, { hi: 1.12, lo: 0.74, out: [30, 14, 18], white: "rgba(255,240,220,0.8)" });
-const ACH_FR = { idle: 6, walk: 6, run: 6, swingh: 6, swingv: 6, slash: 5, ram: 2, wave: 3, parry: 2, kick: 3, hurt: 1 };
+const ACH_FR = { idle: 6, walk: 6, run: 6, swingh: 6, swingv: 6, slash: 5, ram: 2, wave: 3, parry: 2, kick: 3, hurt: 1, kneel: 2, bare: 2 };
 function achDrawAt(x, y, f, pose, fr, k = 1, al = 1, glow = 0) {
   const s = achSpr(pose, fr % ACH_FR[pose], glow);
   X.save(); if (al < 1) X.globalAlpha *= al; X.translate(x | 0, y | 0); X.scale(f * k, k); blit(X, s, -80, -120, 0); X.restore();
@@ -164,7 +168,7 @@ function achTick() {
   for (const g of ACHL.ghosts) g.t++; ACHL.ghosts = ACHL.ghosts.filter(g => g.t < 9);
   for (const t of ACHL.trails) t.t++;
   ACHL.trails = ACHL.trails.filter(t => t.t < t.l);
-  ACHL.dead = ACHL.dead.filter(d => ++d.t < 80);
+  ACHL.dead = ACHL.dead.filter(d => ++d.t < 215);
   const u = ACHL.up;
   if (u) {   // he is down: the way up
     u.t++; p.hs = Math.max(p.hs, 2); p.vx = 0; p.vy = 0; p.inv = Math.max(p.inv, 30); p.atk = 0;
@@ -200,7 +204,7 @@ function achSummon(x, quiet) {
   const e = sp("brute", x, 0, 0), mh = Math.round(748 * (DIFFS[diff]?.bossHp || 1));
   Object.assign(e, {
     boss: 1, bi: 19, ach: 1, form: 1, ab: [], ai: 0, ct: 0, a: "#e0bc62", c: "#9a1c26", w: 30, h: 60, sp: 2.6 * (DIFFS[diff]?.bossSpeed || 1), r: 60,
-    dm: (22 + 1 * 2) * (DIFFS[diff]?.dmgIn || 1), hp: mh, mh, stagger: 0, bossName: "Achilles", bossTeam: "", skin: 0, arrivalAt: tm,
+    dm: (22 + 1 * 2) * 1.08 * (DIFFS[diff]?.dmgIn || 1), hp: mh, mh, stagger: 0, bossName: "Achilles", bossTeam: "", skin: 0, arrivalAt: tm,
     mv: 0, mi: 0, mt: 0, rec: 40, ent: 60, al: 0, f: -1, am: "idle", af: 0, aw: 0, nAtk: 0, nosp: 0, ghost: 1, poise: 1e9, mpoise: 1e9, pry: 0, last: ""
   });
   gate = 0; qm = qm || 0;
@@ -346,7 +350,7 @@ function achDeath(e) {   // no spoils: his bronze, and nothing more
   e.dead = 1; ACHL.dead.push({ x: e.x, y: e.y, f: e.f, t: 0 }); ACHL.waves = [];
   sh = Math.max(sh, 10); hitstop = Math.max(hitstop, 6); burst(e.x, e.y - 30, 28, "#e0bc62"); achSfx("roar");
   skGrant("achilles");
-  if (mode !== "bossrush") { sSet(achKey("down"), "1"); ACHL.up = { t: 0 }; }
+  if (mode !== "bossrush") { sSet(achKey("down"), "1"); ACHL.up = { t: -130 }; }   // the way up waits for him to be gone
 }
 
 // ---------- drawing ----------
@@ -395,7 +399,7 @@ function achDrawWorld() {
     for (let i = 0; i < 4; i++) { X.globalAlpha = 0.9 - i * 0.2; X.strokeStyle = i < 2 ? "#fff4c0" : "#ffb838"; X.lineWidth = 4.4 - i; X.beginPath(); X.ellipse(-i * 3 - 6, 0, 12, 34 - i * 2, 0, -1.2, 1.2); X.stroke(); }
     X.restore();
   }
-  for (const d of ACHL.dead) { const q = d.t / 80; X.save(); X.globalAlpha = Math.max(0, 1 - q * 1.2); achDrawAt(d.x, d.y - q * 6, d.f, "hurt", 0, 1, 1); X.restore(); if (d.t % 3 === 0) fx.push({ x: d.x + (R() - 0.5) * 24, y: d.y - R() * 56, vx: (R() - 0.5) * 0.6, vy: -0.4 - R() * 0.6, l: 40, c: R() < 0.5 ? "#e0bc62" : "#9a1c26", t: 0 }); }
+  drawAchDead();
   if (!ACHL.in) return;
   // the cave: a rough ceiling and teeth of rock, the walls closing in, a shaft of gold where he came down
   const a = Math.max(0, cam - 10), b = Math.min(LW, cam + 500);
@@ -409,7 +413,7 @@ function achDrawWorld() {
   }
   for (const sx of [0, LW]) { const g = X.createLinearGradient(sx, 0, sx + (sx ? -70 : 70), 0); g.addColorStop(0, "rgba(10,4,8,0.95)"); g.addColorStop(1, "rgba(10,4,8,0)"); X.fillStyle = g; X.fillRect(sx ? LW - 70 : 0, 0, 70, G); }
   X.globalAlpha = 0.18; X.fillStyle = "#0a0408"; X.fillRect(a, 0, b - a, G); X.globalAlpha = 1;
-  const u = ACHL.up, sx = ACHL.dx, k = u ? Math.min(1, u.t / 40) : 0.5 + 0.1 * Math.sin(tm / 40);
+  const u = ACHL.up, sx = ACHL.dx, k = u ? Math.max(0, Math.min(1, u.t / 40)) : 0.5 + 0.1 * Math.sin(tm / 40);
   X.globalCompositeOperation = "lighter"; X.fillStyle = "rgba(255,214,110," + (0.12 * k + 0.04) + ")"; X.beginPath(); X.moveTo(sx - 16, achCaveEdge(sx)); X.lineTo(sx + 16, achCaveEdge(sx)); X.lineTo(sx + 44, G); X.lineTo(sx - 44, G); X.fill();
   const g2 = X.createRadialGradient(sx, achCaveEdge(sx) + 4, 2, sx, achCaveEdge(sx) + 4, 36); g2.addColorStop(0, "rgba(255,236,150," + (0.8 * (0.5 + k)) + ")"); g2.addColorStop(1, "rgba(255,170,40,0)"); X.fillStyle = g2; X.fillRect(sx - 40, 0, 80, 80);
   X.restore();
@@ -517,6 +521,7 @@ function alFootPar(pose, fr) {
     case "gor": return P([{ lean: -2, hand: [1, -40], a: -0.15, cape: -2, oa: [6, -36], crouch: 1 }, { lean: 7, hand: [15, -9], a: 1.75, cape: -14, hair: -8, legs: 1.5, rot: 0.22, oa: [-9, -6] }][fr]);
     case "cres": return P([{ lean: -4, hand: [-12, -12], a: -1.75, cape: -1, rot: -0.08, crouch: 1 }, { lean: 5, hand: [15, -19], a: 1.35, cape: -9, hair: -6, rot: 0.12, legs: 0.6, oa: [-8, -5] }][fr]);
     case "plant": return P([{ lean: -1, hand: [6, -36], a: 3.14, cape: -1, oa: [8, -33], bob: -1 }, { lean: 3, hand: [13, -5], a: 3.14, cape: -6, crouch: 4, oa: [14, -8], legs: 0.4 }][fr]);
+    case "give": return P({ lean: 7, hand: [14, -2], a: 3.14, cape: -5, crouch: 11, oa: [15, -5], legs: 0.9, rot: 0.1 });
     case "drop": return P({ bob: -3, legs: 0.7, cape: 8, hair: 7, hand: [-11, -12], a: -2 });
     case "hurt": return P({ bob: 1, lean: -6, cape: 4, hair: 4, rot: -0.16, hand: [-9, -2], a: -2.7 });
   }
@@ -591,7 +596,7 @@ function alHorsePaint(c, pose, fr, rider) {
   c.restore();
 }
 const AL_LOOK = { hi: 1.12, lo: 0.74, out: [8, 8, 22], white: "rgba(220,235,255,0.8)" };
-const AL_FR = { idle: 6, run: 6, cut1: 2, cut2: 2, cut3: 2, gor: 2, cres: 2, plant: 2, drop: 1, hurt: 1 }, AL_HFR = { idle: 6, trot: 6, gallop: 6, rear: 3, stomp: 2, slash: 3, hurt: 1 };
+const AL_FR = { idle: 6, run: 6, cut1: 2, cut2: 2, cut3: 2, gor: 2, cres: 2, plant: 2, give: 1, drop: 1, hurt: 1 }, AL_HFR = { idle: 6, trot: 6, gallop: 6, rear: 3, stomp: 2, slash: 3, hurt: 1 };
 function alDrawAt(x, y, f, mounted, pose, fr, al = 1, rider = 1) {
   const tab = mounted ? AL_HFR : AL_FR; fr = (fr | 0) % tab[pose];
   const s = mkSprite("AL" + (mounted ? "H" + rider : "F") + pose + fr, 170, 140, 85, 120, c => { if (mounted) alHorsePaint(c, pose, fr, rider); else alFootPaint(c, pose, fr); return [0, 0]; }, AL_LOOK);
@@ -808,7 +813,7 @@ function alTick() {
   if (s) { s.t++; if (s.t % 8 === 0 && s.t < 70) alSfx("hooves"); if (s.t === 70) { const side = p.x < s.x ? 1 : -1; alSummon(side); } if (s.t > 100) AL.sum = null; }
   if (AL.on) { gate = 0; p.x = Math.max(AL.L + 10, Math.min(AL.R - 10, p.x)); }
   for (const w of AL.waves) w.t++; AL.waves = AL.waves.filter(w => w.t < 12);
-  for (const d of AL.dead) d.t++; AL.dead = AL.dead.filter(d => d.t < 100);
+  for (const d of AL.dead) d.t++; AL.dead = AL.dead.filter(d => d.t < (d.kind === "man" ? 215 : 100));
 }
 
 // ---------- drawing ----------
@@ -850,15 +855,13 @@ function alDrawWorld() {
   const g = AL.ring;
   if (g) { X.save(); X.lineWidth = 6; X.strokeStyle = "#3a78e0"; X.globalAlpha = 0.45; X.beginPath(); X.arc(g.x, G - 6, g.r, Math.PI, 0); X.stroke(); X.lineWidth = 2; X.strokeStyle = "#cfe8ff"; X.globalAlpha = 0.95; X.stroke(); X.restore(); }
   if (p.kneel > 0) glow(p.x, p.y - 16, 30, "#4a8cff", 0.55);
+  drawAlDead();
   for (const d of AL.dead) {
     if (d.kind === "horse") {   // it folds into the fire
       const q = Math.min(1, d.t / 80);
       X.save(); X.translate(d.x, G); X.scale(1 + q * 0.2, 1 - q * 0.85); X.translate(-d.x, -G); alDrawAt(d.x, G, d.f, 1, "hurt", 0, Math.max(0, 1 - q), 0); X.restore();
       const a = d.t < 70 ? 1 : (100 - d.t) / 30;
       X.save(); X.globalAlpha = 0.8 * a; for (let i = -3; i <= 3; i++) alBlueFire(d.x + i * 9, (34 - Math.abs(i) * 6) * a, i * 2); X.restore();
-    } else {
-      X.save(); X.globalAlpha = Math.max(0, 1 - d.t / 90); alDrawAt(d.x, G, d.f, 0, "hurt", 0, 1); X.restore();
-      if (d.t % 3 === 0 && d.t < 70) fx.push({ x: d.x + (R() - 0.5) * 24, y: G - R() * 50, vx: (R() - 0.5) * 0.6, vy: -0.4 - R() * 0.6, l: 40, c: R() < 0.5 ? "#8ac4ff" : "#e0bc62", t: 0 });
     }
   }
 }

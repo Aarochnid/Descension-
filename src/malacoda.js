@@ -14,14 +14,17 @@
 // moves, and keep fighting if he dies first. The fight ends when all three are down.
 
 const MAL_K = 1.0;                    // draw scale
-const MAL_UW = 190, MAL_UH = 150, MAL_AX = 95, MAL_AY = 134;
+const MAL_UW = 220, MAL_UH = 170, MAL_AX = 110, MAL_AY = 150;
 const MAL_BURN = 402;                 // 6.7 s at 60 fps
 const MAL_BLD = 300;                  // 5 s of bleeding
+// Damage cuts on Dante: hooks and tail stab (all), then fireballs, burn and bleed (first Malacoda / his two kin)
+const MAL_MELEE = 0.88, malDotCut = e => e.rf ? 0.85 : 0.8;
 const MAL_HOOK = 74;                  // reach of the hook and of the tail stab, in pixels from his feet
 const MAL_FLYH = 62;                  // cruising height while repositioning
 const MAL_C = {
-  sk: "#b8282d", skd: "#7a171d", skl: "#dc4a4c", horn: "#cdb08c", hornd: "#8a6c52", eye: "#fff2c0", cloth: "#6b3a2e", clothd: "#43231c",
-  staff: "#8a6a50", bone: "#e6d2b0", tail: "#a5252b", taild: "#6a1519", fire: "#ff9a3a", fireLt: "#ffe08a", fireD: "#c8321a", dust: "#6a5a4a"
+  sk: "#a9272d", skd: "#6c141c", skl: "#c94444", horn: "#d0a894", hornd: "#8a645c", eye: "#fff2e0", cloth: "#58201e", clothd: "#35100f",
+  staff: "#5a2a26", bone: "#e8ccb6", boned: "#9a6e62", boneDk: "#4a2a26", rope: "#6a302c", ropeDk: "#2e1010", tail: "#96202a", taild: "#4e0c14",
+  wing: "#86171f", wingD: "#46090f", wingM: "#62101a", wingB: "#a82c34", fire: "#ff9a3a", fireLt: "#ffe08a", fireD: "#c8321a", dust: "#6a5a4a"
 };
 let malDead = [];
 
@@ -37,17 +40,17 @@ function dsMal(s, x, y, f, k = MAL_K, flash = 0) {
 // tail: 10 absolute segment angles; wo: wings open (0 folded behind, 1 spread), wf: flap; air: hovering (hy sets the height of the hips); fire: a fireball in the far hand.
 const malArc = (a, b, p = 1) => Array.from({ length: 10 }, (_, i) => a + (b - a) * Math.pow(i / 9, p));
 const MAL_P = (() => {
-  const D = { lean: 0, hd: 0, mo: 0, wo: 0, wf: 0, air: 0, hy: 26, nl: [1.62, 1.55], fl: [1.52, 1.6], na: [1.15, 1.0], fa: [1.95, 2.1], sa: -1.35, sl: 38, tail: malArc(2.95, 4.6, 1), fire: 0, rot: 0, sk: 0, glow: 0 };
+  const D = { lean: 0, hd: 0, mo: 0, wo: 0.75, wf: 0, air: 0, hy: 26, nl: [1.62, 1.55], fl: [1.52, 1.6], na: [1.15, 1.0], fa: [1.95, 2.1], sa: -1.35, sl: 38, tail: malArc(2.95, 4.6, 1), fire: 0, rot: 0, sk: 0, glow: 0, ext: 0 };
   const F = (...a) => a.map(o => Object.assign({}, D, o));
   const walk = n => Array.from({ length: n }, (_, i) => {
     const ph = i / n * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
     const leg = sg => { const a1 = 1.57 + sg * 0.62 * s, a2 = a1 + 0.55 * Math.max(0, sg * c) + 0.12; return [a1, a2]; };
-    return Object.assign({}, D, { nl: leg(1), fl: leg(-1), lean: 2, na: [1.0 + 0.25 * s, 0.7], fa: [1.9 - 0.3 * s, 2.0], sa: -1.1, tail: malArc(3.0 + 0.1 * s, 4.7, 1) });
+    return Object.assign({}, D, { nl: leg(1), fl: leg(-1), lean: 2, wo: 0.55, na: [1.0 + 0.25 * s, 0.7], fa: [1.9 - 0.3 * s, 2.0], sa: -1.1, tail: malArc(3.0 + 0.1 * s, 4.7, 1) });
   });
   const run = n => Array.from({ length: n }, (_, i) => {
     const ph = i / n * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
     const leg = sg => { const a1 = 1.45 + sg * 0.95 * s, a2 = a1 + 0.9 * Math.max(0, sg * c) + 0.2; return [a1, a2]; };
-    return Object.assign({}, D, { nl: leg(1), fl: leg(-1), lean: 7, na: [0.5, 0.2], fa: [2.5, 2.8], sa: -2.35, sl: 38, tail: malArc(3.1, 3.4, 1), hd: 0.1 });
+    return Object.assign({}, D, { nl: leg(1), fl: leg(-1), lean: 7, wo: 0.3, wf: s * 0.5, na: [0.5, 0.2], fa: [2.5, 2.8], sa: -2.35, sl: 38, tail: malArc(3.1, 3.4, 1), hd: 0.1 });
   });
   const HOV = [1.9, 2.4], HOV2 = [1.7, 2.2];
   return {
@@ -56,15 +59,15 @@ const MAL_P = (() => {
     fly: F(...[1, 0.2, -0.8, 0.2].map((wf, i) => ({ air: 1, hy: 38, wo: 1, wf, nl: HOV, fl: HOV2, lean: 3, na: [0.9, 0.6], sa: -1.0, tail: malArc(2.6, 3.9 + (i % 2) * 0.2, 1) }))),
     crouch: F({ lean: 3, nl: [0.95, 2.35], fl: [0.85, 2.25], na: [1.3, 1.0], sa: -2.2, tail: malArc(3.1, 4.3, 1) }, { lean: 4, nl: [0.9, 2.3], fl: [0.8, 2.2], na: [1.4, 1.1], sa: -2.1, wo: 0.01 }),
     // hook and slam
-    hs0: F({ lean: 6, nl: [0.95, 2.3], fl: [0.8, 2.15], na: [2.5, 2.2], sa: -2.75, sl: 40, tail: malArc(3.1, 3.5, 1), glow: 1 }),
-    hs1: F({ lean: 9, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.1, -0.05], sa: 0.12, sl: 40, tail: malArc(3.2, 3.4, 1), glow: 1 }, { lean: 8, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.2, 0.05], sa: 0.3, sl: 40, tail: malArc(3.2, 3.4, 1) }),
-    hs2: F({ lean: 2, na: [-0.7, -1.1], sa: -0.85, sl: 40, nl: [1.55, 1.55], fl: [1.6, 1.6], tail: malArc(2.9, 4.3, 1) }),
-    hs3: F({ lean: -3, na: [-2.2, -2.7], sa: -2.25, sl: 40, nl: [1.4, 1.7], fl: [1.7, 1.9] }),
-    hs4: F({ lean: 9, nl: [1.0, 1.7], fl: [1.9, 2.2], na: [1.0, 1.05], sa: 1.25, sl: 40, tail: malArc(3.2, 3.8, 1) }),
+    hs0: F({ wo: 1, wf: 0.9, lean: 6, nl: [0.95, 2.3], fl: [0.8, 2.15], na: [2.5, 2.2], sa: -2.75, sl: 40, tail: malArc(3.1, 3.5, 1), glow: 1 }),
+    hs1: F({ ext: 19, lean: 9, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.1, -0.05], sa: 0.12, sl: 40, tail: malArc(3.2, 3.4, 1), glow: 1 }, { ext: 17, lean: 8, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.2, 0.05], sa: 0.3, sl: 40, tail: malArc(3.2, 3.4, 1) }),
+    hs2: F({ ext: 14, lean: 2, na: [-0.7, -1.1], sa: -0.85, sl: 40, nl: [1.55, 1.55], fl: [1.6, 1.6], tail: malArc(2.9, 4.3, 1) }),
+    hs3: F({ ext: 6, lean: -3, wo: 1, wf: 0.8, na: [-2.2, -2.7], sa: -2.25, sl: 40, nl: [1.4, 1.7], fl: [1.7, 1.9] }),
+    hs4: F({ ext: 16, wo: 1, wf: -0.8, lean: 9, nl: [1.0, 1.7], fl: [1.9, 2.2], na: [1.0, 1.05], sa: 1.25, sl: 40, tail: malArc(3.2, 3.8, 1) }),
     // hook and stab
     hk0: F({ lean: -4, nl: [1.3, 1.9], fl: [1.7, 1.9], na: [2.7, 3.0], sa: 3.05, sl: 40, tail: malArc(3.0, 4.4, 1), glow: 1 }),
-    hk1: F({ lean: 9, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.1, 0.0], sa: 0.1, sl: 40, tail: malArc(3.2, 3.4, 1), glow: 1 }, { lean: 7, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.3, 0.1], sa: 0.35, sl: 40, tail: malArc(3.2, 3.4, 1) }),
-    hk2: F({ lean: -2, na: [1.2, 2.5], sa: 2.5, sl: 40, nl: [1.5, 1.75], fl: [1.7, 1.8], tail: malArc(3.1, 4.0, 1) }),
+    hk1: F({ ext: 19, lean: 9, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.1, 0.0], sa: 0.1, sl: 40, tail: malArc(3.2, 3.4, 1), glow: 1 }, { ext: 16, lean: 7, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.3, 0.1], sa: 0.35, sl: 40, tail: malArc(3.2, 3.4, 1) }),
+    hk2: F({ ext: 7, lean: -2, na: [1.2, 2.5], sa: 2.5, sl: 40, nl: [1.5, 1.75], fl: [1.7, 1.8], tail: malArc(3.1, 4.0, 1) }),
     st0: F({ lean: -3, na: [1.2, 1.4], sa: 0.9, sl: 40, nl: [1.45, 1.8], fl: [1.7, 1.8], tail: malArc(3.4, 5.6, 1), glow: 1 }),
     st1: F({ lean: 7, nl: [1.1, 1.6], fl: [2.0, 2.3], na: [0.9, 1.2], sa: 1.0, sl: 40, tail: malArc(0.28, 0.1, 1), glow: 1 }, { lean: 5, na: [1.0, 1.2], sa: 1.0, tail: malArc(0.45, 0.35, 1), nl: [1.3, 1.7], fl: [1.9, 2.1] }),
     // guard: staff held up across the body; the glow is the tell
@@ -74,109 +77,226 @@ const MAL_P = (() => {
     throw: F({ lean: 6, na: [0.2, 0.0], sa: -0.8, sl: 40, tail: malArc(0.0, -1.2, 1), nl: [1.1, 1.6], fl: [2.0, 2.3] }),
     cast: F({ lean: 3, na: [0.6, 0.3], sa: -1.2, sl: 40, fa: [-0.7, -1.2], fire: 1, nl: [1.4, 1.75], fl: [1.75, 1.85], mo: 1 }, { lean: 4, na: [0.6, 0.3], sa: -1.2, sl: 40, fa: [-0.1, 0.1], fire: 1, nl: [1.4, 1.75], fl: [1.75, 1.85], mo: 1 }),
     summon: F({ wo: 1, wf: 1, lean: -2, hd: -0.3, mo: 1, na: [-1.2, -1.6], sa: -1.7, sl: 40, fa: [-1.9, -2.2], air: 0, glow: 1, nl: [1.45, 1.7], fl: [1.7, 1.8] }, { wo: 1, wf: 0.4, lean: -3, hd: -0.35, mo: 1, na: [-1.2, -1.6], sa: -1.7, sl: 40, fa: [-1.9, -2.2], glow: 1, nl: [1.45, 1.7], fl: [1.7, 1.8] }),
-    stag: F({ lean: 4, hd: 0.35, nl: [0.7, 2.4], fl: [0.6, 2.3], na: [1.5, 1.4], sa: 1.3, sl: 40, fa: [1.7, 1.6], tail: malArc(2.7, 3.2, 1) }, { lean: 5, hd: 0.4, nl: [0.7, 2.4], fl: [0.6, 2.3], na: [1.5, 1.4], sa: 1.35, sl: 40, fa: [1.7, 1.6], tail: malArc(2.7, 3.3, 1) }),
-    dead: F({ rot: 1.5, hd: 0.4, nl: [1.5, 1.9], fl: [1.7, 2.0], na: [1.6, 1.4], sa: 1.7, sl: 40, tail: malArc(2.9, 3.4, 1) })
+    stag: F({ wo: 0.3, wf: -0.6, lean: 4, hd: 0.35, nl: [0.7, 2.4], fl: [0.6, 2.3], na: [1.5, 1.4], sa: 1.3, sl: 40, fa: [1.7, 1.6], tail: malArc(2.7, 3.2, 1) }, { lean: 5, hd: 0.4, nl: [0.7, 2.4], fl: [0.6, 2.3], na: [1.5, 1.4], sa: 1.35, sl: 40, fa: [1.7, 1.6], tail: malArc(2.7, 3.3, 1) }),
+    dead: F({ wo: 0.1, wf: -0.5, rot: 1.5, hd: 0.4, nl: [1.5, 1.9], fl: [1.7, 2.0], na: [1.6, 1.4], sa: 1.7, sl: 40, tail: malArc(2.9, 3.4, 1) })
   };
 })();
 
 // Shared geometry: where his hand, hook tip and tail tip are for a pose (anchor-relative, up is negative).
+const MAL_LEG = 15.5, MAL_ARM = 12;
 function malGeo(q) {
-  const rL = Math.max(12 * Math.sin(q.nl[0]) + 12 * Math.sin(q.nl[1]), 12 * Math.sin(q.fl[0]) + 12 * Math.sin(q.fl[1]));
-  const hipY = q.air ? -q.hy : -rL, bx = q.lean * 0.4, shY = hipY - 17;
-  const sh = [bx + 2, shY + 3], el = [sh[0] + Math.cos(q.na[0]) * 11, sh[1] + Math.sin(q.na[0]) * 11], hd = [el[0] + Math.cos(q.na[1]) * 11, el[1] + Math.sin(q.na[1]) * 11];
-  const tip = [hd[0] + Math.cos(q.sa) * q.sl, hd[1] + Math.sin(q.sa) * q.sl];
-  const hk = [tip];
-  for (let i = 1; i <= 5; i++) { const a = q.sa + i * 0.55, p0 = hk[i - 1]; hk.push([p0[0] + Math.cos(a) * 3.2, p0[1] + Math.sin(a) * 3.2]); }
+  const rL = Math.max(MAL_LEG * (Math.sin(q.nl[0]) + Math.sin(q.nl[1])), MAL_LEG * (Math.sin(q.fl[0]) + Math.sin(q.fl[1])));
+  const hipY = q.air ? -q.hy - 6 : -rL, bx = q.lean * 0.4, shY = hipY - 20;
+  const sh = [bx + 7, shY + 3], el = [sh[0] + Math.cos(q.na[0]) * MAL_ARM, sh[1] + Math.sin(q.na[0]) * MAL_ARM], hd = [el[0] + Math.cos(q.na[1]) * MAL_ARM, el[1] + Math.sin(q.na[1]) * MAL_ARM];
+  // the hook: in his fist, or flung out on its rope by ext
+  const ux = Math.cos(q.sa), uy = Math.sin(q.sa), butt = [hd[0] + ux * (q.ext || 0) - ux * 3, hd[1] + uy * (q.ext || 0) - uy * 3];
+  let head = [butt[0] + ux * 14, butt[1] + uy * 14];
+  if (head[1] > -4) head = [head[0], -4];
+  const tip = [head[0] + ux * 11, Math.min(-1, head[1] + uy * 11)];
   const tp = [[bx - 3, hipY + 1]];
-  for (let i = 0; i < 10; i++) tp.push([tp[i][0] + Math.cos(q.tail[i]) * 6.5, tp[i][1] + Math.sin(q.tail[i]) * 6.5]);
-  return { hipY, bx, shY, sh, el, hand: hd, staffTip: tip, hook: hk, hookTip: hk[5], tail: tp, tailTip: tp[10] };
+  for (let i = 0; i < 10; i++) tp.push([tp[i][0] + Math.cos(q.tail[i]) * 6.5, Math.min(-1, tp[i][1] + Math.sin(q.tail[i]) * 6.5)]);
+  return { hipY, bx, shY, sh, el, hand: hd, butt, head, staffTip: head, hookTip: tip, waist: [bx + 2, hipY - 1], tail: tp, tailTip: tp[10] };
 }
 
-function malWing(c, ax, ay, q, S) {
-  const ph = -0.4 - 0.75 * q.wf;
-  if (q.wo >= 0.5) { gerWing(c, ax + 2, ay, ph, S); c.save(); c.translate(ax - 1, 0); c.scale(-1, 1); gerWing(c, 4, ay, ph, S); c.restore(); }
-  else { gerWing(c, ax - 3, ay, -2.35, S * 0.6); gerWing(c, ax - 1, ay + 1, -2.0, S * 0.5); }
+// His own wing: a red bat wing drawn out to one side. wo 0 folded tall behind his back .. 1 spread; wf the beat, -1 down .. 1 up.
+function malWing(c, ax, ay, wo, wf, side) {
+  const C = MAL_C, o = Math.max(0, Math.min(1, wo)), lift = wf * (0.35 + 0.65 * o), mix = (a, b) => a + (b - a) * o;
+  const P = (fx, fy, ox, oy, k) => [ax + side * mix(fx, ox), ay + mix(fy, oy) - lift * k];
+  const el = P(8, -18, 20, -16, 7), wr = P(11, -34, 36, -36, 17), claw = P(17, -40, 45, -48, 21);
+  const f = [P(20, -14, 60, -4, 20), P(19, 8, 55, 24, 15), P(14, 24, 36, 38, 9)], end = [ax + side * 3, ay + 20];
+  const web = (col, pull) => {
+    c.fillStyle = col; c.beginPath(); c.moveTo(ax, ay); c.lineTo(el[0], el[1]); c.lineTo(wr[0], wr[1]);
+    const tips = [f[0], f[1], f[2], end]; c.lineTo(tips[0][0], tips[0][1]);
+    for (let i = 0; i < 3; i++) { const a = tips[i], b = tips[i + 1]; c.quadraticCurveTo((a[0] + b[0]) / 2 + (wr[0] - (a[0] + b[0]) / 2) * pull, (a[1] + b[1]) / 2 + (wr[1] - (a[1] + b[1]) / 2) * pull, b[0], b[1]); }
+    c.closePath(); c.fill();
+  };
+  web(C.wing, 0.34);
+  c.fillStyle = C.wingD; c.beginPath(); c.moveTo(ax, ay + 2); c.lineTo(el[0], el[1] + 3); c.lineTo(wr[0], wr[1] + 4); c.lineTo((wr[0] + f[1][0]) / 2, (wr[1] + f[1][1]) / 2); c.lineTo(ax + side * 8, ay + 12); c.fill();
+  c.fillStyle = C.wingM; c.beginPath(); c.moveTo(wr[0], wr[1] + 3); c.lineTo(f[0][0] - side * 5, f[0][1] - 2); c.lineTo((wr[0] + f[1][0]) / 2, (wr[1] + f[1][1]) / 2 + 3); c.fill();
+  for (let i = 0; i < 3; i++) {   // finger bones
+    c.strokeStyle = i ? C.wing : C.wingB; c.lineWidth = 2.6 - i * 0.4; c.beginPath(); c.moveTo(wr[0], wr[1]);
+    c.quadraticCurveTo((wr[0] + f[i][0]) / 2 + side * 5 * (1 - i * 0.4), (wr[1] + f[i][1]) / 2 - 6 + i * 2, f[i][0], f[i][1]); c.stroke();
+    c.strokeStyle = C.wingB; c.lineWidth = 0.8; c.stroke();
+  }
+  c.strokeStyle = C.wing; c.lineWidth = 4.4; c.beginPath(); c.moveTo(ax, ay); c.lineTo(el[0], el[1]); c.lineTo(wr[0], wr[1]); c.lineTo(claw[0], claw[1]); c.stroke();
+  c.strokeStyle = C.wingB; c.lineWidth = 1.6; c.beginPath(); c.moveTo(ax, ay - 1); c.lineTo(el[0], el[1] - 1); c.lineTo(wr[0], wr[1] - 1); c.lineTo(claw[0], claw[1]); c.stroke();
+  pg(c, C.wingB, claw[0] - side, claw[1] - 1, claw[0] + side * 5, claw[1] - 1, claw[0], claw[1] + 3);
+}
+function malWings(c, q, G0) { malWing(c, G0.bx - 4, G0.shY + 6, q.wo, q.wf, -1); malWing(c, G0.bx + 3, G0.shY + 6, q.wo, q.wf, 1); }
+
+// The hook itself: a short bound grip and three broad curved prongs of pale bone flaring apart. (x, y) is the end of the grip.
+function malHookShape(c, x, y, a, len, glow) {
+  const C = MAL_C, ux = Math.cos(a), uy = Math.sin(a), hx = x + ux * len, hy = y + uy * len;
+  ln(c, x, y, hx, hy, 4.2, C.boneDk); ln(c, x, y, hx, hy, 2.6, C.staff);
+  for (let t = 0.12; t < 0.7; t += 0.19) { const gx = x + ux * len * t, gy = y + uy * len * t; ln(c, gx - uy * 2, gy + ux * 2, gx + uy * 2 + ux * 2, gy - ux * 2 + uy * 2, 0.9, C.boneDk); }
+  for (const [off, curl, L] of [[-0.95, -1, 9], [0.95, 1, 9], [0.05, -1, 12]]) {
+    const b = a + off, mx = hx + Math.cos(b) * L, my = hy + Math.sin(b) * L, e = b + curl * 1.9, tx = mx + Math.cos(e) * L * 0.72, ty = my + Math.sin(e) * L * 0.72;
+    for (const [col, w] of [[C.boneDk, 4], [C.boned, 2.8], [C.bone, 1.5]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(hx, hy); c.quadraticCurveTo(mx, my, tx, ty); c.stroke(); }
+    pg(c, C.bone, tx - Math.sin(e) * 1.1, ty + Math.cos(e) * 1.1, tx + Math.cos(e) * 3.2, ty + Math.sin(e) * 3.2, tx + Math.sin(e) * 1.1, ty - Math.cos(e) * 1.1);
+  }
+  c.fillStyle = C.bone; c.beginPath(); c.arc(hx, hy, 2.6, 0, 7); c.fill(); c.fillStyle = C.boned; c.beginPath(); c.arc(hx - ux, hy - uy, 1.4, 0, 7); c.fill();
+  if (glow) { c.globalAlpha = 0.5; c.fillStyle = C.fire; c.beginPath(); c.arc(hx + ux * 7, hy + uy * 7, 5, 0, 7); c.fill(); c.globalAlpha = 1; }
+}
+// The dark rope: from the grip down to his waist in two loose loops; straight when the hook is thrown. sx, sy: how it is swinging.
+function malRope(c, q, G0, sx = 0, sy = 0) {
+  const [ax, ay] = G0.butt, [bx, by] = G0.waist, taut = Math.min(1, (q.ext || 0) / 12);
+  for (const [sag, lag] of [[26, 1], [14, 0.6]]) {
+    const s = sag * (1 - taut) + 1, mx = (ax + bx) / 2 + sx * lag, my = Math.min(-1, Math.max(ay, by) + s + sy * lag);
+    c.strokeStyle = MAL_C.ropeDk; c.lineWidth = 2.2; c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo(mx, my, bx - (1 - lag) * 3, by); c.stroke();
+    c.strokeStyle = MAL_C.rope; c.lineWidth = 1; c.stroke();
+    if (taut >= 1) break;
+  }
+  if ((q.ext || 0) > 4) { const [hx, hy] = G0.hand; c.strokeStyle = MAL_C.rope; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hx, hy); c.lineTo(ax, ay); c.stroke(); }
+}
+// The tail, link on link, ending in its arrow.
+function malTailDraw(c, T, ang, glow) {
+  const C = MAL_C;
+  for (let i = 0; i < 10; i++) { const w = 3.8 - i * 0.22; ln(c, T[i][0], T[i][1], T[i + 1][0], T[i + 1][1], w + 1, C.taild); ln(c, T[i][0], T[i][1] - 0.4, T[i + 1][0], T[i + 1][1] - 0.4, w - 0.4, C.tail); }
+  const e = T[10], a = ang, P = (d, s) => [e[0] + Math.cos(a) * d - Math.sin(a) * s, e[1] + Math.sin(a) * d + Math.cos(a) * s];
+  pg(c, C.taild, ...P(9.5, 0), ...P(-1.6, 5.4), ...P(1.6, 0), ...P(-1.6, -5.4));
+  pg(c, C.sk, ...P(8, 0), ...P(-0.2, 3.4), ...P(2.6, 0), ...P(-0.2, -3.4));
+  if (glow) { c.globalAlpha = 0.5; c.fillStyle = C.fire; c.beginPath(); c.arc(...P(6, 0), 4, 0, 7); c.fill(); c.globalAlpha = 1; }
 }
 
-function malLeg(c, hip, a, col, colD) {
-  const k = [hip[0] + Math.cos(a[0]) * 12, hip[1] + Math.sin(a[0]) * 12], f = [k[0] + Math.cos(a[1]) * 12, k[1] + Math.sin(a[1]) * 12];
-  ln(c, hip[0], hip[1], k[0], k[1], 5, col);
-  ln(c, k[0], k[1], f[0], f[1], 3.6, colD === 1 ? MAL_C.skd : col);
-  ln(c, f[0], f[1], f[0] + 4, f[1] + 0.2, 2.2, MAL_C.skd);                  // foot
-  ln(c, f[0] + 4, f[1], f[0] + 6, f[1] + 1, 1, MAL_C.bone);                 // toe claw
-  return f;
+function malLeg(c, hip, a, col, lt) {
+  const k = [hip[0] + Math.cos(a[0]) * MAL_LEG, hip[1] + Math.sin(a[0]) * MAL_LEG], f = [k[0] + Math.cos(a[1]) * MAL_LEG, Math.min(-1, k[1] + Math.sin(a[1]) * MAL_LEG)];
+  ln(c, hip[0], hip[1], k[0], k[1], 6, col); ln(c, hip[0] + 0.8, hip[1], k[0] + 0.8, k[1] - 1, 1.8, lt);
+  const m = [(k[0] + f[0]) / 2 - 1.2, (k[1] + f[1]) / 2];
+  ln(c, k[0], k[1], m[0], m[1], 4.4, col); ln(c, m[0], m[1], f[0], f[1], 2.8, col);
+  for (const [dx, dy] of [[5.4, 0.8], [3.6, 2], [1, 2.4]]) { ln(c, f[0], f[1], f[0] + dx * 0.7, Math.min(-0.4, f[1] + dy * 0.6), 1.4, col); ln(c, f[0] + dx * 0.7, Math.min(-0.4, f[1] + dy * 0.6), f[0] + dx, Math.min(0, f[1] + dy), 0.8, MAL_C.boned); }
 }
-
-function malArm(c, sh, a, col) {
-  const e = [sh[0] + Math.cos(a[0]) * 11, sh[1] + Math.sin(a[0]) * 11], h = [e[0] + Math.cos(a[1]) * 11, e[1] + Math.sin(a[1]) * 11];
-  ln(c, sh[0], sh[1], e[0], e[1], 4, col); ln(c, e[0], e[1], h[0], h[1], 3.4, col);
-  c.fillStyle = col; c.beginPath(); c.arc(h[0], h[1], 2.4, 0, 7); c.fill();
-  for (let i = -1; i <= 1; i++) { const an = a[1] + i * 0.4; ln(c, h[0], h[1], h[0] + Math.cos(an) * 5, h[1] + Math.sin(an) * 5, 1, MAL_C.bone); }
+function malArm(c, sh, a, col, lt, fist) {
+  const e = [sh[0] + Math.cos(a[0]) * MAL_ARM, sh[1] + Math.sin(a[0]) * MAL_ARM], h = [e[0] + Math.cos(a[1]) * MAL_ARM, e[1] + Math.sin(a[1]) * MAL_ARM];
+  c.fillStyle = col; c.beginPath(); c.arc(sh[0], sh[1], 3.4, 0, 7); c.fill();
+  ln(c, sh[0], sh[1], e[0], e[1], 4.6, col); ln(c, sh[0], sh[1] - 1, e[0], e[1] - 1, 1.4, lt); ln(c, e[0], e[1], h[0], h[1], 3.6, col);
+  c.fillStyle = col; c.beginPath(); c.arc(h[0], h[1], 2.6, 0, 7); c.fill();
+  if (!fist) for (let i = -1; i <= 1; i++) { const an = a[1] + i * 0.45; const m = [h[0] + Math.cos(an) * 4.4, h[1] + Math.sin(an) * 4.4]; ln(c, h[0], h[1], m[0], m[1], 1.4, col); ln(c, m[0], m[1], m[0] + Math.cos(an + 0.7) * 3, m[1] + Math.sin(an + 0.7) * 3, 0.9, lt); }
   return h;
 }
 
+// Everything but wings, tail, rope and hook: far limbs, the lean red body, the rags, the near limbs and the horned head.
+function malMan(c, q, G0) {
+  const C = MAL_C, hipY = G0.hipY, bx = G0.bx, shY = G0.shY, sw = q.sway || 0;
+  malLeg(c, [bx - 2, hipY + 1], q.fl, C.skd, C.tail);
+  const fh = malArm(c, [bx - 7, shY + 3], q.fa, C.skd, C.tail);
+  if (q.fire) { c.globalAlpha = 0.5; c.fillStyle = C.fire; c.beginPath(); c.arc(fh[0] + 2, fh[1] - 2, 7, 0, 7); c.fill(); c.globalAlpha = 1; c.fillStyle = C.fireLt; c.beginPath(); c.arc(fh[0] + 2, fh[1] - 2, 3.6, 0, 7); c.fill(); }
+  // broad shoulders down to a narrow waist
+  pg(c, C.sk, bx - 9, shY + 2, bx - 3, shY - 1, bx + 3, shY - 1, bx + 9, shY + 2, bx + 6, shY + 9, bx + 3.4, shY + 14, bx + 4.4, hipY + 1, bx - 4.4, hipY + 1, bx - 3.4, shY + 14, bx - 6, shY + 9);
+  pg(c, C.skd, bx - 9, shY + 2, bx - 6, shY + 3, bx - 2.4, shY + 10, bx - 2, hipY + 1, bx - 4.4, hipY + 1, bx - 3.4, shY + 14, bx - 6, shY + 9);
+  pg(c, C.skl, bx - 5.6, shY + 2.4, bx - 0.4, shY + 3, bx - 0.6, shY + 6.8, bx - 4.4, shY + 6.2); pg(c, C.skl, bx + 1, shY + 3, bx + 7, shY + 2.4, bx + 5.4, shY + 6.2, bx + 1.2, shY + 6.8);
+  ln(c, bx - 5.6, shY + 7.8, bx - 0.4, shY + 8, 0.8, C.skd); ln(c, bx + 1, shY + 8, bx + 6, shY + 7.6, 0.8, C.skd); ln(c, bx + 0.3, shY + 2, bx + 0.3, hipY - 2, 0.7, C.skd);
+  for (let i = 0; i < 3; i++) { rc(c, C.skl, bx + 1, shY + 9.4 + i * 2.8, 2, 1); ln(c, bx - 2.6, shY + 11 + i * 2.8, bx + 3.4, shY + 11 + i * 2.8, 0.6, C.skd); }
+  // the tattered cloth at his waist
+  pg(c, C.cloth, bx - 6, hipY - 3, bx + 6.4, hipY - 4, bx + 7, hipY + 2, bx + 9 + sw, hipY + 13, bx + 5, hipY + 7, bx + 3 + sw * 0.6, hipY + 9, bx - 1, hipY + 4, bx - 2 + sw, hipY + 18, bx - 5, hipY + 9, bx - 8 + sw * 1.4, hipY + 22, bx - 7, hipY + 6, bx - 11 + sw * 1.2, hipY + 16, bx - 7, hipY);
+  pg(c, C.clothd, bx - 6, hipY - 3, bx - 2, hipY - 2, bx - 6 + sw, hipY + 17, bx - 7, hipY + 6);
+  ln(c, bx - 6.4, hipY - 2, bx + 6.4, hipY - 3, 2, C.clothd); ln(c, bx + 3, hipY - 1, bx - 3 + sw, hipY + 14, 0.8, C.clothd);
+  malLeg(c, [bx + 2.4, hipY + 1], q.nl, C.sk, C.skl);
+  // head: two horns curving up, long pointed ears, a narrow face
+  const hx = bx + 2 + q.lean * 0.15, hyd = shY - 8;
+  ln(c, hx - 1, hyd + 4, bx + 0.5, shY + 1, 3.6, C.sk);
+  c.save(); c.translate(hx, hyd); c.rotate(q.hd * 0.5);
+  for (const [x0, col, dk, side] of [[-2.6, C.hornd, C.boneDk, -1], [2.4, C.horn, C.hornd, 1]]) {
+    for (const [cl, w] of [[dk, 3.6], [col, 2.2]]) { c.strokeStyle = cl; c.lineWidth = w; c.beginPath(); c.moveTo(x0, -3.6); c.quadraticCurveTo(x0 - 3.4 + side, -9, x0 + 1.6 + side * 2.4, -12.4); c.stroke(); }
+    pg(c, col, x0 + 0.8 + side * 2.2, -12.8, x0 + 3.4 + side * 3, -15.2, x0 + 2.4 + side * 2.2, -11.6);
+  }
+  pg(c, C.skd, -3.6, -1, -10.5, -5, -4, 2.4); pg(c, C.sk, 3.4, -1.4, 8.6, -5.4, 4.6, 1.6);   // the ears
+  c.fillStyle = C.sk; c.beginPath(); c.ellipse(0.4, 0, 4.4, 5.2, 0, 0, 7); c.fill();
+  pg(c, C.sk, -2.6, 2, 4.4, 1.4, 2.6, 6.8); pg(c, C.skd, -4, -2.6, -1.4, -4.6, -1, 4, -3, 2.4);
+  pg(c, C.skl, 2.6, -0.6, 5.8, 2, 3.2, 2.2);   // nose
+  ln(c, -1.6, -2.6, 2, -1.6, 1.1, C.wingD); ln(c, 2.4, -1.6, 5, -2.8, 1.1, C.wingD);
+  rc(c, C.eye, 2.4, -1, 1.8, 1.1); rc(c, "#20040a", 3.4, -1, 0.8, 1); rc(c, C.eye, -0.6, -0.9, 1.1, 0.9);
+  if (q.mo) { c.fillStyle = "#2c060c"; c.beginPath(); c.ellipse(2.4, 4, 1.8, 2, 0, 0, 7); c.fill(); rc(c, C.bone, 1.2, 2.6, 2.2, 0.8); } else ln(c, 0.8, 3.8, 3.8, 3.4, 0.8, C.wingD);
+  c.restore();
+}
+function malNear(c, q, G0) {   // the arm that holds the hook, drawn over the rope
+  const h = malArm(c, G0.sh, q.na, MAL_C.sk, MAL_C.skl, !q.bare);
+  if (!q.bare) { ln(c, h[0] - 1.6, h[1] - 1.6, h[0] + 1.8, h[1] + 1.4, 1, MAL_C.skd); }
+}
+// the whole of him at once: portraits, cutscenes, the death
 function malBody(c, q) {
-  const C = MAL_C, G0 = malGeo(q), hipY = G0.hipY, bx = G0.bx, shY = G0.shY;
+  const G0 = malGeo(q);
   c.save();
   if (q.rot) { c.translate(0, -8); c.rotate(q.rot); c.translate(0, 8); }
-  // wings, then tail, far leg, far arm
-  malWing(c, bx - 1, shY + 3, q, 0.85);
-  const T = G0.tail;
-  for (let i = 0; i < 10; i++) {
-    const w = 3.4 - i * 0.2;
-    ln(c, T[i][0], T[i][1], T[i + 1][0], T[i + 1][1], w + 0.8, C.taild);
-    ln(c, T[i][0], T[i][1] - 0.3, T[i + 1][0], T[i + 1][1] - 0.3, w - 0.3, i % 2 ? C.tail : C.sk);
-  }
-  { const e = T[10], a = q.tail[9];            // arrowhead
-    pg(c, C.skd, e[0] + Math.cos(a) * 8, e[1] + Math.sin(a) * 8, e[0] + Math.cos(a + 1.9) * 4, e[1] + Math.sin(a + 1.9) * 4, e[0] + Math.cos(a) * 1.5, e[1] + Math.sin(a) * 1.5, e[0] + Math.cos(a - 1.9) * 4, e[1] + Math.sin(a - 1.9) * 4);
-    if (q.glow) { c.globalAlpha = 0.5; c.fillStyle = C.fire; c.beginPath(); c.arc(e[0] + Math.cos(a) * 5, e[1] + Math.sin(a) * 5, 3.5, 0, 7); c.fill(); c.globalAlpha = 1; } }
-  malLeg(c, [bx - 1, hipY + 1], q.fl, C.skd, 1);
-  const fh = malArm(c, [bx - 1, shY + 3], q.fa, C.skd);
-  if (q.fire) {                                  // a fireball held in the far hand
-    c.globalAlpha = 0.5; c.fillStyle = C.fire; c.beginPath(); c.arc(fh[0] + 2, fh[1] - 2, 6.5, 0, 7); c.fill();
-    c.globalAlpha = 1; c.fillStyle = C.fireLt; c.beginPath(); c.arc(fh[0] + 2, fh[1] - 2, 3.4, 0, 7); c.fill();
-  }
-  // torso and loincloth
-  pg(c, C.sk, bx - 6, shY, bx + 6, shY, bx + 5, shY + 9, bx + 4, hipY, bx - 4, hipY, bx - 5, shY + 9);
-  pg(c, C.skd, bx - 6, shY, bx - 2, shY, bx - 2, hipY, bx - 4, hipY, bx - 5, shY + 9);
-  ln(c, bx + 0.5, shY + 3, bx + 0.5, hipY - 2, 0.7, C.skd); ln(c, bx - 4, shY + 5, bx + 5, shY + 5, 0.8, C.skl);
-  for (let i = 0; i < 3; i++) ln(c, bx - 2, shY + 8 + i * 2.6, bx + 4, shY + 8 + i * 2.6, 0.6, C.skd);
-  pg(c, C.cloth, bx - 6, hipY - 2, bx + 6, hipY - 2, bx + 6, hipY + 9, bx + 3, hipY + 7, bx + 1, hipY + 12, bx - 2, hipY + 8, bx - 5, hipY + 11, bx - 6, hipY + 7);
-  pg(c, C.clothd, bx - 6, hipY - 2, bx - 2, hipY - 2, bx - 2, hipY + 8, bx - 5, hipY + 11, bx - 6, hipY + 7);
-  ln(c, bx - 6, hipY - 1, bx + 6, hipY - 1, 1.2, C.clothd);
-  // near leg
-  malLeg(c, [bx + 1, hipY + 1], q.nl, C.sk, 0);
-  // head: horns, ear, face
-  const hx = bx + 2 + q.lean * 0.15, hyd = shY - 7 + (q.rot ? 0 : 0);
-  ln(c, hx - 1, hyd + 4, bx + 1, shY + 1, 3.2, C.sk);
-  c.save(); c.translate(hx, hyd); c.rotate(q.hd * 0.5);
-  ln(c, -2, -4, -4.5, -9, 2.6, C.hornd); ln(c, -4.5, -9, -9, -13, 2, C.hornd);                 // far horn
-  ln(c, 0, -4.4, -2.4, -10, 3, C.horn); ln(c, -2.4, -10, -6.5, -14.5, 2.2, C.horn); ln(c, -6.5, -14.5, -8.2, -15.5, 1.2, C.horn);
-  c.fillStyle = C.sk; c.beginPath(); c.ellipse(0, 0, 5.2, 5.6, 0, 0, 7); c.fill();
-  pg(c, C.sk, 3, 0, 8, 2, 4, 5);                                                                 // pointed nose
-  pg(c, C.skd, -5, -1, -9.5, -4.5, -4, 2);                                                       // ear
-  pg(c, C.skd, -4, 2, 3, 4, 1, 7.5, -2.5, 6);                                                    // jaw shadow
-  if (q.mo) { c.fillStyle = "#3a0a10"; c.beginPath(); c.ellipse(2.8, 4, 2.2, 2.4, 0, 0, 7); c.fill(); rc(c, C.bone, 1.4, 2.6, 2, 0.9); }
-  else ln(c, 0.5, 4.2, 4.2, 3.8, 0.9, C.skd);
-  rc(c, C.eye, 1.8, -1.9, 2.8, 1.5); rc(c, "#2a0408", 3, -1.8, 1.2, 1.2); ln(c, 0.6, -2.9, 4.8, -2.3, 0.9, C.skd);
-  c.restore();
-  // near arm and the hook-staff
-  const sh = [bx + 2, shY + 3], hand = malArm(c, sh, q.na, C.sk);
-  const st = G0.staffTip, bk = [hand[0] - Math.cos(q.sa) * 7, hand[1] - Math.sin(q.sa) * 7];
-  ln(c, bk[0], bk[1], st[0], st[1], 2.2, C.staff); ln(c, bk[0], bk[1], st[0], st[1], 0.8, "#b69470");
-  for (let i = 0; i < 5; i++) ln(c, G0.hook[i][0], G0.hook[i][1], G0.hook[i + 1][0], G0.hook[i + 1][1], 2.4 - i * 0.3, C.bone);
-  ln(c, G0.hook[5][0], G0.hook[5][1], G0.hook[5][0] + Math.cos(q.sa + 3) * 2.6, G0.hook[5][1] + Math.sin(q.sa + 3) * 2.6, 0.8, C.bone);
-  { const a = q.sa - 1.2, m = G0.hook[1]; ln(c, m[0], m[1], m[0] + Math.cos(a) * 5, m[1] + Math.sin(a) * 5, 1.4, C.bone); }                // second spike
-  if (q.glow) { c.globalAlpha = 0.55; c.fillStyle = C.fire; c.beginPath(); c.arc(G0.hookTip[0], G0.hookTip[1], 3.2, 0, 7); c.fill(); c.globalAlpha = 1; }
+  malWings(c, q, G0);
+  malTailDraw(c, G0.tail, q.tail[9], q.glow);
+  malMan(c, q, G0);
+  if (!q.bare) malRope(c, q, G0);
+  malNear(c, q, G0);
+  if (!q.bare) malHookShape(c, G0.butt[0], G0.butt[1], q.sa, Math.hypot(G0.head[0] - G0.butt[0], G0.head[1] - G0.butt[1]), q.glow);
   c.restore();
 }
 
-function mkMal(pose, fr) {
-  const tab = MAL_P[pose] || MAL_P.idle, n = tab.length, fi = (((fr | 0) % n) + n) % n, q = tab[fi];
-  return malSpr("MA" + pose + fi, c => malBody(c, q));
+function mkMal(pose, fr, bare) {
+  const tab = MAL_P[pose] || MAL_P.idle, n = tab.length, fi = (((fr | 0) % n) + n) % n, q = bare ? Object.assign({}, tab[fi], { bare: 1 }) : tab[fi];
+  return malSpr("MA" + pose + fi + (bare ? "b" : ""), c => malBody(c, q));
 }
 // Pose geometry in pixels for the AI: where the hook tip ends up in front of him.
 function malReach(pose, fr) { const tab = MAL_P[pose], g = malGeo(tab[fr % tab.length]); return { hook: g.hookTip, tail: g.tailTip }; }
+
+// ===== In the fight: the same parts, moved live =====
+const MAL_LRU = [];
+function malLayer(key, paint) { if (!SC[key]) { MAL_LRU.push(key); if (MAL_LRU.length > 240) delete SC[MAL_LRU.shift()]; } return malSpr(key, paint); }
+const malEase = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+const malMix = (a, b, u) => { const q = {}; for (const k in a) q[k] = Array.isArray(a[k]) ? a[k].map((v, i) => v + (b[k][i] - v) * u) : typeof a[k] === "number" ? a[k] + (b[k] - a[k]) * u : a[k]; return q; };
+const malStepPose = (e, sq) => { const t = MAL_P[sq[0]] || MAL_P.idle, f = sq[2] ? (e.mt / sq[2] | 0) : sq[1]; return t[f % t.length]; };
+const MAL_HITS = { hookslam: [2, 5], hookstab: [1, 4], counter: [1] };   // the steps that begin on a blow
+// The pose of this moment: each step flows out of the last; the step before a blow swings into it, so the hook or the tail
+// is already there when the damage falls.
+function malPoseNow(e) {
+  if (e.stagger > 0) return MAL_P.stag[0];
+  const M = e.mv && MAL_M[e.mv];
+  if (!M || !M.sq[e.mi]) { const t = MAL_P[e.am] || MAL_P.idle; return t[(e.af | 0) % t.length]; }
+  const i = e.mi, dur = Math.max(2, Math.round(M.fr[i] * e.asp)), cur = malStepPose(e, M.sq[i]), hits = MAL_HITS[e.mv] || [];
+  const prev = i ? malStepPose(e, M.sq[i - 1]) : MAL_P.idle[0];
+  let q = hits.includes(i) ? cur : malMix(prev, cur, malEase(e.mt / Math.min(dur, 10)));
+  if (hits.includes(i + 1) && M.sq[i + 1] && e.mt > dur - 6 && !(e.mv === "hookslam" && i === 1)) q = malMix(q, malStepPose(e, M.sq[i + 1]), malEase((e.mt - (dur - 6)) / 5));
+  return q;
+}
+// one step of the living parts: the wing beat, the tail following itself, the rope swinging after the hand
+function malAnimate(e, q, G0) {
+  const a = e.anim || (e.anim = { at: tm - 1, beat: R() * 6, ang: q.tail.slice(), px: e.x, py: e.y, hx: G0.butt[0], hy: G0.butt[1], sx: 0, sy: 0, vx: 0, vy: 0, wo: q.wo });
+  if (a.at === tm) return a;
+  a.at = tm;
+  const flying = e.alt > 6, mvx = Math.max(-8, Math.min(8, e.x - a.px)) * e.f, mvy = Math.max(-8, Math.min(8, e.y - a.py)); a.px = e.x; a.py = e.y;
+  a.beat += flying ? 0.2 : Math.abs(mvx) > 0.6 ? 0.15 : 0.08;
+  a.wo += ((flying ? 1 : q.wo) - a.wo) * 0.16;
+  const struck = e.mv && (MAL_HITS[e.mv] || []).includes(e.mi);
+  for (let i = 0; i < 10; i++) {
+    const aim = q.tail[i] + (struck ? 0 : Math.sin(a.beat * 1.3 - i * 0.55) * 0.05 * i * (flying ? 1.3 : 1));
+    let d = aim - a.ang[i]; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
+    a.ang[i] += d * (struck ? 1 : 0.5 - i * 0.03);
+  }
+  // the rope: a weight on a spring, kicked by every movement of hand and body
+  a.vx += (-(G0.butt[0] - a.hx) - mvx) * 0.55 - a.sx * 0.09; a.vy += (-(G0.butt[1] - a.hy) - mvy) * 0.3 - a.sy * 0.09; a.vx *= 0.82; a.vy *= 0.82;
+  a.sx = Math.max(-16, Math.min(16, a.sx + a.vx * 0.5)); a.sy = Math.max(-10, Math.min(10, a.sy + a.vy * 0.5)); a.hx = G0.butt[0]; a.hy = G0.butt[1];
+  return a;
+}
+function drawMalLive(e, y, flash) {
+  const q0 = malPoseNow(e), G1 = malGeo(q0), a = malAnimate(e, q0, G1), flying = e.alt > 6, down = e.stagger > 0;
+  const beat = Math.sin(a.beat), n = (v, s) => Math.round(v / s) * s;
+  const resting = !e.mv || e.mv === "fly" || e.mv === "guard";
+  const wf = down ? q0.wf : resting ? beat * (flying ? 0.95 : 0.35) : q0.wf + beat * 0.12;
+  const q = Object.assign({}, q0, { wo: n(a.wo, 0.1), wf: n(wf, 0.12), lean: n(q0.lean, 1), hd: n(q0.hd, 0.1), hy: n(q0.hy, 2), mo: n(q0.mo, 0.5),
+    na: q0.na.map(v => n(v, 0.14)), fa: q0.fa.map(v => n(v, 0.2)), nl: q0.nl.map(v => n(v, 0.14)), fl: q0.fl.map(v => n(v, 0.14)), sway: n(Math.sin(a.beat * 1.4) * 1.6 - a.sx * 0.1, 0.8) });
+  const G0 = malGeo(q);
+  // the rope and hook keep the exact reach of the pose
+  const bob = flying ? Math.cos(a.beat) * 2.4 : down ? 0 : n(Math.sin(a.beat * 1.1) * 0.8, 0.5) * (resting ? 1 : 0);
+  const wings = malLayer("MW" + [q.wo.toFixed(1), q.wf.toFixed(2), G0.bx.toFixed(1), Math.round(G0.shY)], c => malWings(c, q, G0));
+  const man = malLayer("MB" + [q.lean, q.hd.toFixed(1), q.hy, q.mo, q.air, q.fire, q.sway.toFixed(1), q.na.map(v => v.toFixed(2)), q.fa.map(v => v.toFixed(1)), q.nl.map(v => v.toFixed(2)), q.fl.map(v => v.toFixed(2))], c => malMan(c, q, G0));
+  const arm = malLayer("MH" + [G0.sh[0].toFixed(1), Math.round(G0.sh[1]), q.na.map(v => v.toFixed(2))], c => malNear(c, q, G0));
+  const T = [[G0.bx - 3, G0.hipY + 1]];
+  for (let i = 0; i < 10; i++) T.push([T[i][0] + Math.cos(a.ang[i]) * 6.5, Math.min(-1, T[i][1] + Math.sin(a.ang[i]) * 6.5)]);
+  X.save(); X.translate(e.x | 0, (y + bob) | 0); X.scale(e.f * MAL_K, MAL_K);
+  if (q0.rot) { X.translate(0, -8); X.rotate(q0.rot); X.translate(0, 8); }
+  blit(X, wings, -MAL_AX, -MAL_AY, flash);
+  X.lineCap = "round";
+  malTailDraw(X, T, a.ang[9], q0.glow);
+  blit(X, man, -MAL_AX, -MAL_AY, flash);
+  malRope(X, q0, G1, a.sx, a.sy);
+  blit(X, arm, -MAL_AX, -MAL_AY, flash);
+  malHookShape(X, G1.butt[0], G1.butt[1], q0.sa, Math.hypot(G1.head[0] - G1.butt[0], G1.head[1] - G1.butt[1]), q0.glow);
+  X.restore();
+}
 
 // ===== Spawn =====
 const malClamp = x => Math.max(40, Math.min(LW - 40, x));
@@ -186,7 +306,7 @@ const malAir = e => (e.alt || 0) > 4;
 function malInit(e) {
   const rf = e.bossTeam === "malacoda" ? 1 : 0;       // reinforcements are spawned with the team tag (see malSummon)
   Object.assign(e, { mal: 1, mv: 0, cmb: [], cn: 0, rec: 50, am: "idle", af: 0, alt: 0, fvy: 0, asp: 1, rf: rf || 0, ent: 0, gd: 0, gCd: 200, fcd: 260, dir: Math.random() < 0.5 ? 1 : -1, sw: 60, sum: 0, apT: 0, lc: "", sx: 0, ld: 0, sg: 0, bar: 0 });
-  e.w = 26; e.h = 54; e.sp *= 1.45;                  // fast and agile
+  e.w = 26; e.h = 60; e.sp *= 1.45;                  // fast and agile
   e.dm = Math.round(e.dm * 0.88);                   // a little gentler: his blows hurt 12% less
   if (!rf) { e.hp = e.mh = Math.round(e.mh * 0.88); e.bossName = "Malacoda"; }   // slightly less health than the other guardians
 }
@@ -194,12 +314,12 @@ function malInit(e) {
 // ===== Damage helpers =====
 function malBurn(e) {
   if (!(p.brn > 0)) say("Malacoda’s hellfire sets you burning!");
-  p.brn = MAL_BURN; p.brnD = Math.max(1, Math.round(malDm(e, 0.07)));
+  p.brn = MAL_BURN; p.brnD = Math.max(1, Math.round(malDm(e, 0.07))) * malDotCut(e);
   SFX.fire();
 }
 function malBleed(e) {
   if (!(p.bld > 0)) say("The barbed tail opens a bleeding wound!");
-  p.bld = MAL_BLD; p.bldD = Math.max(1, Math.round(malDm(e, 0.05)));
+  p.bld = MAL_BLD; p.bldD = Math.max(1, Math.round(malDm(e, 0.05))) * malDotCut(e);
 }
 function malStatusTick() {
   if (!(p.bld > 0)) return;
@@ -208,7 +328,7 @@ function malStatusTick() {
   if (p.bld % 30 === 0 && p.hp > 0) {
     const d = p.bldD || 2;
     if (p.hp - d <= 0) { p.inv = 0; p.parry = 0; hurt(d, 0, { np: 1, kb: 0, inv: 0 }); }
-    else { p.hp -= d; fx.push({ x: p.x + (R() - 0.5) * 8, y: p.y - 44, vx: 0, vy: -0.7, l: 26, c: "#d02030", t: "-" + d }); }
+    else { p.hp -= d; fx.push({ x: p.x + (R() - 0.5) * 8, y: p.y - 44, vx: 0, vy: -0.7, l: 26, c: "#d02030", t: "-" + +d.toFixed(1) }); }
   }
 }
 
@@ -216,7 +336,7 @@ function malStatusTick() {
 function malStrike(e, inRange, mult, o) {
   if (p.hp <= 0 || !inRange) return 0;
   const parried = p.parry > 0 && p.inv <= 0, hp0 = p.hp;
-  hurt(malDm(e, mult), Math.sign(p.x - e.x) || e.f, Object.assign({ nost: 1 }, o));
+  hurt(malDm(e, mult * MAL_MELEE), Math.sign(p.x - e.x) || e.f, Object.assign({ nost: 1 }, o));
   if (parried) {
     e.mv = 0; e.cmb = []; e.cn = 0; e.wu = 0; e.rec = 50;
     if (p.grab && p.grab.e === e) p.grab = null;
@@ -243,7 +363,7 @@ function malSlamHit(e) {
   const x = p.x;
   p.y = G; p.vy = 0; p.vx = 0;
   p.inv = 0; p.parry = 0;                              // the slam cannot be parried or rolled: Dante is already in the air in his grip
-  hurt(malDm(e, 1.6), e.f, { np: 1, kb: 0 });
+  hurt(malDm(e, e.rf ? 33 / 22.4 : 35 / 28), e.f, { np: 1, kb: 0 });   // slam on Normal: 35, the kin 33
   p.hs = Math.max(p.hs, 26);
   burst(x, G - 4, 16, MAL_C.dust); burst(x, G - 6, 8, MAL_C.fire);
   fx.push({ x, y: p.y - 56, vx: 0, vy: -0.8, l: 34, c: "#ffb060", t: "SLAMMED!" });
@@ -305,7 +425,7 @@ function malThrow(e) {
 function malFire(e) {
   SFX.fire();
   const hx = e.x + e.f * 18, hy = e.y - 34, tx = p.x, ty = p.y - 22, d = Math.max(1, Math.hypot(tx - hx, ty - hy)), v = 4.4;
-  pj.push({ x: hx, y: hy, vx: (tx - hx) / d * v, vy: (ty - hy) / d * v, dm: malDm(e, 0.32), l: 200, rw: 7, pk: "mfire", mb: 1, ge: e });
+  pj.push({ x: hx, y: hy, vx: (tx - hx) / d * v, vy: (ty - hy) / d * v, dm: malDm(e, 0.32), l: 200, rw: 7, pk: "mfire", mb: 1, ge: e, cut: malDotCut(e) });   // cut applies to Dante only, a reflected ball hits as before
   burst(hx, hy, 4, MAL_C.fire);
 }
 function malDrawFire(o) {
@@ -493,27 +613,6 @@ function malDeath(e) {
   pj = pj.filter(o => o.ge !== e);
   malDead.push({ x: e.x, alt: e.alt || 0, f: e.f, t: 0, vy: 0, rf: e.rf, parts: [] });
   SFX.roar(); hitstop = Math.max(hitstop, 6); sh = Math.max(sh, 8);
-}
-function stepMalDead() {
-  for (const z of malDead) {
-    z.t++;
-    if (z.alt > 0) { z.vy += 0.5; z.alt = Math.max(0, z.alt - z.vy); if (z.alt <= 0) { SFX.land(); sh = Math.max(sh, 8); burst(z.x, G - 4, 10, MAL_C.dust); } }
-    if (z.t === 40 || z.t === 70) { sh = Math.max(sh, 4); burst(z.x, G - 8, 8, MAL_C.fireD); }
-    if (z.t > 60 && z.t % 9 === 0 && z.t < 360) z.parts.push({ x: z.x + (R() - 0.5) * 30, y: G - 6, vx: (R() - 0.5) * 0.3, vy: -0.5 - R() * 0.6, l: 40, c: R() < 0.5 ? MAL_C.fire : MAL_C.fireD, s: 1 });
-    for (const q of z.parts) { q.x += q.vx; q.y += q.vy; q.l--; }
-    z.parts = z.parts.filter(q => q.l > 0);
-  }
-}
-function drawMalDead() {
-  for (const z of malDead) {
-    let pose = "stag", fi = 0;
-    if (z.alt > 0) pose = "fly"; else if (z.t > 36) pose = "dead";
-    const s = mkMal(pose, z.alt > 0 ? (z.t / 5 | 0) : fi);
-    X.fillStyle = "rgba(40,6,10,0.35)"; X.beginPath(); X.ellipse(z.x, G - 1, 22, 3, 0, 0, 7); X.fill();
-    dsMal(s, z.x, G - z.alt + (pose === "dead" ? 0 : 0), z.f, MAL_K);
-    for (const q of z.parts) { X.globalAlpha = Math.max(0, Math.min(1, q.l / 20)); X.fillStyle = q.c; X.fillRect(q.x | 0, q.y | 0, q.s, q.s); }
-    X.globalAlpha = 1;
-  }
 }
 
 // ===== Effects drawn with the boss =====

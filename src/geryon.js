@@ -47,7 +47,7 @@ function dsGer(s, x, y, f, k = GER_K, flash = 0) {
 // na/fa near and far arm [upper angle, forearm angle], cl claws spread, glow venom glow on the stinger, rot whole-body rotation (death), sl slump.
 const gerArc = (a, b, p = 1) => Array.from({ length: 9 }, (_, i) => a + (b - a) * Math.pow(i / 8, p));
 const GER_P = (() => {
-  const D = { hy: 48, wf: 0.3, ws: 0, lean: 0, hd: 0, mo: 0, na: [1.15, 0.95], fa: [2.0, 2.2], cl: 0.4, glow: 0, rot: 0, sl: 0, tail: gerArc(1.35, -1.0, 1.3) };
+  const D = { hy: 48, wf: 0.3, ws: 0, lean: 0, hd: 0, mo: 0, na: [1.15, 0.95], fa: [2.0, 2.2], cl: 0.4, glow: 0, rot: 0, sl: 0, lie: 0, tail: gerArc(1.35, -1.0, 1.3) };
   const F = (...a) => a.map(o => Object.assign({}, D, o));
   const HOV = gerArc(1.35, -1.0, 1.3), HOV2 = gerArc(1.4, -1.2, 1.2), HOV3 = gerArc(1.3, -0.8, 1.4);
   const GND = gerArc(1.45, 3.25, 0.55);      // coiled behind him on the floor
@@ -95,101 +95,211 @@ function gerTailPts(q) {
 // The stinger tip of a pose frame, in sprite units (used to place the strike so it lands where the telegraph says).
 function gerTip(pose, fr) { return gerTailPts(GER_P[pose][fr]).tip; }
 
-// One bat wing, drawn for the right-hand side (the left one is the same drawing mirrored). phi: bone angle (negative = up), S: size.
-function gerWing(c, ax, ay, phi, S) {
-  const C = GER_C, L1 = 30 * S, wx = ax + Math.cos(phi) * L1, wy = ay + Math.sin(phi) * L1;
-  const lens = [52, 54, 47, 35].map(v => v * S), off = [0, 0.5, 1.0, 1.5], tips = [];
-  for (let i = 0; i < 4; i++) { const a = phi + off[i]; tips.push([wx + Math.cos(a) * lens[i], wy + Math.sin(a) * lens[i]]); }
-  c.fillStyle = C.wd; c.beginPath(); c.moveTo(ax, ay + 2); c.lineTo(wx, wy);
-  for (let i = 0; i < 4; i++) {
-    c.lineTo(tips[i][0], tips[i][1]);
-    if (i < 3) { const mx = (tips[i][0] + tips[i + 1][0]) / 2, my = (tips[i][1] + tips[i + 1][1]) / 2; c.lineTo(mx + (wx - mx) * 0.28, my + (wy - my) * 0.28); }
+// ===== The drawing: three layers (wings · the serpent's tail · the man), so that each can move in its own time =====
+const GR = { w: "#8c1626", wm: "#b4202e", wd: "#3c0812", bone: "#e8aa8c", boned: "#a85048", sk: "#eab298", skd: "#bc7660", skl: "#f8d2b8",
+  fur: "#c87840", furd: "#94502a", furl: "#e09c5c", claw: "#f4d0b4", hair: "#e6b492", haird: "#b07c60", hairl: "#f8dcc0", eye: "#ffd45a",
+  t: "#8e1a28", tl: "#b4303a", td: "#4e0a14", band: "#e4a488", bandd: "#b06c5c" };
+const gerPg = (c, col, pts) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); };
+
+// One wing, drawn for the far side of x = 0: a thick arm up to a hooked wrist, long pale finger bones, ragged red sail between.
+function gerWing(c, ax, ay, wf, ws, S) {
+  const C = GR, lift = wf * (1 - ws), reach = 1 - 0.18 * ws;
+  const el = [ax + 22 * S * reach, ay - (12 + lift * 14) * S], wr = [ax + 40 * S * reach, ay - (30 + lift * 30) * S + ws * 14 * S];
+  const tipA = [wr[0] + 14 * S, wr[1] - 9 * S + ws * 10];
+  const fing = [[86, 6 + (-lift) * 12], [82, 34 - lift * 8], [60, 52 - lift * 16], [34, 46 - lift * 18]].map(([x, y], i) => [ax + x * S * (reach + ws * 0.04 * i), ay + (y - lift * (26 - i * 7)) * S]);
+  const scal = (p, q, k) => [(p[0] + q[0]) / 2 + (wr[0] - (p[0] + q[0]) / 2) * k, (p[1] + q[1]) / 2 + (wr[1] - (p[1] + q[1]) / 2) * k];
+  const sail = (col, sh) => {
+    const pts = [ax, ay + 2, el[0], el[1], wr[0], wr[1]];
+    for (let i = 0; i < 4; i++) {
+      const f = fing[i], g = fing[i + 1] || [ax + 6 * S, ay + 30 * S], m = scal(f, g, sh);
+      pts.push(f[0], f[1], (f[0] * 2 + m[0]) / 3 + 2 * S, (f[1] * 2 + m[1]) / 3 - 3 * S, (f[0] + m[0]) / 2 - 1 * S, (f[1] + m[1]) / 2 + 5 * S, m[0], m[1], (m[0] + g[0]) / 2 - 2 * S, (m[1] + g[1]) / 2 + 3 * S);
+    }
+    pts.push(ax + 2, ay + 26 * S);
+    gerPg(c, col, pts);
+  };
+  sail(C.w, 0.28);
+  gerPg(c, C.wm, [wr[0], wr[1] + 4, fing[1][0] - 3, fing[1][1] - 6, fing[2][0] - 1, fing[2][1] - 12, fing[2][0] - 10 * S, fing[2][1] - 6]);
+  gerPg(c, C.wd, [ax + 2, ay + 4, el[0], el[1] + 3, wr[0] - 2, wr[1] + 5, wr[0] + 2, wr[1] + 24 * S, el[0] + 4, el[1] + 20 * S, ax + 6, ay + 18 * S]);
+  for (let i = 0; i < 3; i++) {   // the finger bones, each a tapering double line with a pale edge
+    const f = fing[i], mx = (wr[0] + f[0]) / 2 + (2 - i) * 4 * S, my = (wr[1] + f[1]) / 2 - (8 - i * 2) * S;
+    c.strokeStyle = C.boned; c.lineWidth = 3.4 * S; c.beginPath(); c.moveTo(wr[0], wr[1]); c.quadraticCurveTo(mx, my, f[0], f[1]); c.stroke();
+    c.strokeStyle = C.bone; c.lineWidth = 1.8 * S; c.stroke();
   }
-  c.lineTo(ax + 1, ay + 34); c.closePath(); c.fill();
-  c.fillStyle = C.w; c.beginPath(); c.moveTo(ax + 1, ay + 4); c.lineTo(wx, wy + 1);
-  c.lineTo(tips[1][0], tips[1][1]); c.lineTo(tips[2][0], tips[2][1]); c.lineTo(ax + 2, ay + 28); c.closePath(); c.fill();
-  c.fillStyle = C.wm; c.beginPath(); c.moveTo(ax + 2, ay + 8); c.lineTo(wx - 2, wy + 6);
-  c.lineTo((tips[1][0] + wx) / 2, (tips[1][1] + wy) / 2 + 3); c.lineTo(ax + 3, ay + 24); c.closePath(); c.fill();
-  ln(c, ax, ay, wx, wy, 2.4, C.wb);
-  for (const t of tips) ln(c, wx, wy, t[0], t[1], 1.4, C.wb);
-  rc(c, C.claw, wx - 1, wy - 2, 2, 2);
+  gerPg(c, C.bone, [wr[0], wr[1] - 2, fing[0][0] - 4, fing[0][1] - 16 * S, fing[0][0] + 5 * S, fing[0][1] - 3, fing[0][0] - 2, fing[0][1] - 6, wr[0] + 10 * S, wr[1] + 6]);   // ragged leading fringe
+  c.strokeStyle = C.boned; c.lineWidth = 5.4 * S; c.beginPath(); c.moveTo(ax, ay); c.lineTo(el[0], el[1]); c.lineTo(wr[0], wr[1]); c.lineTo(tipA[0], tipA[1]); c.stroke();
+  c.strokeStyle = C.bone; c.lineWidth = 2.6 * S; c.beginPath(); c.moveTo(ax, ay - 1); c.lineTo(el[0], el[1] - 1); c.lineTo(wr[0], wr[1] - 1); c.lineTo(tipA[0], tipA[1]); c.stroke();
+  gerPg(c, C.bone, [tipA[0] - 2, tipA[1] - 1, tipA[0] + 7 * S, tipA[1] - 1, tipA[0] + 1, tipA[1] + 8 * S]);   // the hook
+  for (const t of [0.3, 0.62]) { const x = wr[0] + (tipA[0] - wr[0]) * t, y = wr[1] + (tipA[1] - wr[1]) * t; gerPg(c, C.bone, [x - 2, y, x + 1, y - 7 * S, x + 2, y]); }
+}
+function gerWings(c, q) {
+  const bx = q.lean * 0.5, shY = -q.hy - 22 + q.sl * 4, S = 0.92 * (q.wl ?? 1);
+  c.save(); c.translate(bx - 3, 0); c.scale(-1, 1); gerWing(c, 2, shY + 6, q.wf, q.ws, S * 0.96); c.restore();
+  gerWing(c, bx + 3, shY + 6, q.wf, q.ws, S);
 }
 
-function gerArm(c, sx, sy, ang, q, back) {
-  const C = GER_C, e = [sx + Math.cos(ang[0]) * 13, sy + Math.sin(ang[0]) * 13], h = [e[0] + Math.cos(ang[1]) * 13, e[1] + Math.sin(ang[1]) * 13];
-  ln(c, sx, sy, e[0], e[1], 5, back ? C.skd : C.sk);
-  ln(c, e[0], e[1], h[0], h[1], 5.4, back ? C.goldd : C.gold);                // gold bracer forearm
-  ln(c, e[0] + (h[0] - e[0]) * 0.15, e[1] + (h[1] - e[1]) * 0.15, e[0] + (h[0] - e[0]) * 0.8, e[1] + (h[1] - e[1]) * 0.8, 1.2, C.goldd);
-  c.fillStyle = back ? C.skd : C.sk; c.beginPath(); c.arc(h[0], h[1], 2.8, 0, 7); c.fill();
-  const n = 3, a0 = ang[1];
-  for (let i = 0; i < n; i++) {
-    const a = a0 + (i - 1) * (0.28 + q.cl * 0.18), L = 6 + q.cl * 5;
-    ln(c, h[0], h[1], h[0] + Math.cos(a) * L, h[1] + Math.sin(a) * L, 1.5, C.claw);
+// Where the tail runs for a pose: 25 points from the waist to the root of the sting, then its point. The last one is exactly
+// where the old nine-link chain ended, so reach and aim are unchanged.
+const GER_SEGS = 24;
+function gerSpine(q) {
+  const T = gerTailPts(q), P = T.pts, len = GER_LEN.reduce((a, b) => a + b, 0), out = [];
+  for (let k = 0; k <= GER_SEGS; k++) {
+    let d = len * k / GER_SEGS, i = 0;
+    while (i < 8 && d > GER_LEN[i]) d -= GER_LEN[i++];
+    const t = Math.min(1, d / GER_LEN[i]);
+    out.push([P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t]);
   }
-  return h;
+  return { pts: out, tip: T.tip, ang: T.ang };
 }
-
-function gerBody(c, q) {
-  const C = GER_C, hy = q.hy, bx = q.lean * 0.5, hipY = -hy, shY = hipY - 22 + q.sl * 4, hx = bx + 1.5 + q.lean * 0.25 + q.sl * 2, hyd = shY - 10 + q.sl * 4;
-  c.save();
-  if (q.gr) c.translate(0, -Math.max(0, Math.max(...gerTailPts(q).pts.map(v => v[1]))));   // grounded poses rest on the floor line
-  if (q.rot) { c.translate(0, -hy * 0.6); c.rotate(q.rot); c.translate(0, hy * 0.6); }
-  const S = 1;
-  // wings behind everything
-  const fwd = q.ws, ph = (-0.4 - 0.75 * q.wf) * (1 - fwd) + (-0.15) * fwd, WS = (1.0 + 0.2 * fwd) * (q.wl ?? 1);
-  gerWing(c, bx + 4, shY + 5, ph, WS);
-  c.save(); c.translate(bx - 1, 0); c.scale(-1, 1); gerWing(c, 5, shY + 5, ph, WS); c.restore();
-  // tail: the lower body
-  const T = gerTailPts(q);
-  for (let i = 0; i < 9; i++) {
-    const a = q.tail[i], p0 = T.pts[i], p1 = T.pts[i + 1], mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2, w = 11 - i * 0.85;
-    c.save(); c.translate(mx, my); c.rotate(a);
-    c.fillStyle = C.td; c.beginPath(); c.ellipse(0, 0.7, GER_LEN[i] / 2 + 1.8, w / 2, 0, 0, 7); c.fill();
-    c.fillStyle = i % 2 ? C.t1 : C.t2; c.beginPath(); c.ellipse(0, -0.4, GER_LEN[i] / 2 + 1.4, w / 2 - 0.9, 0, 0, 7); c.fill();
-    c.fillStyle = i % 2 ? C.t2 : C.t1; c.fillRect(-GER_LEN[i] / 2 + 1, -w / 2 + 1.2, GER_LEN[i] - 2.5, 1.2);
+// The tail, drawn link over link from the sting to the waist: dark red, a pale band round every third link.
+function gerTailDraw(c, pts, tip, glow) {
+  const C = GR, n = pts.length - 1;
+  const w = i => 17 * Math.pow(1 - i / (n + 4), 0.9) + 1.4;
+  for (let i = n - 1; i >= 0; i--) {
+    const a = pts[i], b = pts[i + 1], an = Math.atan2(b[1] - a[1], b[0] - a[0]), L = Math.hypot(b[0] - a[0], b[1] - a[1]), W = w(i), band = i % 4 === 1;
+    c.save(); c.translate(a[0], a[1]); c.rotate(an);
+    c.fillStyle = C.td; c.beginPath(); c.ellipse(L / 2, 0, L / 2 + 2.6, W / 2 + 0.9, 0, 0, 7); c.fill();
+    c.fillStyle = band ? C.band : C.t; c.beginPath(); c.ellipse(L / 2, 0, L / 2 + 2, W / 2, 0, 0, 7); c.fill();
+    gerPg(c, band ? C.bandd : C.td, [-1, W * 0.12, L + 1, W * 0.12, L, W * 0.48, 0, W * 0.48]);
+    gerPg(c, band ? C.hairl : C.tl, [0, -W * 0.36, L, -W * 0.34, L, -W * 0.12, 0, -W * 0.14]);
+    if (i < 9 && i % 2 === 0) gerPg(c, C.band, [-1, -W * 0.42, 2.4, -W * 0.46, L + 3, W * 0.34, L - 1, W * 0.44]);   // the slanting stripe round the thick of him
     c.restore();
   }
-  // stinger
-  { const e = T.pts[9], a = T.ang, sx = e[0], sy = e[1];
-    c.fillStyle = C.st; c.beginPath();
-    c.moveTo(sx + Math.cos(a + 1.57) * 3.2, sy + Math.sin(a + 1.57) * 3.2);
-    c.quadraticCurveTo(sx + Math.cos(a) * 8 + Math.cos(a - 0.9) * 3, sy + Math.sin(a) * 8 + Math.sin(a - 0.9) * 3, T.tip[0] + Math.cos(a - 1.1) * 2, T.tip[1] + Math.sin(a - 1.1) * 2);
-    c.quadraticCurveTo(sx + Math.cos(a) * 6, sy + Math.sin(a) * 6, sx + Math.cos(a - 1.57) * 3.2, sy + Math.sin(a - 1.57) * 3.2); c.fill();
-    c.fillStyle = q.glow ? C.venomLt : C.claw; c.beginPath(); c.arc(T.tip[0], T.tip[1], q.glow ? 2.4 : 1.2, 0, 7); c.fill();
-    if (q.glow) { c.globalAlpha = 0.45; c.fillStyle = C.venom; c.beginPath(); c.arc(T.tip[0], T.tip[1], 5, 0, 7); c.fill(); c.globalAlpha = 1; }
+  const e = pts[n], a = Math.atan2(tip[1] - e[1], tip[0] - e[0]), P = (d, s) => [e[0] + Math.cos(a) * d - Math.sin(a) * s, e[1] + Math.sin(a) * d + Math.cos(a) * s];
+  gerPg(c, C.td, [...P(-3, 4), ...P(5, 3.6), ...P(12, -1), ...P(9, -7), ...P(7, -2.4), ...P(0, -3.6)]);   // the hooked sting
+  gerPg(c, C.band, [...P(-1, 2.6), ...P(5, 2), ...P(10, -1.4), ...P(9, -5.4), ...P(6, -0.8), ...P(0, 0)]);
+  if (glow > 0) { c.globalAlpha = 0.5 * glow; c.fillStyle = GER_C.venom; c.beginPath(); c.arc(tip[0], tip[1], 6, 0, 7); c.fill(); c.globalAlpha = 1; c.fillStyle = GER_C.venomLt; c.beginPath(); c.arc(tip[0], tip[1], 2.2, 0, 7); c.fill(); }
+}
+
+// A furred arm: bare shoulder, a shaggy forearm, a great paw with pale claws.
+function gerArm(c, sx, sy, ang, q, back) {
+  const C = GR, e = [sx + Math.cos(ang[0]) * 14, sy + Math.sin(ang[0]) * 14], h = [e[0] + Math.cos(ang[1]) * 14, e[1] + Math.sin(ang[1]) * 14];
+  ln(c, sx, sy, e[0], e[1], 7, back ? C.skd : C.sk); ln(c, sx, sy - 1.4, e[0], e[1] - 1.4, 2, back ? C.sk : C.skl);
+  const fur = back ? C.furd : C.fur, a = ang[1], nx = -Math.sin(a), ny = Math.cos(a);
+  ln(c, e[0], e[1], h[0], h[1], 7.4, fur); ln(c, e[0], e[1] - 1.6, h[0], h[1] - 1.6, 2, back ? C.fur : C.furl);
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {   // tufts sweeping back toward the elbow
+    const t = i / 5, x = e[0] + (h[0] - e[0]) * t + nx * s * 3, y = e[1] + (h[1] - e[1]) * t + ny * s * 3;
+    gerPg(c, s > 0 ? C.furd : fur, [x - Math.cos(a) * 1.5, y - Math.sin(a) * 1.5, x + Math.cos(a) * 3, y + Math.sin(a) * 3, x - Math.cos(a) * 4.5 + nx * s * 3.6, y - Math.sin(a) * 4.5 + ny * s * 3.6]);
   }
-  // the humanoid half is drawn a little larger than the sprite grid so he reads as a giant
-  c.save(); c.translate(bx, hipY); c.scale(1.25, 1.25); c.translate(-bx, -hipY);
-  // far arm
-  gerArm(c, bx - 6, shY + 3, q.fa, q, 1);
-  // torso
-  pg(c, C.sk, bx - 9, shY, bx + 9, shY, bx + 7, shY + 9, bx + 5, hipY + 2, bx - 5, hipY + 2, bx - 7, shY + 9);
-  pg(c, C.skd, bx - 9, shY, bx - 4, shY, bx - 3, shY + 9, bx - 4, hipY + 2, bx - 5, hipY + 2, bx - 7, shY + 9);
-  ln(c, bx + 1, shY + 3, bx + 1, hipY - 2, 0.8, C.skd);
-  for (let i = 0; i < 3; i++) ln(c, bx - 3, shY + 10 + i * 3.2, bx + 5, shY + 10 + i * 3.2, 0.7, C.skd);
-  ln(c, bx - 7, shY + 6, bx + 7, shY + 6, 0.9, C.skl);
-  pg(c, C.t1, bx - 6, hipY - 1, bx + 6, hipY - 1, bx + 7, hipY + 4, bx - 7, hipY + 4);                // armoured waist joins the tail
-  ln(c, bx - 6, hipY + 1, bx + 6, hipY + 1, 1, C.t2);
-  // hair, head and beard
-  const sway = Math.sin(q.hd * 7) * 0.5;
-  pg(c, C.hair, hx - 3, hyd - 6, hx - 10, hyd - 2, hx - 17 + sway, shY + 8, hx - 13, shY + 18, hx - 7, shY + 12, hx - 3, hyd + 5);
-  pg(c, C.hairl, hx - 4, hyd - 5, hx - 9, hyd, hx - 12, shY + 6, hx - 7, hyd + 4);
-  ln(c, hx, hyd + 5, bx + 1, shY, 3.4, C.sk);
-  c.fillStyle = C.sk; c.beginPath(); c.ellipse(hx + 1, hyd, 5.2, 6, q.hd * 0.4, 0, 7); c.fill();
-  c.fillStyle = C.hair; c.beginPath(); c.ellipse(hx, hyd - 3.6, 5.6, 3.2, q.hd * 0.4, Math.PI, 7); c.fill();
-  pg(c, C.hair, hx - 3.6, hyd + 2, hx + 5, hyd + 2.5, hx + 5.2, hyd + 9, hx + 1.4, hyd + 15, hx - 2.6, hyd + 10);
-  pg(c, C.hairl, hx - 2, hyd + 3, hx + 3, hyd + 3, hx + 3, hyd + 8, hx, hyd + 12);
-  if (q.mo) { c.fillStyle = C.mouth; c.beginPath(); c.ellipse(hx + 3.2, hyd + 5, 2.2, 2.4 + q.mo, 0, 0, 7); c.fill(); rc(c, C.claw, hx + 2, hyd + 3.6, 2.4, 0.9); }
-  rc(c, C.eye, hx + 2.6, hyd - 1.6, 2.2, 1.3); ln(c, hx + 1.6, hyd - 2.8, hx + 5.4, hyd - 2.3, 0.9, C.hair);
-  // near arm
-  gerArm(c, bx + 7, shY + 3, q.na, q, 0);
+  c.fillStyle = fur; c.beginPath(); c.arc(h[0], h[1], 4.6, 0, 7); c.fill();
+  for (let i = 0; i < 4; i++) {
+    const g = a + (i - 1.5) * (0.24 + q.cl * 0.16), m = [h[0] + Math.cos(g) * 5.6, h[1] + Math.sin(g) * 5.6], L = 3.4 + q.cl * 4.4;
+    ln(c, h[0], h[1], m[0], m[1], 2.6, fur); ln(c, m[0], m[1], m[0] + Math.cos(g + 0.45) * L, m[1] + Math.sin(g + 0.45) * L, 1.6, C.claw);
+  }
+}
+
+// The man from the waist up: wild hair and long beard, a bare and muscled torso. q.tr trails hair, beard and arms; q.ph ripples them.
+function gerMan(c, q) {
+  const C = GR, bx = q.lean * 0.5, hipY = -q.hy, shY = hipY - 22 + q.sl * 4, hx = bx + 1.5 + q.lean * 0.25 + q.sl * 2, hyd = shY - 10 + q.sl * 4;
+  const tr = q.tr || 0, rp = k => Math.sin((q.ph || 0) + k) * 1.4;
+  c.save(); c.translate(bx, hipY); c.rotate(q.lie || 0); c.scale(1.25, 1.25); c.translate(-bx, -hipY);   // lie: the man tipped over at the waist
+  gerArm(c, bx - 8, shY + 4, [q.fa[0] + tr * 0.25, q.fa[1] + tr * 0.4], q, 1);
+  // hair streaming behind
+  gerPg(c, C.haird, [hx - 2, hyd - 7, hx - 9, hyd - 7, hx - 8, hyd - 3, hx - 16 - tr * 7, hyd - 3 + rp(0), hx - 11, hyd + 2, hx - 19 - tr * 9, hyd + 7 + rp(1), hx - 11, shY + 1, hx - 15 - tr * 8, shY + 11 + rp(2), hx - 7, shY + 5, hx - 3, hyd + 5]);
+  // torso: broad shoulders, ridged belly, narrowing into the serpent
+  gerPg(c, C.sk, [bx - 11, shY + 2, bx - 6, shY - 2, bx + 6, shY - 2, bx + 11, shY + 2, bx + 8, shY + 10, bx + 5, shY + 17, bx + 6, hipY + 3, bx - 6, hipY + 3, bx - 5, shY + 17, bx - 8, shY + 10]);
+  gerPg(c, C.skd, [bx - 11, shY + 2, bx - 7, shY + 3, bx - 3.4, shY + 12, bx - 3, hipY + 3, bx - 6, hipY + 3, bx - 5, shY + 17, bx - 8, shY + 10]);
+  gerPg(c, C.skl, [bx - 6.5, shY + 2.6, bx - 0.4, shY + 3.6, bx - 0.6, shY + 7.8, bx - 5, shY + 7]); gerPg(c, C.skl, [bx + 1.2, shY + 3.6, bx + 8.4, shY + 2.6, bx + 6.6, shY + 7, bx + 1.4, shY + 7.8]);
+  ln(c, bx - 7, shY + 8.6, bx - 0.4, shY + 9, 0.9, C.skd); ln(c, bx + 1.2, shY + 9, bx + 7.6, shY + 8.4, 0.9, C.skd); ln(c, bx + 0.4, shY + 3, bx + 0.4, hipY, 0.8, C.skd);
+  for (let i = 0; i < 3; i++) { ln(c, bx - 3, shY + 11.6 + i * 3.4, bx - 0.6, shY + 12 + i * 3.4, 0.8, C.skd); ln(c, bx + 1.4, shY + 12 + i * 3.4, bx + 4, shY + 11.6 + i * 3.4, 0.8, C.skd); rc(c, C.skl, bx + 1.4, shY + 10.2 + i * 3.4, 2.2, 1); }
+  gerPg(c, C.t, [bx - 6.4, hipY, bx - 2, hipY - 3, bx + 1, hipY + 1, bx + 6.4, hipY - 2, bx + 6, hipY + 5, bx - 6, hipY + 5]); ln(c, bx - 6, hipY + 3, bx + 6, hipY, 1.4, C.band);   // skin giving way to scale
+  // neck, head, the mane and the beard
+  ln(c, hx, hyd + 4, bx + 0.6, shY, 4.4, C.skd);
+  c.fillStyle = C.sk; c.beginPath(); c.ellipse(hx + 1, hyd, 4.8, 5.8, q.hd * 0.4, 0, 7); c.fill();
+  gerPg(c, C.hair, [hx - 6, hyd + 4, hx - 10 - tr * 3, hyd - 1 + rp(3), hx - 6, hyd - 2, hx - 9 - tr * 3, hyd - 8 + rp(4), hx - 3.6, hyd - 6, hx - 3, hyd - 11 + rp(5) * 0.5, hx + 0.6, hyd - 7.4, hx + 4, hyd - 10, hx + 4, hyd - 6, hx + 8, hyd - 6.4, hx + 5.4, hyd - 3, hx + 2, hyd - 4.4, hx - 1.4, hyd - 2.4, hx - 2.6, hyd + 2]);
+  ln(c, hx - 5, hyd - 4, hx + 1, hyd - 6.6, 1, C.hairl); ln(c, hx - 7, hyd, hx - 4, hyd - 3, 0.9, C.hairl);
+  gerPg(c, C.haird, [hx - 2.8, hyd + 2, hx + 3, hyd + 0.8, hx + 7.6, hyd + 2, hx + 8.4 - tr * 2, hyd + 10 + rp(1) * 0.6, hx + 5, hyd + 10, hx + 4.4 - tr * 4, hyd + 20 + rp(2), hx + 1.4, hyd + 13, hx - 1.6 - tr * 5, hyd + 16 + rp(3), hx - 3, hyd + 8]);
+  gerPg(c, C.hairl, [hx - 1.6, hyd + 2.4, hx + 3, hyd + 1.6, hx + 6.4, hyd + 2.4, hx + 7 - tr * 2, hyd + 9 + rp(1) * 0.6, hx + 4.4, hyd + 8.6, hx + 4 - tr * 4, hyd + 17 + rp(2), hx + 1.6, hyd + 11, hx - 0.6 - tr * 5, hyd + 14 + rp(3), hx - 1.6, hyd + 8]);
+  ln(c, hx + 2, hyd + 4, hx + 3 - tr * 3, hyd + 13, 0.9, C.haird); ln(c, hx + 4.6, hyd + 3.6, hx + 5.6 - tr, hyd + 8, 0.8, C.haird);
+  if (q.mo) { c.fillStyle = GER_C.mouth; c.beginPath(); c.ellipse(hx + 4, hyd + 3.8, 1.8, 1.4 + q.mo, 0, 0, 7); c.fill(); }
+  rc(c, GER_C.mouth, hx + 2.4, hyd - 1.6, 2.6, 1.6); rc(c, C.eye, hx + 3, hyd - 1.3, 1.5, 1); ln(c, hx + 1.4, hyd - 3, hx + 5.8, hyd - 2.2, 1.1, C.haird);
+  ln(c, hx + 5.4, hyd - 1, hx + 6.4, hyd + 1.8, 1, C.skd);
+  gerArm(c, bx + 8, shY + 4, [q.na[0] + tr * 0.25, q.na[1] + tr * 0.4], q, 0);
   c.restore();
+}
+const gerDrop = q => q.gr ? Math.max(0, Math.max(...gerTailPts(q).pts.map(v => v[1]))) : 0;   // grounded poses rest on the floor line
+// the whole of him at once: portraits, cutscenes, the death
+function gerBody(c, q) {
+  c.save(); c.translate(0, -gerDrop(q));
+  if (q.rot) { c.translate(0, -q.hy * 0.6); c.rotate(q.rot); c.translate(0, q.hy * 0.6); }
+  gerWings(c, q);
+  const S = gerSpine(q);
+  gerTailDraw(c, S.pts, S.tip, q.glow);
+  gerMan(c, q);
   c.restore();
 }
 
 function mkGer(pose, fr) {
   const tab = GER_P[pose] || GER_P.idle, n = tab.length, fi = (((fr | 0) % n) + n) % n, q = tab[fi];
   return gerSpr("GE" + pose + fi, c => gerBody(c, q));
+}
+
+// ===== In the fight: the same three layers, moved live =====
+// Kept drawings of wings and man, only the latest of them.
+const GER_LRU = [];
+function gerLayer(key, paint) { if (!SC[key]) { GER_LRU.push(key); if (GER_LRU.length > 220) delete SC[GER_LRU.shift()]; } return gerSpr(key, paint); }
+const gerEase = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+const gerMix = (a, b, u) => { const q = {}; for (const k in a) q[k] = Array.isArray(a[k]) ? a[k].map((v, i) => v + (b[k][i] - v) * u) : typeof a[k] === "number" && typeof b[k] === "number" ? a[k] + (b[k] - a[k]) * u : u < 0.5 ? a[k] : b[k]; return q; };
+const gerStepPose = sq => { const t = GER_P[sq[0]] || GER_P.idle; return t[(sq[2] ? 0 : sq[1]) % t.length]; };
+// The pose of this moment. In a move each step flows out of the one before; the step before a blow runs on into the blow,
+// so the claws and the sting are already there when the damage falls.
+function gerPoseNow(e) {
+  const M = e.mv && GER_M[e.mv];
+  if (!M || !M.sq[e.mi]) { const t = GER_P[e.am] || GER_P.idle; return t[(e.am === "idle" || e.am === "fly" ? 1 : e.af | 0) % t.length]; }
+  const i = e.mi, dur = Math.max(2, Math.round(M.fr[i] * e.asp * (e.chain && i < (M.hit || 0) ? 0.85 : 1)));
+  const cur = gerStepPose(M.sq[i]), prev = i ? gerStepPose(M.sq[i - 1]) : GER_P.idle[1];
+  const lunge = (e.mv === "sting" || e.mv === "slam") && i === 2;
+  const struck = e.mv === "claw" && (i === 3 || i === 6 || i === 9);   // the blow is already out: it was swung at the end of the step before
+  let q = struck ? cur : gerMix(prev, cur, gerEase(e.mt / (lunge ? dur - 1 : Math.min(dur, 12))));
+  if (e.mv === "claw" && (i === 2 || i === 5 || i === 8) && e.mt > dur - 6) q = gerMix(q, gerStepPose(M.sq[i + 1]), gerEase((e.mt - (dur - 6)) / 5));
+  return q;
+}
+// move the living parts along by one step: the wing beat, the lean of a turn or climb, and each link of the tail after the last
+function gerAnimate(e, q) {
+  const a = e.anim || (e.anim = { at: tm - 1, beat: 0, px: e.x, py: e.y, bank: 0, tr: 0, f: e.f, turn: 0, ang: null });
+  if (a.at === tm) return a;
+  a.at = tm;
+  const vx = Math.max(-6, Math.min(6, e.x - a.px)), vy = Math.max(-6, Math.min(6, e.y - a.py)); a.px = e.x; a.py = e.y;
+  const flying = !(e.stagger > 0) && !q.gr && (e.alt || 0) > 8, calm = !e.mv || e.mv === "rise";
+  a.beat += 0.12 + Math.min(0.08, Math.abs(vx) * 0.02 + Math.max(0, -vy) * 0.03);   // slow and heavy, harder when climbing
+  if (e.f !== a.f) { a.was = a.f; a.f = e.f; a.turn = 12; } else if (a.turn > 0) a.turn--;
+  const want = flying ? Math.max(-0.32, Math.min(0.32, vx * e.f * 0.055 + vy * 0.075)) : 0;
+  a.bank += (want - a.bank) * 0.09;
+  a.tr += (Math.max(-1, Math.min(1, vx * e.f * 0.3)) - a.tr) * 0.1;
+  const S = gerSpine(q).pts, lunge = (e.mv === "sting" || e.mv === "slam") && (e.mi === 2 || e.mi === 3);
+  const wave = flying && !lunge ? (calm ? 0.34 : 0.14) : 0;
+  if (!a.ang) a.ang = S.slice(1).map((p1, i) => Math.atan2(p1[1] - S[i][1], p1[0] - S[i][0]));
+  for (let i = 0; i < GER_SEGS; i++) {
+    const t = i / (GER_SEGS - 1), aim = Math.atan2(S[i + 1][1] - S[i][1], S[i + 1][0] - S[i][0]) + Math.sin(a.beat * 1.15 - i * 0.42) * wave * (0.25 + t)
+      - (flying && !lunge ? a.tr * 0.35 * t : 0) - vy * 0.035 * t * (flying && !lunge ? 1 : 0);
+    let d = aim - a.ang[i]; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
+    a.ang[i] += d * (lunge ? (e.mi === 3 ? 1 : Math.max(0.35, gerEase(e.mt / 4))) : 0.42 - 0.22 * t);   // the further down, the later it follows
+  }
+  return a;
+}
+function drawGerLive(e, y, flash) {
+  const q = gerPoseNow(e), a = gerAnimate(e, q), flying = !(e.stagger > 0) && !q.gr && (e.alt || 0) > 8, free = !e.mv || e.mv === "rise";
+  const wf = flying && free ? Math.sin(a.beat) * 0.9 : q.wf + (flying ? Math.sin(a.beat) * 0.12 : 0), bob = flying ? Math.cos(a.beat) * 2.6 * (free ? 1 : 0.35) : 0;
+  const n = (v, s) => Math.round(v / s) * s;
+  const W = Object.assign({}, GER_P.idle[0], { wf: n(wf, 0.12), ws: n(q.ws, 0.2), wl: n(q.wl ?? 1, 0.15), lean: n(q.lean, 3), hy: n(q.hy, 3), sl: n(q.sl, 0.5) });
+  const Q = Object.assign({}, q, { lean: n(q.lean, 2), hy: n(q.hy, 2), hd: n(q.hd, 0.1), mo: n(q.mo, 0.5), cl: n(q.cl, 0.25), sl: n(q.sl, 0.5),
+    na: q.na.map(v => n(v, 0.2)), fa: q.fa.map(v => n(v, 0.2)), tr: n(a.tr, 0.34), ph: (tm / 9 | 0) % 6 * 1.047 });
+  const wings = gerLayer("GW" + [W.wf.toFixed(2), W.ws.toFixed(1), W.wl.toFixed(2), W.lean, W.hy, W.sl], c => gerWings(c, W));
+  const man = gerLayer("GM" + [Q.lean, Q.hy, Q.hd.toFixed(1), Q.mo, Q.cl, Q.sl, Q.na.map(v => v.toFixed(1)), Q.fa.map(v => v.toFixed(1)), Q.tr.toFixed(2), Q.ph.toFixed(1)], c => gerMan(c, Q));
+  // the tail hangs from the live waist, link after link
+  const root = gerSpine(q).pts[0], pts = [root];
+  const step = GER_LEN.reduce((s, v) => s + v, 0) / GER_SEGS;
+  for (let i = 0; i < GER_SEGS; i++) pts.push([pts[i][0] + Math.cos(a.ang[i]) * step, pts[i][1] + Math.sin(a.ang[i]) * step]);
+  const end = a.ang[GER_SEGS - 1], tip = [pts[GER_SEGS][0] + Math.cos(end) * 9, pts[GER_SEGS][1] + Math.sin(end) * 9];
+  const one = (f, al) => {
+    X.save(); X.globalAlpha *= al; X.translate(e.x | 0, (y + bob) | 0); X.scale(f * GER_K, GER_K); X.translate(0, -gerDrop(q));
+    X.translate(0, -q.hy); X.rotate(a.bank + q.rot); X.translate(0, q.hy);
+    blit(X, wings, -GER_AX, -GER_AY, flash);
+    gerTailDraw(X, pts, tip, q.glow);
+    blit(X, man, -GER_AX, -GER_AY, flash);
+    X.restore();
+  };
+  if (a.turn > 0) one(a.was, a.turn / 12 * 0.7);   // turning about: one way fades as the other comes, nothing is squeezed
+  one(e.f, a.turn > 0 ? 1 - a.turn / 16 : 1);
 }
 
 // ===== Spawn and entrance =====
@@ -199,7 +309,7 @@ const gerAir = e => (e.alt || 0) > 4;          // anything off the floor is out 
 
 function gerInit(e) {
   Object.assign(e, {
-    ger: 1, w: 40, h: 84, mv: 0, cmb: [], cn: 0, rec: 40, am: "idle", af: 0, apT: 0, lc: "", lc2: "", alt: GER_FLY, fvy: 0, asp: 1,
+    ger: 1, w: 40, h: 96, mv: 0, cmb: [], cn: 0, rec: 40, am: "idle", af: 0, apT: 0, lc: "", lc2: "", alt: GER_FLY, fvy: 0, asp: 1,
     ent: 1, et: 0, ghost: 1, gCd: 0, gN: 0, ld: 0, sg: 0, gs: 0, tx: 0, whiff: 0, sx: 0, wv: 0, gp: 0
   });
   e.bossName = "Geryon";
@@ -464,37 +574,7 @@ function gerDeath(e) {
   SFX.roar(); hitstop = Math.max(hitstop, 6); sh = Math.max(sh, 8);
 }
 
-function stepGerDead() {
-  for (const z of gerDead) {
-    z.t++;
-    if (z.alt > 0) {
-      z.vy += 0.5; z.alt = Math.max(0, z.alt - z.vy); z.rot = Math.min(1.1, z.rot + 0.03);
-      if (z.alt <= 0) { z.land = z.t; SFX.land(); sh = Math.max(sh, 18); hitstop = Math.max(hitstop, 4); for (let i = 0; i < 26; i++) z.parts.push({ x: z.x + (R() - 0.5) * 60, y: G - 2, vx: (R() - 0.5) * 3.6, vy: -1 - R() * 2.6, l: 40 + R() * 40, c: R() < 0.3 ? GER_C.t1 : GER_C.dust, s: R() < 0.3 ? 2 : 1 }); }
-    } else {
-      const u = z.t - z.land;
-      if (u === 26) { SFX.land(); sh = Math.max(sh, 7); burst(z.x, G - 4, 8, GER_C.dust); }
-      if (u < 120 && u % 14 === 0) z.parts.push({ x: z.x + (R() - 0.5) * 50, y: G - 6, vx: (R() - 0.5) * 0.4, vy: -0.4 - R() * 0.5, l: 40, c: GER_C.venom, s: 1 });
-    }
-    for (const q of z.parts) { q.x += q.vx; q.y += q.vy; q.vy += 0.1; q.l--; if (q.y > G - 1 && q.vy > 0) { q.y = G - 1; q.vy = 0; q.vx *= 0.5; } }
-    z.parts = z.parts.filter(q => q.l > 0);
-  }
-}
 
-function drawGerDead() {
-  for (const z of gerDead) {
-    const k = GER_K;
-    if (z.alt > 0) {
-      const s = mkGer("fall", 0);
-      X.save(); X.translate(z.x | 0, (G - z.alt) | 0); X.rotate(-z.f * z.rot); dsGer(s, 0, 0, z.f, k); X.restore();
-    } else {
-      const u = z.t - z.land, tw = u < 26 ? Math.sin(u * 0.9) * 1.2 * (1 - u / 26) : 0;      // settles with a small bounce
-      X.fillStyle = "rgba(60,10,16,0.35)"; X.beginPath(); X.ellipse(z.x, G - 1, 40, 4, 0, 0, 7); X.fill();
-      dsGer(mkGer("dead", 0), z.x + z.f * -4, G - 1 + tw, z.f, k);
-    }
-    for (const q of z.parts) { X.globalAlpha = Math.max(0, Math.min(1, q.l / 25)); X.fillStyle = q.c; X.fillRect(q.x | 0, q.y | 0, q.s, q.s); }
-    X.globalAlpha = 1;
-  }
-}
 
 // ===== Effects drawn with the boss =====
 function gerFx(e, y) {

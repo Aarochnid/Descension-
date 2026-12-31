@@ -640,38 +640,13 @@ function antCancel(e) {
 }
 
 // ===== Death: his strength drains away, he drops to his knees, kneels a moment, then falls forward and dies =====
-const AN_D1 = 70, AN_D2 = 150, AN_D3 = 250, AN_D4 = 300;
+const AN_D1 = 60, AN_D2 = 104, AN_D3 = 128, AN_D4 = 180;   // knees hit · tries to rise · the ice starts · a statue
 function antDeath(e) {
   if (p.grab && p.grab.e === e) p.grab = null;
   pj = pj.filter(o => o.pk !== "adebris" && o.pk !== "ispike" && o.pk !== "awave");
   antDead.push({ x: e.x, f: e.f, t: 0 });
   e.y = G; hitstop = Math.max(hitstop, 6); sh = Math.max(sh, 10); SFX.roar();
   say("Antaeus's strength fails him...");
-}
-function stepAntDead() {
-  for (const z of antDead) {
-    z.t++;
-    if (z.t === AN_D1 + 20) { SFX.land(); sh = Math.max(sh, 14); burst(z.x, G - 4, 14, AN_C.dust); }   // the knees hit the ice
-    if (z.t > AN_D1 && z.t < AN_D2 && z.t % 50 === 0) { sh = Math.max(sh, 2); burst(z.x - z.f * 20, G - 40, 3, AN_C.dust); }
-    if (z.t === AN_D3) { SFX.land(); SFX.roar(); sh = Math.max(sh, 24); hitstop = Math.max(hitstop, 3); burst(z.x + z.f * 70, G - 6, 22, AN_C.dust); burst(z.x + z.f * 30, G - 20, 14, AN_C.iceHi); }
-    if (z.t > AN_D3 && z.t < AN_D3 + 120 && z.t % 12 === 0) fx.push({ x: z.x + z.f * (20 + R() * 80), y: G - 4, vx: 0, vy: -0.5, l: 40, c: AN_C.iceHi });
-  }
-}
-function drawAntDead() {
-  for (const z of antDead) {
-    const t = z.t;
-    if (t < AN_D2) {
-      const u = Math.min(1, t / AN_D1), fr = t < AN_D1 ? Math.min(2, (u * 3) | 0) : 0;
-      dsAnt(t < AN_D1 ? mkAnt("weak", fr) : mkAnt("kneel", (t / 40 | 0) & 1), z.x + (t < AN_D1 && (t & 4) ? 1 : 0), G, z.f);
-    } else if (t < AN_D3) {
-      dsAnt(mkAnt("bow", t < AN_D2 + 60 ? 0 : 1), z.x, G, z.f);
-    } else {
-      const u = Math.min(1, (t - AN_D3) / (AN_D4 - AN_D3)), a = Math.min(1.5, u * u * 1.5);
-      X.save(); X.translate(z.x + z.f * 12, G); X.rotate(z.f * a);
-      dsAnt(mkAnt("dead", 0), -z.f * 12, 0, z.f);
-      X.restore();
-    }
-  }
 }
 
 // ===== Effects =====
