@@ -19,93 +19,171 @@ const caeDm = (e, m) => e.dm * m;
 const caeSfx = (k, ...a) => { try { SFX[k] && SFX[k](...a); } catch (x) {} };
 
 // ---------- the sprite ----------
-function caePar(pose, fr) {
-  const T = Math.PI * 2;
-  switch (pose) {
-    case "idle": { const s = Math.sin(fr / 6 * T); return { bob: s * 0.8, legs: 0, lean: 0, hx: 9, hy: -31, a: 0.02, cape: s * 1.5, arm2: 0 }; }
-    case "walk": { const s = Math.sin(fr / 6 * T); return { bob: Math.abs(s) * -1.2, legs: s, lean: 1.5, hx: 9, hy: -31, a: 0.04, cape: -2 + s, arm2: -s * 0.6 }; }
-    case "run": { const s = Math.sin(fr / 6 * T); return { bob: Math.abs(s) * -2, legs: s * 1.5, lean: 5, hx: 12, hy: -29, a: 1.25, cape: -8 + s * 2, arm2: -s, run: 1, rot: 0.1 }; }
-    case "throw": return [  // raise, draw back, release, follow through
-      { bob: 0, lean: -1, hx: 7, hy: -52, a: -0.15, cape: -2 }, { bob: 0, lean: -4, hx: -4, hy: -50, a: -1.3, cape: -4 },
-      { bob: 0, lean: 6, hx: 16, hy: -42, a: 1.5, cape: -6, rot: 0.1 }, { bob: 0, lean: 7, hx: 20, hy: -38, a: 1.55, cape: -7, nosp: 1, rot: 0.12 }][fr] || { nosp: 1 };
-    case "empty": { const s = Math.sin(fr / 6 * T); return { bob: s * 0.8, lean: 0, hx: 14, hy: -34, a: 0, cape: s * 1.5, nosp: 1 }; }
-    case "catch": return [{ bob: 0, lean: 3, hx: 20, hy: -36, a: 1.5, cape: -5 }, { bob: 0, lean: 1, hx: 14, hy: -34, a: 0.9, cape: -2 }, { bob: 0, lean: 0, hx: 9, hy: -31, a: 0.02, cape: 0 }][fr] || { hx: 9, hy: -31, a: 0 };
-    case "lunge": return [  // a slow draw back, the thrust, the long reach, the pull
-      { bob: 2, lean: -5, hx: -6, hy: -27, a: 1.5, cape: -3, crouch: 3, rot: -0.1 }, { bob: 2, lean: -7, hx: -9, hy: -27, a: 1.5, cape: -2, crouch: 4, rot: -0.14 },
-      { bob: 0, lean: 8, hx: 24, hy: -28, a: 1.55, cape: -9, rot: 0.2 }, { bob: 0, lean: 6, hx: 28, hy: -28, a: 1.55, cape: -8, rot: 0.16 }][fr] || { hx: 9, hy: -31, a: 0 };
-    case "kick": return [{ bob: 0, lean: 2, hx: 26, hy: -28, a: 1.55, cape: -5, kick: 0.4 }, { bob: 0, lean: -2, hx: 26, hy: -28, a: 1.55, cape: -3, kick: 1 }, { bob: 0, lean: 0, hx: 16, hy: -30, a: 1.2, cape: -2, kick: 0.3 }][fr] || { hx: 9, hy: -31, a: 0 };
-    case "slash": return [  // the raise, then three strokes
-      { bob: 0, lean: -3, hx: 2, hy: -46, a: -0.9, cape: -3, rot: -0.06 }, { bob: 0, lean: 3, hx: 15, hy: -34, a: 1.9, cape: -6, rot: 0.1 },
-      { bob: 0, lean: 4, hx: 6, hy: -36, a: -1.6, cape: -7, rot: 0.1 }, { bob: 1, lean: 5, hx: 14, hy: -48, a: 2.6, cape: -8, rot: 0.16 }][fr] || { hx: 9, hy: -31, a: 0 };
-    case "slam": return [  // the spear lifted, then the butt driven into the ground
-      { bob: -1, lean: -1, hx: 7, hy: -60, a: 0.02, cape: -1 }, { bob: -2, lean: -2, hx: 7, hy: -68, a: -0.03, cape: 0 }, { bob: 2, lean: 3, hx: 9, hy: -29, a: 0.02, cape: -6, crouch: 2 },
-      { bob: 1, lean: 1, hx: 9, hy: -31, a: 0.02, cape: -3, crouch: 1 }][fr] || { hx: 9, hy: -31, a: 0 };
-    case "grab": return [{ bob: 0, lean: 3, hx: 18, hy: -34, a: 1.5, cape: -4, pin: 1 }, { bob: 0, lean: -3, hx: 6, hy: -56, a: 0.9, cape: -4, pin: 1 }, { bob: 0, lean: 4, hx: 18, hy: -40, a: 1.2, cape: -8, nosp: 0 }][fr] || { hx: 9, hy: -31, a: 0 };
-    case "butt": return [{ bob: 1, lean: -3, hx: 2, hy: -33, a: -1.55, cape: -2, crouch: 1, rot: -0.06 }, { bob: 0, lean: 7, hx: 22, hy: -31, a: -1.55, cape: -8, rot: 0.14 }][fr] || { hx: 9, hy: -31, a: 0 };   // the butt of the spear driven forward
-    case "hurt": return { bob: 1, lean: -6, hx: 4, hy: -30, a: -0.3, cape: 3, rot: -0.18 };
-    case "fallen": return [   // dying: down to his knees, then bent over, the empty hand reaching below the floor
-      { bob: 4, lean: 3, hx: 14, hy: -22, a: 0, cape: 2, crouch: 6, nosp: 1, bare: 1, legs: 0.3 }, { bob: 8, lean: 9, hx: 19, hy: -12, a: 0, cape: 1, crouch: 10, nosp: 1, bare: 1, legs: 0.5, rot: 0.14 },
-      { bob: 10, lean: 13, hx: 23, hy: -3, a: 0, cape: 0, crouch: 11, nosp: 1, bare: 1, legs: 0.6, rot: 0.3 }][fr];
-  }
-  return caePar("idle", 0);
-}
-function caeSpearDraw(c, hx, hy, a) {   // the grip is 40% along its length from the butt; a = 0 is straight up, positive leans forward
-  const dx = Math.sin(a), dy = -Math.cos(a), nx = -dy, ny = dx, bx = hx - dx * CAE_SP * 0.4, by = hy - dy * CAE_SP * 0.4, tx = bx + dx * CAE_SP, ty = by + dy * CAE_SP;
-  ln(c, bx, by, tx - dx * 12, ty - dy * 12, 1.8, CAE_C.wood);
-  for (const k of [0.04, 0.5, 0.58, 0.66, 0.8]) ln(c, bx + dx * CAE_SP * k - nx * 1.6, by + dy * CAE_SP * k - ny * 1.6, bx + dx * CAE_SP * k + nx * 1.6, by + dy * CAE_SP * k + ny * 1.6, 1.4, CAE_C.gold);
-  const hbx = tx - dx * 13, hby = ty - dy * 13;   // the leaf-shaped bronze head
-  c.fillStyle = CAE_C.lite; c.beginPath(); c.moveTo(hbx, hby); c.quadraticCurveTo(hbx + nx * 4.6 + dx * 4, hby + ny * 4.6 + dy * 4, tx, ty); c.quadraticCurveTo(hbx - nx * 4.6 + dx * 4, hby - ny * 4.6 + dy * 4, hbx, hby); c.fill();
-  c.fillStyle = CAE_C.bronze; c.beginPath(); c.moveTo(hbx, hby); c.lineTo(tx, ty); c.lineTo(hbx - nx * 2.2 + dx * 5, hby - ny * 2.2 + dy * 5); c.closePath(); c.fill();
-  c.fillStyle = CAE_C.gold; c.beginPath(); c.arc(hbx, hby, 1.6, 0, 7); c.fill();
-  c.fillStyle = CAE_C.skin; c.beginPath(); c.arc(hx, hy, 2.8, 0, 7); c.fill();   // the fist
-}
-function caePaint(c, pose, fr) {
-  const o = Object.assign({ bob: 0, legs: 0, lean: 0, cape: 0, arm2: 0, hx: 9, hy: -31, a: 0 }, caePar(pose, fr));
-  c.save();
-  if (o.rot) { c.translate(0, -24); c.rotate(o.rot); c.translate(0, 24); }
-  const lean = o.lean, cr = o.crouch || 0, by = o.bob || 0;
-  // the cape: red, tattered, behind him and streaming away
-  const cp = o.cape;
-  pg(c, CAE_C.dred, -6, -45 + by, 7, -45 + by, 8 + cp * 0.5, -22, 6 + cp, -8, 3 + cp, -12, 0 + cp * 1.1, -2, -4 + cp * 1.2, -9, -8 + cp * 1.3, -4, -12 + cp * 1.4, -14, -10 + cp * 0.4, -30);
-  pg(c, CAE_C.red, -5, -44 + by, 4, -44 + by, 6 + cp * 0.4, -22, 2 + cp * 0.9, -12, -2 + cp, -5, -7 + cp * 1.2, -13, -9 + cp * 0.3, -30);
-  // legs: greaves with a round plate at each knee
-  const L = o.legs, k = o.kick || 0;
-  const leg = (sx, ph, fwd) => {
-    const hx0 = sx * 3.4, kx = hx0 + ph * 5 + (fwd ? 0 : 0), ky = -13 + Math.max(0, -ph) * -4 + cr, fx = kx + ph * 3 + (fwd ? k * 20 : 0), fy = Math.min(0, -2 - Math.max(0, ph) * 5 + (fwd ? -k * 8 : 0));
-    ln(c, hx0, -24 + by, kx, ky, 4.6, CAE_C.skin); ln(c, kx, ky, fx, fy - 3, 4.4, CAE_C.bronze);
-    c.fillStyle = CAE_C.lite; c.beginPath(); c.arc(kx + 0.4, ky, 2.6, 0, 7); c.fill(); c.fillStyle = CAE_C.gold; c.beginPath(); c.arc(kx + 0.4, ky, 1, 0, 7); c.fill();
-    rc(c, CAE_C.dark, fx - 3, fy - 3, 8, 3.2);
+// After Aaron's picture: a gaunt man of bronze under a gold laurel, a long torn red cape, a spear taller than he is.
+// A pose is a set of numbers and a move is a list of key poses in time (steps of the game); every picture between two keys is painted, never stretched.
+// hx, hy: hip · ln: how far the shoulders lean past it · nd: the nod of his head · ax, ay: the hand on the spear · a: the way the spear points (0 up, positive forward)
+// g: where on the spear he holds it (0 butt, 1 tip) · sp: spear in hand · bx, by: the other hand · fx, fy, rx, ry: front and rear foot · fl: how the cape streams · ph: its waves · bare: no laurel
+const CAE_P0 = { hx: 0, hy: -30, ln: 0, nd: 0, ax: 12, ay: -40, a: 0, g: 40 / 78, sp: 1, bx: -9, by: -27, fx: 4, fy: 0, rx: -4, ry: 0, fl: 0.55, ph: 0, bare: 0 };
+const CAE_K = (() => {
+  const reach = { hx: 7, hy: -24, ln: 9, ax: 31, ay: -34, a: 1.57, g: 0.3, fx: 19, rx: -15, bx: -12, by: -33, fl: 1.2 };
+  const hold = { ax: 14, ay: -37, sp: 0 }, recoil = { hx: -1, hy: -28, ln: -6, ax: 10, ay: -36, a: -0.35, g: 0.45, bx: -14, by: -38, fx: 7, rx: -9, fl: -0.2, nd: -0.3 };
+  const low = { hx: 0, hy: -14, ln: 6, ax: 16, ay: -20, bx: -8, by: -13, fx: 9, rx: -14, fl: 0.1, nd: 0.4, sp: 0, bare: 1 };
+  return {   // [step, pose, how he gets there: "s" gathers speed (a stroke), "o" slows into it, otherwise eased at both ends]
+    throw: [[0, {}], [8, { ax: 6, ay: -58, a: 0.7, g: 0.45, ln: -1, bx: 5, by: -44 }], [16, { hx: -2, ln: -5, ax: -9, ay: -54, a: 1.4, g: 0.45, bx: 14, by: -49, fx: 9, rx: -8, fl: 0.5 }],
+      [20, { hx: 2, hy: -29, ln: 6, ax: 17, ay: -46, a: 1.5, g: 0.45, sp: 0, bx: -8, by: -38, fx: 12, rx: -9, fl: 0.9 }, "s"], [25, { hx: 4, hy: -27, ln: 10, ax: 20, ay: -34, a: 1.5, sp: 0, bx: -12, by: -36, fx: 13, rx: -10, fl: 1.1 }, "o"], [31, { hx: 3, hy: -28, ln: 7, ax: 18, ay: -31, sp: 0, bx: -10, by: -32, fx: 12, rx: -9, fl: 0.6 }], [46, hold]],
+    catch: [[0, { ln: 2, ax: 16, ay: -37, a: 1.5, g: 0.45, fl: 0.2 }], [5, { hx: -2, ln: -3, ax: 9, ay: -39, a: 1.15, g: 0.45, bx: -11, by: -31, rx: -7, fl: -0.1 }, "o"], [16, {}]],
+    blink: [[0, {}], [10, { hy: -25, ln: 4, ax: 9, ay: -34, g: 34 / 78, bx: 4, by: -38, fx: 6, rx: -6, fl: 1.3, nd: 0.3 }]],
+    lunge: [[0, {}], [14, { hx: -3, hy: -27, ln: -3, ax: -4, ay: -33, a: 1.5, g: 0.42, bx: 9, by: -36, fx: 8, rx: -9 }], [32, { hx: -6, hy: -24, ln: -4, ax: -11, ay: -31, a: 1.55, g: 0.42, bx: 12, by: -34, fx: 9, rx: -13, fl: 0.2 }],
+      [36, reach, "s"], [41, { ...reach, ax: 32, fl: 1 }], [47, { ...reach, hy: -26, ln: 6, ax: 27, a: 1.5, fx: 16, rx: -13, fl: 0.7 }], [62, {}]],
+    kick: [[0, reach], [5, { hx: 4, hy: -27, ln: 0, ax: 29, ay: -34, a: 1.57, g: 0.3, fx: 13, fy: -15, rx: -4, bx: -12, by: -38, fl: 0.7 }], [8, { hx: 6, hy: -28, ln: -7, ax: 27, ay: -34, a: 1.57, g: 0.3, fx: 31, fy: -22, rx: -5, bx: -16, by: -40, fl: 0.3 }, "s"], [12, { hx: 6, hy: -28, ln: -6, ax: 26, ay: -34, a: 1.55, g: 0.3, fx: 30, fy: -21, rx: -5, bx: -15, by: -38, fl: 0.3 }], [18, { hx: 3, hy: -29, ln: -1, ax: 19, ay: -36, a: 1.2, g: 0.36, fx: 13, fy: -6, rx: -4, fl: 0.4 }], [32, {}]],
+    slash: [[0, {}], [12, { ln: -2, ax: 5, ay: -54, a: -0.3, g: 0.44 }], [26, { hx: -3, ln: -5, ax: -2, ay: -57, a: -0.95, g: 0.36, bx: 9, by: -42, fx: 7, rx: -8, fl: 0.3 }], [36, { hx: -3, ln: -6, ax: -3, ay: -57, a: -1.15, g: 0.32, bx: 10, by: -42, fx: 7, rx: -8, fl: 0.3 }],
+      [40, { hx: 3, hy: -28, ln: 5, ax: 20, ay: -38, a: 1.4, g: 0.3, bx: -9, by: -34, fx: 13, rx: -10, fl: 1 }, "s"], [44, { hx: 4, hy: -26, ln: 8, ax: 17, ay: -29, a: 2.15, g: 0.3, bx: -11, by: -35, fx: 13, rx: -10, fl: 0.9 }, "o"], [56, { hx: 0, hy: -26, ln: 3, ax: 6, ay: -27, a: 2.45, g: 0.32, bx: 5, by: -32, fx: 10, rx: -9, fl: 0.4 }],
+      [60, { hx: 4, hy: -28, ln: 4, ax: 21, ay: -38, a: 1.45, g: 0.3, bx: -10, by: -33, fx: 14, rx: -11, fl: 1 }, "s"], [64, { hx: 2, ln: -1, ax: 14, ay: -54, a: 0.15, g: 0.32, bx: -10, by: -30, fx: 13, rx: -10, fl: 0.8 }, "o"], [76, { hx: -2, ln: -6, ax: 0, ay: -58, a: -1.25, g: 0.3, bx: 10, by: -44, fx: 9, rx: -9, fl: 0.3 }],
+      [80, { hx: 6, hy: -27, ln: 8, ax: 24, ay: -36, a: 1.5, g: 0.3, bx: -11, by: -34, fx: 17, rx: -14, fl: 1.2 }, "s"], [85, { hx: 7, hy: -24, ln: 11, ax: 21, ay: -26, a: 2, g: 0.3, bx: -13, by: -36, fx: 17, rx: -14, fl: 1 }, "o"], [91, { hx: 6, hy: -25, ln: 9, ax: 19, ay: -27, a: 1.9, g: 0.32, bx: -11, by: -33, fx: 16, rx: -13, fl: 0.6 }], [106, {}]],
+    slam: [[0, {}], [18, { ln: -1, ax: 9, ay: -58, g: 0.5 }], [34, { hx: -1, hy: -31, ln: -2, ax: 8, ay: -66, a: -0.02, g: 0.5, bx: -11, by: -38, fl: 0.15, nd: -0.25 }], [37, { hx: -1, hy: -31, ln: -2, ax: 8, ay: -67, a: -0.02, g: 0.5, bx: -11, by: -39, fl: 0.1, nd: -0.3 }],
+      [40, { hx: 1, hy: -24, ln: 5, ax: 13, ay: -35, g: 35 / 78, bx: -13, by: -30, fx: 9, rx: -10, fl: 1.2, nd: 0.4 }, "s"], [52, { hx: 1, hy: -24.6, ln: 4, ax: 13, ay: -35, g: 35 / 78, bx: -12, by: -28, fx: 9, rx: -10, fl: 0.7, nd: 0.35 }], [60, { hy: -28, ln: 1, ax: 12, ay: -39, g: 0.5, fx: 6, rx: -6 }]],
+    grab: [[0, { hx: 2, ln: 4, ax: 19, ay: -36, a: 1.5, g: 0.35, fx: 10, rx: -8, bx: 10, by: -37 }], [10, { hx: 1, hy: -28, ln: 2, ax: 12, ay: -44, a: 1.2, g: 0.35, fx: 10, rx: -8, bx: 7, by: -38 }], [20, { hx: -3, hy: -28, ln: -5, ax: -2, ay: -59, a: 0.2, g: 0.35, fx: 9, rx: -9, bx: 3, by: -45, fl: 0.1 }], [25, { hx: -4, hy: -26, ln: -9, ax: -13, ay: -50, a: -1.2, g: 0.35, fx: 9, rx: -10, bx: 5, by: -36, fl: -0.4 }, "s"], [32, { hx: -4, hy: -26, ln: -8, ax: -12, ay: -45, a: -1.35, g: 0.35, fx: 9, rx: -10, bx: 6, by: -33, fl: -0.1 }], [48, {}]],
+    butt: [[0, {}], [12, { ln: -3, ax: 1, ay: -38, a: -1.2, g: 0.5, fx: 6, rx: -7 }], [24, { hx: -4, hy: -28, ln: -5, ax: -8, ay: -36, a: -1.5, g: 0.55, bx: 10, by: -36, fx: 7, rx: -10 }], [28, { hx: 5, hy: -27, ln: 7, ax: 22, ay: -35, a: -1.56, g: 0.6, bx: -11, by: -33, fx: 16, rx: -12, fl: 1 }, "s"], [34, { hx: 5, hy: -27, ln: 6, ax: 22, ay: -35, a: -1.55, g: 0.6, bx: -10, by: -32, fx: 16, rx: -12, fl: 0.8 }], [43, { hx: 3, ln: 3, ax: 17, ay: -37, a: -1.1, g: 0.56, fx: 11, rx: -8, fl: 0.5 }], [58, {}]],
+    hurt: [[0, recoil], [6, { ...recoil, hx: -4, hy: -26, ln: -10, ax: 7, ay: -34, a: -0.65, bx: -17, by: -42, fl: -0.5, nd: -0.5 }, "o"], [17, { hx: -1, hy: -24, ln: 4, ax: 13, ay: -33, a: 0.12, g: 33 / 78, bx: -6, by: -23, fx: 7, rx: -9, fl: 0.7, nd: 0.5 }], [30, { hx: 0, hy: -25, ln: 5, ax: 13, ay: -34, a: 0.08, g: 34 / 78, bx: -4, by: -22, fx: 7, rx: -9, fl: 0.25, nd: 0.45 }]],
+    die: [[0, recoil], [8, { ...recoil, hx: -4, hy: -26, ln: -9, bx: -16, by: -41, fl: -0.5, nd: -0.5 }, "o"], [20, { hy: -28, ln: 3, ax: 12, ay: -36, g: 36 / 78, fl: 0.5, nd: 0.2 }], [25, { hy: -27, ln: 8, ax: 14, ay: -34, a: 0.1, g: 34 / 78, bx: -3, by: -34, fx: 7, rx: -7, fl: 0.7 }, "o"], [33, { hy: -27, ln: 2, ax: 12, ay: -35, g: 35 / 78, fx: 7, rx: -7 }],
+      [37, { hy: -26, ln: -7, ax: 9, ay: -36, a: -0.12, g: 36 / 78, bx: -14, by: -36, fx: 8, rx: -8, fl: -0.2, nd: -0.3 }, "o"], [45, { hy: -26, ln: 0, ax: 12, ay: -34, g: 34 / 78, fx: 8, rx: -8 }], [49, { hy: -25, ln: 9, ax: 14, ay: -32, a: 0.12, g: 32 / 78, bx: -2, by: -30, fx: 8, rx: -8, fl: 0.7, nd: 0.3 }, "o"], [57, { hy: -25, ln: 3, ax: 12, ay: -32, g: 32 / 78, fx: 8, rx: -8, nd: 0.3 }],
+      [61, { hy: -24, ln: -6, ax: 9, ay: -33, a: -0.15, g: 33 / 78, bx: -13, by: -32, fx: 9, rx: -9, fl: -0.2, nd: -0.2 }, "o"], [66, { hy: -23, ln: 0, ax: 13, ay: -29, sp: 0, bx: -9, by: -24, fx: 9, rx: -9, nd: 0.2 }], [73, { hy: -22, ln: 8, ax: 14, ay: -25, sp: 0, bx: -2, by: -24, fx: 9, rx: -10, fl: 0.6, nd: 0.4 }, "o"], [80, { hy: -21, ln: 5, ax: 14, ay: -22, sp: 0, bx: -6, by: -20, fx: 9, rx: -11, nd: 0.4, bare: 1 }],
+      [94, low, "s"], [100, { ...low, hy: -15, ln: 5 }, "o"], [118, { ...low, hy: -13, ln: 12, ax: 24, ay: -9, nd: 0.6 }], [146, { ...low, hy: -12, ln: 15, ax: 27, ay: -1.5, nd: 0.8 }]]
   };
-  leg(-1, -L, 0); leg(1, L, 1);
-  // the skirt of bronze straps
-  pg(c, CAE_C.dred, -8, -26 + by, 8, -26 + by, 9, -13, -9, -13);
-  for (let i = -3; i <= 3; i++) { const x = i * 2.5 + lean * 0.1; pg(c, CAE_C.bronze, x - 1.1, -26 + by, x + 1.1, -26 + by, x + 1, -13 + cr * 0.3, x, -11 + cr * 0.3, x - 1, -13 + cr * 0.3); rc(c, CAE_C.gold, x - 0.4, -22 + by, 0.8, 0.8); }
-  // the cuirass, a sculpted bronze chest
-  pg(c, CAE_C.bronze, -7 + lean * 0.4, -45 + by, 7 + lean * 0.4, -45 + by, 6 + lean * 0.1, -27 + by, -6, -27 + by);
-  pg(c, CAE_C.lite, -5 + lean * 0.4, -44 + by, 0 + lean * 0.4, -44 + by, 0, -28 + by, -4, -28 + by);
-  rc(c, CAE_C.dark, -0.4 + lean * 0.2, -43 + by, 0.8, 15); for (const y of [-39, -35, -31]) rc(c, CAE_C.dark, -5 + lean * 0.2, y + by, 10, 0.7);
-  rc(c, CAE_C.gold, -6, -27.5 + by, 12, 1.4);
-  // pauldrons: layered plates
-  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { c.fillStyle = i % 2 ? CAE_C.lite : CAE_C.bronze; c.beginPath(); c.ellipse(sx * 7.4 + lean * 0.4, -44 + by + i * 1.7, 4.4 - i * 0.4, 2.2, 0, 0, 7); c.fill(); }
-  // the off arm hangs; the spear arm reaches to the grip
-  const ax = 7.4 + lean * 0.4, ay = -43 + by;
-  ln(c, -ax, ay, -ax - 1 + o.arm2 * 3, -29 + by, 3.4, CAE_C.skin); c.fillStyle = CAE_C.skin; c.beginPath(); c.arc(-ax - 1 + o.arm2 * 3, -27.5 + by, 2.5, 0, 7); c.fill();
-  ln(c, ax, ay, o.hx, o.hy + by * 0.5, 3.6, CAE_C.skin); rc(c, CAE_C.bronze, (ax + o.hx) / 2 - 2, (ay + o.hy) / 2 - 1.4, 4, 3);
-  // the neck, the skull and its laurel
-  rc(c, CAE_C.shade, -2 + lean * 0.5, -48 + by, 4, 4);
-  const hx = lean * 0.6, hy = -52 + by;
-  c.fillStyle = CAE_C.bone; c.beginPath(); c.ellipse(hx, hy, 5, 5.6, 0, 0, 7); c.fill();
-  rc(c, CAE_C.shade, hx - 3.4, hy + 3.6, 6.8, 2.6); rc(c, CAE_C.void, hx - 3, hy - 1.4, 2.2, 2.6); rc(c, CAE_C.void, hx + 0.8, hy - 1.4, 2.2, 2.6); rc(c, CAE_C.void, hx - 0.5, hy + 1.8, 1, 1.6);
-  if (!o.bare) for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { c.fillStyle = CAE_C.gold; c.beginPath(); c.ellipse(hx + sx * (3.9 + i * 0.4), hy - 5.4 + i * 1.1, 1.5, 0.65, sx * (-0.9 + i * 0.3), 0, 7); c.fill(); }
-  c.fillStyle = CAE_C.gold; c.beginPath(); c.arc(-1.2 + lean * 0.4, -46.4 + by, 1.8, 0, 7); c.fill(); c.fillStyle = CAE_C.dark; c.beginPath(); c.arc(-1.2 + lean * 0.4, -46.4 + by, 0.8, 0, 7); c.fill();   // the brooch
-  if (!o.nosp) caeSpearDraw(c, o.hx, o.hy + by * 0.5, o.a); else { c.fillStyle = CAE_C.skin; c.beginPath(); c.arc(o.hx, o.hy + by * 0.5, 2.8, 0, 7); c.fill(); }
+})();
+const CAE_LOOP = { idle: 72, walk: 24, run: 24, empty: 72 };   // how long each of these takes to come round (walk and run count the ground he covers, not the time)
+const CAE_STRIDE = { walk: [20, 0.6, 4, -29.4], run: [26, 0.4, 9, -27.6] };   // length of a step · how much of it the foot is down · how high it is lifted · the hip
+const poseMix = (a, b, u) => { const o = {}; for (const k in b) o[k] = k === "sp" || k === "bare" ? b[k] : a[k] + (b[k] - a[k]) * u; return o; };
+function poseAt(K, base, t) {   // the pose of a move at a moment: between the two keys on either side of it
+  let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++;
+  const a = Object.assign({}, base, K[i][1]), n = K[i + 1]; if (!n) return a;
+  const u = Math.max(0, (t - K[i][0]) / (n[0] - K[i][0])), o = poseMix(a, Object.assign({}, base, n[1]), n[2] === "s" ? u * u : n[2] === "o" ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u));
+  o.sp = a.sp; o.bare = a.bare; return o;
+}
+function caeFoot(u, S, D, h) { u -= Math.floor(u); if (u < D) return [S * (0.5 - u / D), 0]; const v = (u - D) / (1 - D); return [S * (v * v * (3 - 2 * v) - 0.5), -h * Math.sin(v * Math.PI)]; }   // on the ground it goes back exactly as fast as he goes forward
+function caePar(pose, t) {
+  const L = CAE_LOOP[pose];
+  if (L) {
+    const w = t / L * Math.PI * 2, s = Math.sin(w), o = Object.assign({}, CAE_P0, { ph: w });
+    if (pose === "walk" || pose === "run") {
+      const run = pose === "run", [S, D, h, hy] = CAE_STRIDE[pose], F = caeFoot(t / L, S, D, h), B = caeFoot(t / L + 0.5, S, D, h);
+      Object.assign(o, { hy: hy + Math.cos(w * 2) * (run ? 1.2 : 0.5), fx: F[0] + 1, fy: F[1], rx: B[0] - 1, ry: B[1], ph: w });
+      return Object.assign(o, run ? { ln: 6, nd: 0.1, ax: 9 + s * 1.5, ay: -31 - Math.cos(w * 2), a: 1.36, g: 0.42, bx: -6 - s * 9, by: -33, fl: 1.1 } : { ln: 1, ax: 12 + s * 0.6, ay: -42 + Math.cos(w * 2) * 0.4, a: 0.05, g: 0.5, bx: -9 - s * 3, by: -27, fl: 0.75 });
+    }
+    Object.assign(o, { hy: -30 + s * 0.35, ln: s * 0.35, ay: -40 + s * 0.8, by: -27 + s * 0.6, fl: 0.55 + Math.sin(w - 0.9) * 0.08 }); o.g = -o.ay / CAE_SP;
+    return pose === "empty" ? Object.assign(o, { sp: 0, ax: 14, ay: -37 + s * 0.8 }) : o;
+  }
+  const o = poseAt(CAE_K[pose] || CAE_K.lunge, CAE_P0, t); o.ph = t * 0.17;
+  if (pose === "hurt" && t > 30) { const s = Math.sin((t - 30) / 48 * Math.PI * 2); o.ln += s * 0.9; o.hy += s * 0.5; o.by += s; }   // he hangs on his spear and gets his breath
+  return o;
+}
+const CAE_R = { r: ["#26070b", "#4d0f15", "#7a191e", "#9c272a", "#bb4038"], b: ["#261a13", "#4b3726", "#74583a", "#a58350", "#dcc08a"], s: ["#4a423d", "#8a7f77", "#b8aea4"], w: ["#2e221b", "#5a4636", "#7d644c"] };
+function caeLimb(c, a, b, l, bend, w, cols) {   // two bones from a to b; gives back the joint and the end
+  let dx = b[0] - a[0], dy = b[1] - a[1]; const d0 = Math.hypot(dx, dy) || 1, d = Math.min(d0, 2 * l - 0.2); dx /= d0; dy /= d0;
+  const h = Math.sqrt(Math.max(0, l * l - d * d / 4)) * bend, e = [a[0] + dx * d, a[1] + dy * d], j = [a[0] + dx * d / 2 - dy * h, a[1] + dy * d / 2 + dx * h];
+  lcBone(c, a[0], a[1], j[0], j[1], w, w * 0.82, cols); lcBone(c, j[0], j[1], e[0], e[1], w * 0.85, w * 0.62, cols);
+  return [j, e];
+}
+function caeSpearDraw(c, hx, hy, a, g = 0.4) {   // the hand holds it at g of its length; a = 0 is straight up, positive leans forward
+  const L = CAE_SP, B = CAE_R.b, W = CAE_R.w;
+  c.save(); c.translate(hx, hy); c.rotate(a); c.translate(0, L * g);   // now the butt is at 0 and the tip at -L
+  lcLine(c, [0, -4, 0, -L + 14], W[0], 2.3); lcLine(c, [0, -4, 0, -L + 14], W[1], 1.6); lcLine(c, [-0.4, -4, -0.4, -L + 14], W[2], 0.6);
+  lcPoly(c, [0, 0, -1.5, -4, 1.5, -4], B[3]); lcPoly(c, [-1.6, -3.8, 1.6, -3.8, 1.2, -5.6, -1.2, -5.6], B[2]); lcLine(c, [-1.8, -5.6, 1.8, -5.6], B[4], 0.8);   // the spike at the end
+  for (const [y, w] of [[-60, 1.7], [-62, 1.4], [-64, 1.8]]) lcLine(c, [-w, y, w, y], B[3], 1);
+  lcLine(c, [-2.6, -66, 2.6, -66], B[4], 1); lcLine(c, [0, -66, 0, -68.5], B[2], 2);
+  lcPoly(c, [-1.2, -67, -3, -70, 0, -L - 1, 3, -70, 1.2, -67], B[1]); lcPoly(c, [-0.8, -67.4, -2.4, -70, 0, -L - 0.4, 0, -67.4], "#cdbca6"); lcPoly(c, [0, -67.4, 0, -L - 0.4, 2.3, -70, 0.8, -67.4], B[2]); lcLine(c, [0, -67, 0, -L + 2], "#f0e4d0", 0.5);
   c.restore();
 }
-const caeSpr = (pose, fr) => mkSprite("CAE" + pose + fr, 160, 140, 80, 120, c => { caePaint(c, pose, fr); return [0, 0]; }, { hi: 1.12, lo: 0.74, out: [30, 14, 18], white: "rgba(255,240,220,0.8)" });
-const CAE_FR = { idle: 6, walk: 6, run: 6, throw: 4, empty: 6, catch: 3, lunge: 4, kick: 3, slash: 4, slam: 4, grab: 3, butt: 2, hurt: 1, fallen: 3 };
-function caeDrawAt(x, y, f, pose, fr, k = 1, al = 1) {
-  const s = caeSpr(pose, fr % CAE_FR[pose]);
-  X.save(); if (al < 1) X.globalAlpha *= al; X.translate(x | 0, y | 0); X.scale(f * k, k); blit(X, s, -80, -120, 0); X.restore();
+function caeCape(c, S, o) {   // from the shoulders to the ground and away behind him, torn along the whole hem
+  const R4 = CAE_R.r, n = 11, fl = o.fl, len = -S[1] - 3, hem = [], wv = (i, k) => Math.sin(o.ph - i * 0.55 + k) * (0.6 + Math.abs(fl) * 1.2) * (0.3 + i / n);
+  for (let i = 0; i <= n; i++) {   // the hem from front (0) to back (n)
+    const u = i / n, out = fl * (3 + 33 * Math.pow(u, 1.5)), x = S[0] + 7 - u * 17 - out - (S[0] - o.hx) * 0.5 * (1 - u), y = S[1] + len * (1 - Math.abs(fl) * 0.3 * u * u) - Math.max(0, fl - 0.5) * u * 13;
+    hem.push([x + wv(i, 0) * 0.6, Math.min(-0.5, y + wv(i, 1.3))]);
+  }
+  const top = u => [S[0] + 7.5 - u * 17, S[1] - 1 + u * 1.5], sheet = (from, to, col, tear, sh) => {   // a piece of it with teeth along the hem
+    const P = [...top(from / n), ...top(to / n)];
+    for (let i = to; i >= from; i--) {
+      const [x, y] = hem[i], [x2, y2] = hem[Math.max(from, i - 1)], t = tear * (0.5 + (i * 7 % 5) / 3), bx = x - S[0], by = y - S[1], d = Math.hypot(bx, by) || 1;
+      P.push(x, Math.min(-0.2, y + sh)); if (i > from) P.push((x + x2) / 2 - bx / d * t, (y + y2) / 2 - by / d * t + sh);
+    }
+    lcPoly(c, P, col);
+  };
+  sheet(0, n, R4[0], 6, 0); sheet(0, 6, R4[1], 9, -1.5); sheet(3, n, R4[1], 7, -1); sheet(5, n, R4[2], 9, -2);
+  for (const [i, k, w, col] of [[1, 0.9, 1.6, R4[2]], [3, 0.82, 1.2, R4[2]], [5, 0.9, 1.6, R4[3]], [6, 0.7, 1.1, R4[1]], [7, 0.93, 1.9, R4[3]], [8, 0.75, 1, R4[1]], [9, 0.95, 1.8, R4[3]], [10, 0.86, 1.2, R4[4]], [n, 0.93, 1.2, R4[3]]]) {   // the folds
+    const [x0, y0] = top(i / n), [x, y] = hem[i], mx = (x0 + x) / 2 + fl * 3.4 * (i / n), my = (y0 + y) / 2 + 2;
+    lcPoly(c, [x0 - w * 0.4, y0, mx - w * 0.6, my, x0 + (x - x0) * k, y0 + (y - y0) * k, mx + w * 0.6, my, x0 + w * 0.4, y0], col);
+  }
+}
+function caePaint(c, o) {
+  const B = CAE_R.b, K = CAE_R.s, R4 = CAE_R.r, H = [o.hx, o.hy], S = [o.hx + o.ln, o.hy - 20.5 + Math.abs(o.ln) * 0.22], dx = S[0] - H[0], at = (x, k) => [H[0] + x + dx * k, H[1] + (S[1] - H[1]) * k];   // k: 0 the belt, 1 the shoulders
+  c.save(); c.beginPath(); c.rect(-110, -150, 230, 150.6); c.clip();
+  caeCape(c, S, o);
+  // the arm on the side of the cape
+  const off = caeLimb(c, [S[0] - 6.4, S[1] + 2.6], [o.bx, o.by], 11.2, 1, 2.1, K); lcBone(c, off[0][0], off[0][1], off[1][0], off[1][1], 2, 1.7, [K[0], K[0], K[1]]);
+  { const [x, y] = off[1]; lcDot(c, x, y + 0.6, 2.1, K[1]); for (let i = -1; i < 2; i++) lcLine(c, [x + i * 1.2, y + 1, x + i * 1.1 + 0.3, y + 3.6 - Math.abs(i) * 0.6], i ? K[1] : K[2], 1); }
+  // the legs: bare thigh, a round plate at the knee, a bronze greave, a sandal
+  const leg = (sx, fx, fy, near) => {
+    const cols = near ? K : [K[0], "#6a6058", K[1]], M = near ? B : [B[0], B[1], B[2]].concat([B[2], B[3]]), h = [H[0] + sx, H[1] + 3], an = [fx, fy - 3], [k, e] = caeLimb(c, h, an, Math.max(12.35, Math.hypot(an[0] - h[0], an[1] - h[1]) / 2 + 0.1), -1, 2.9, cols), q = [e[0] - k[0], e[1] - k[1]], l = Math.hypot(q[0], q[1]) || 1, nx = -q[1] / l, ny = q[0] / l;
+    const pt = (u, w) => [k[0] + q[0] * u + nx * w, k[1] + q[1] * u + ny * w];
+    lcPoly(c, [...pt(-0.05, 2.7), ...pt(0.4, 3), ...pt(1.02, 1.7), ...pt(1.02, -1.7), ...pt(0.4, -2.8), ...pt(-0.05, -2.7)], M[1]); lcPoly(c, [...pt(0, 0.4), ...pt(0.4, 0.7), ...pt(1, 0.3), ...pt(1, -1.4), ...pt(0.4, -2.3), ...pt(0, -2.1)], M[2]);
+    lcLine(c, [...pt(0.1, -0.7), ...pt(0.94, -0.5)], M[4] || M[3], 0.8); lcLine(c, [...pt(0.28, 2.3), ...pt(0.36, -2.3)], M[3], 0.6); lcLine(c, [...pt(0.98, 1.9), ...pt(0.98, -1.9)], M[3], 0.9);
+    lcDot(c, k[0], k[1], 3.3, M[0]); lcDot(c, k[0], k[1], 2.8, M[2]); lcDot(c, k[0] + 0.2, k[1] - 0.3, 1.8, M[3]); lcDot(c, k[0] + 0.3, k[1] - 0.4, 0.8, M[4] || M[3]);
+    c.save(); c.translate(e[0], e[1] + 3); c.rotate(fy < -1 ? Math.min(0.6, -fy * 0.05) * (fx < H[0] ? 1 : -0.6) : 0);   // the foot hangs when it is in the air
+    lcPoly(c, [-2.6, -3, 1.6, -3.2, 3.4, -1.8, 6, -1.2, 6.2, 0.4, -3, 0.4], M[0]); lcPoly(c, [-2, -2.8, 1.4, -3, 3, -1.6, 0, -1.2, -2.2, -1.2], M[2]); lcLine(c, [2.6, -1, 5.6, -0.7], cols[2], 1.1); lcLine(c, [0.8, -2.6, 1.6, -0.4], M[3], 0.6); c.restore();
+  };
+  leg(-2.6, o.rx, o.ry, 0); leg(2.6, o.fx, o.fy, 1);
+  // the tunic, and over it the long straps of bronze: each hangs from the belt and swings on its own
+  const sw = -o.fl * 2.4 + dx * -0.12, drop = Math.min(12.4, -H[1] - 1), wav = i => Math.sin(o.ph * 1 + i * 1.1) * 0.35;
+  lcPoly(c, [...at(-6.4, 0.06), ...at(6.4, 0.06), H[0] + 8 + sw * 0.6, H[1] + drop * 0.78, H[0] + 3 + sw, H[1] + drop * 0.88, H[0] - 2 + sw, H[1] + drop * 0.76, H[0] - 8.4 + sw, H[1] + drop * 0.86], R4[0]);
+  lcPoly(c, [...at(-3, 0.05), ...at(5, 0.05), H[0] + 6 + sw * 0.6, H[1] + drop * 0.7, H[0] + 1 + sw, H[1] + drop * 0.76, H[0] - 3 + sw, H[1] + drop * 0.68], R4[1]);
+  for (const [i, l] of [[-3, 0.84], [3, 0.84], [-2, 0.98], [2, 0.94], [-1, 0.9], [1, 0.9], [0, 1]]) {
+    const x0 = H[0] + i * 1.95, y0 = H[1] - 0.4 + Math.abs(i) * -0.1, x1 = H[0] + i * 2.75 + sw * (0.75 - i * 0.05) + wav(i), y1 = H[1] + drop * l;
+    lcBone(c, x0, y0, x1, y1, 0.9, 1.25, [B[0], i % 2 ? B[1] : B[2], i % 2 ? B[2] : B[3]]); lcDot(c, x1, y1, 1.6, B[1]); lcDot(c, x1, y1, 1.15, B[3]); lcDot(c, x1, y1 - 0.2, 0.5, B[4]);
+    for (const u of [0.3, 0.55, 0.78]) lcDot(c, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 0.42, B[4]);
+  }
+  // the cuirass, worked into the shape of a man
+  lcPoly(c, [...at(-7, 0.95), ...at(7, 0.95), ...at(7.2, 0.62), ...at(5.6, 0.3), ...at(6.2, 0), ...at(0, -0.09), ...at(-6.2, 0), ...at(-5.6, 0.3), ...at(-7.2, 0.62)], B[1]);
+  lcPoly(c, [...at(-5, 0.9), ...at(-0.5, 0.88), ...at(-0.5, 0.6), ...at(-3.4, 0.54), ...at(-6, 0.66)], B[2]); lcPoly(c, [...at(0.5, 0.88), ...at(5.6, 0.9), ...at(6.4, 0.66), ...at(3.6, 0.54), ...at(0.5, 0.6)], B[2]);
+  lcPoly(c, [...at(1.4, 0.86), ...at(5, 0.86), ...at(5.4, 0.72), ...at(2, 0.68)], B[3]); lcPoly(c, [...at(-4.4, 0.84), ...at(-1.6, 0.84), ...at(-1.8, 0.72), ...at(-4.6, 0.72)], B[3]);
+  for (const k of [0.46, 0.32, 0.19]) for (const s of [-1, 1]) { lcPoly(c, [...at(s * 0.5, k + 0.05), ...at(s * 3.3, k + 0.04), ...at(s * 3, k - 0.06), ...at(s * 0.5, k - 0.06)], B[2]); lcLine(c, [...at(s * 0.8, k + 0.035), ...at(s * 2.8, k + 0.03)], B[3], 0.7); }
+  lcLine(c, [...at(0, 0.86), ...at(0, 0.08)], B[0], 0.8); lcLine(c, [...at(-6, 0.56), ...at(-2.4, 0.5), ...at(0, 0.55), ...at(2.4, 0.5), ...at(6, 0.56)], B[0], 0.8); for (const k of [0.7, 0.4, 0.26]) lcDot(c, ...at(0, k), 0.75, B[4]);
+  lcLine(c, [...at(-6.4, 0.03), ...at(-3, -0.03), ...at(0, -0.08), ...at(3, -0.03), ...at(6.4, 0.03)], B[3], 1.5); lcLine(c, [...at(-6, 0.05), ...at(0, -0.06), ...at(6, 0.05)], B[4], 0.6);
+  // neck and head: a small gaunt face, all in shadow under the brow
+  c.save(); c.translate(S[0] + o.ln * 0.1, S[1] - 0.5); c.rotate(o.nd * 0.55 + o.ln * 0.012);
+  lcPoly(c, [-2.8, 1.4, -1.5, -4.2, 1.7, -4.2, 2.9, 1.4], K[0]); lcLine(c, [0.9, -3.6, 1.5, 0.6], K[1], 0.8); lcLine(c, [-1, -3, -0.6, 0.4], "#6a6058", 0.7);
+  lcPoly(c, [-2.3, -8.6, -1.2, -10.2, 1.4, -10.2, 2.7, -8.4, 2.6, -5.4, 1.4, -3, -0.4, -3, -2, -5.2], "#3a322e"); lcPoly(c, [-2.3, -8.4, -1.1, -10.2, 1.4, -10.2, 2.7, -8.2, 2.7, -6.9, 1.5, -6.6, 0.9, -5.2, 0.2, -6.6, -1.8, -6.6], K[2]); lcLine(c, [-1.6, -7, 0, -6.8], K[0], 0.7); lcLine(c, [1.2, -6.8, 2.5, -7], K[0], 0.7); lcLine(c, [2, -5.2, 1.2, -3.6], K[1], 0.7);
+  if (!o.bare) {   // two sprays of gold leaves, from the temples up past the crown of his head
+    lcLine(c, [-2.6, -7.4, -1.4, -8.6, 1.6, -8.6, 2.9, -7.4], B[3], 0.7);
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const u = i / 5, x = 0.2 + s * (2.5 + Math.sin(u * 2.5 + 0.3) * 1.5), y = -5.9 - u * 3.5;
+      for (const [k, col] of [[0, B[2]], [1, i % 2 ? B[4] : B[3]]]) { c.save(); c.translate(x, y); c.rotate(s * ((k ? 0.7 : 1.35) - u * 0.45)); c.fillStyle = col; c.beginPath(); c.ellipse(0, -1, 0.55, 1.25, 0, 0, 7); c.fill(); c.restore(); }
+    }
+  }
+  c.restore();
+  // the plates on the shoulder of the spear arm, then the cape gathered across his chest under the round clasp
+  const sh = [S[0] + 6.6, S[1] + 2.4], arm = caeLimb(c, sh, [o.ax, o.ay], Math.max(11.4, Math.hypot(o.ax - sh[0], o.ay - sh[1]) / 2 + 0.1), 1, 2.4, K);
+  { const [k, e] = arm, d = Math.atan2(k[1] - sh[1], k[0] - sh[0]); c.save(); c.translate(sh[0], sh[1]); c.rotate(d - Math.PI / 2); for (const x of [-2, 0, 2]) { lcBone(c, x * 0.8, -1, x * 1.15, 6.4 - Math.abs(x) * 0.4, 1.1, 1.2, [B[0], x ? B[2] : B[1], B[3]]); lcDot(c, x * 1.15, 6.4 - Math.abs(x) * 0.4, 0.6, B[4]); } c.restore(); lcBone(c, k[0] + (e[0] - k[0]) * 0.35, k[1] + (e[1] - k[1]) * 0.35, k[0] + (e[0] - k[0]) * 0.8, k[1] + (e[1] - k[1]) * 0.8, 2.3, 1.9, [B[0], B[1], B[2]]); }
+  lcPoly(c, [S[0] + 9, S[1] + 3.4, S[0] + 7.6, S[1] - 0.8, S[0] + 3, S[1] - 2.2, S[0] - 3, S[1] - 2.8, S[0] - 8, S[1] - 1, S[0] - 11, S[1] + 4, ...at(-9.6 - o.fl * 2, 0.5), ...at(-5.4, 0.62), ...at(-0.6, 0.82), ...at(4, 0.86), ...at(8, 0.78)], R4[2]);
+  lcPoly(c, [S[0] - 11, S[1] + 4, ...at(-9.6 - o.fl * 2, 0.5), ...at(-5.4, 0.62), ...at(-8, 0.8)], R4[1]);
+  for (const [k, col] of [[0, R4[3]], [1, R4[1]], [2, R4[3]], [3, R4[4]]]) lcLine(c, [S[0] + 3.4, S[1] + 1.4 + k * 0.5, S[0] - 3, S[1] - 1 + k * 1.7, S[0] - 9 - k * 0.2, S[1] + 1.4 + k * 2.1], col, k % 2 ? 0.7 : 1); lcLine(c, [S[0] + 4, S[1] + 0.8, S[0] + 8.4, S[1] + 2.6], R4[3], 1);
+  lcDot(c, S[0] + 3.6, S[1] + 1.4, 2.7, B[0]); lcDot(c, S[0] + 3.6, S[1] + 1.4, 2.3, B[3]); lcDot(c, S[0] + 3.6, S[1] + 1.4, 1.3, B[1]); lcDot(c, S[0] + 3.4, S[1] + 1.1, 0.8, B[4]);
+  // the spear, and the fist closed on it
+  const h = arm[1]; if (o.sp) caeSpearDraw(c, h[0], h[1], o.a, o.g);
+  lcDot(c, h[0], h[1], 2.3, K[0]); lcDot(c, h[0] + 0.1, h[1] - 0.1, 1.9, K[1]); for (let i = 0; i < 3; i++) lcLine(c, [h[0] - 1.2, h[1] - 1.3 + i * 1.2, h[0] + 1.5, h[1] - 1.1 + i * 1.2], K[2], 0.7);
+  c.restore();
+}
+const CAE_AX = 95, CAE_AY = 132, CAE_LOOK = { hi: 1.16, lo: 0.7, out: [18, 9, 10], white: "rgba(255,240,220,0.8)" };
+const caeArt = (key, o) => mkSprite(key, 200, 136, CAE_AX, CAE_AY, c => { caePaint(c, o); return [0, 0]; }, CAE_LOOK);
+const caeFr = (pose, t) => { const L = CAE_LOOP[pose], n = pose === "idle" || pose === "empty" ? 4 : 2; t = Math.max(0, t); if (L) t = (t % L + L) % L; else { const K = CAE_K[pose]; t = pose === "hurt" ? (t > 30 ? 30 + (t - 30) % 48 : t) : Math.min(t, K[K.length - 1][0]); } return Math.floor(t / n) * n; };
+const caeSpr = (pose, t) => { t = caeFr(pose, t); return caeArt("CAE" + pose + t, caePar(pose, t)); };
+function caePut(s, x, y, f, al) { X.save(); if (al < 1) X.globalAlpha *= al; X.translate(x | 0, y | 0); X.scale(f, 1); blit(X, s, -CAE_AX, -CAE_AY, 0); X.restore(); }
+const caeDrawAt = (x, y, f, pose, t, al = 1) => caePut(caeSpr(pose, t), x, y, f, al);
+// One move flows into the next: for a few steps after a change he is painted between where he was and where he is going. Used by the Angel too (supereasy.js).
+function poseFlow(A, pose, t, par, n) {   // A: what is remembered of him. Returns the pose to paint, or null when the move's own picture will do
+  if (A.pose !== pose || t < A.t - 6 && !A.loop) { A.from = tm - A.at > 12 ? null : A.o; A.t0 = tm; A.pose = pose; }
+  A.t = t; A.at = tm; let o = par; const u = A.from ? (tm - A.t0 + 1) / n : 1;
+  if (u < 1) o = poseMix(A.from, par, u * u * (3 - 2 * u)); else A.from = null;
+  A.o = o; return u < 1 ? o : null;
 }
 
 // ---------- the lantern ----------
@@ -387,19 +465,64 @@ function stepCae(e, dx, ad) {
 }
 
 // ---------- drawing ----------
+// What he is doing and how far he is in it, read from the move itself: the picture of the blow is the picture of the step that hurts.
+function caeClock(e, A) {
+  const t = e.mt || 0, mi = e.mi || 0;
+  switch (e.mv) {
+    case "throw": { const w = e.tw || 10; return mi === 0 ? ["throw", t / w * 8] : mi === 1 ? ["throw", 8 + t / w * 12] : mi === 2 ? ["throw", 20 + t] : e.nosp ? (t < 18 ? ["throw", 28 + t] : ["empty", tm]) : ["catch", 16 - (e.catchT || 0)]; }
+    case "blink": return mi === 0 ? ["blink", t] : ["idle", tm];
+    case "butt": return ["butt", mi === 0 ? t : t < 3 ? 24 + t * 4 / 3 : 25 + t];
+    case "pierce": return mi === 0 ? ["empty", tm] : ["grab", mi === 1 ? t : 10 + t * 1.5];
+    case "lunge": return mi === 2 ? ["kick", t] : ["lunge", mi === 0 ? t : 32 + t];
+    case "slash": return ["slash", mi === 0 ? t : 26 + (e.sn || 0) * 20 + t];
+    case "quake": return ["slam", mi === 0 ? Math.min(37, t) : 37 + t];
+  }
+  if (e.nosp) return ["empty", tm];
+  if (e.catchT > 0) return ["catch", 16 - e.catchT];
+  if (e.poke > 0) return ["lunge", 32 + (10 - e.poke) * 0.8];
+  const K = CAE_K[A.pose];   // a blow is over when his body has come to rest, not when its last step is counted
+  if (e.rec > 0 && K && !/hurt|blink|catch/.test(A.pose) && A.t < K[K.length - 1][0]) return [A.pose, A.t + A.dt];
+  if (e.am === "run") return ["run", A.w];
+  return Math.abs(A.v) > 0.14 ? ["walk", A.w] : ["idle", tm];
+}
+function caeFigure(e) {   // his picture for this frame
+  const A = e.cdr || (e.cdr = { x: e.x, tm, w: 0, v: 0, dt: 0 });
+  if (A.tm === tm && A.s) return A.s;
+  A.dt = Math.max(0, tm - A.tm); const d = e.x - A.x; A.x = e.x; A.tm = tm;
+  if (A.dt && Math.abs(d) < 12) {   // his legs are driven by the ground he covers, forwards or backwards
+    A.v = d / A.dt; const q = CAE_STRIDE[A.pose] || CAE_STRIDE.walk; A.w = ((A.w + d * e.f * 24 * q[1] / q[0]) % 24 + 24) % 24;
+  }
+  const hurt = e.stagger > 0 || e.st > 0; if (!hurt) A.h = 0; else if (!A.h) A.h = tm;
+  const [pose, t] = hurt ? ["hurt", tm - A.h] : caeClock(e, A);
+  A.loop = !!CAE_LOOP[pose];
+  const mix = poseFlow(A, pose, t, caePar(pose, A.loop ? t : caeFr(pose, t)), hurt ? 3 : 8);
+  if (mix) { if (A.mix !== tm >> 1 || !SC.CAEmix) { A.mix = tm >> 1; delete SC.CAEmix; caeArt("CAEmix", mix); } A.s = SC.CAEmix; } else A.s = caeSpr(pose, t);
+  return A.s;
+}
+let CAE_TODO = null;
+function caeWarm() {   // his pictures are painted ahead, one at a time, while the lantern hangs and while he walks, so that no blow waits for its picture
+  if (tm % 3 || !CAE.lan && !CAE.sum && !en.some(o => o.cae)) return;
+  if (!CAE_TODO) { CAE_TODO = []; for (const k of ["idle", "walk", "run", "throw", "empty", "catch", "lunge", "slash", "slam", "kick", "blink", "grab", "butt", "hurt", "die"]) { const L = CAE_LOOP[k], K = CAE_K[k], n = L || K[K.length - 1][0] + 1; for (let t = 0; t < n; t += 2) if (caeFr(k, t) === t) CAE_TODO.push([k, t]); } }
+  const q = CAE_TODO.find(([k, t]) => !SC["CAE" + k + t]); if (q) caeSpr(q[0], q[1]);
+}
 function caeDraw(e) {
   if (e.dead) return;
   const al = e.al == null ? 1 : e.al, hurt = e.stagger > 0 || e.st > 0;
-  const pose = hurt ? "hurt" : e.am || "idle";
   if (e.wu > 0 && !hurt) { X.save(); X.globalAlpha = 0.6; X.strokeStyle = "#ff7048"; X.setLineDash([4, 3]); X.lineWidth = 1.5; X.beginPath(); X.ellipse(e.x, G - 3, 26, 4, 0, 0, 7); X.stroke(); X.restore(); }
   X.save(); X.globalAlpha = 0.28 * al; X.fillStyle = "#000"; X.beginPath(); X.ellipse(e.x, G - 1, 18, 4, 0, 0, 7); X.fill(); X.restore();
   if (e.ent > 0) {   // the red light he steps out of
     X.save(); X.globalCompositeOperation = "lighter"; const g = X.createRadialGradient(e.x, e.y - 30, 4, e.x, e.y - 30, 60); g.addColorStop(0, "rgba(255,70,50," + (0.55 * (e.ent / 70)) + ")"); g.addColorStop(1, "rgba(120,10,20,0)"); X.fillStyle = g; X.fillRect(e.x - 64, e.y - 96, 128, 110); X.restore();
   }
-  caeDrawAt(e.x, e.y, e.f, pose, hurt ? 0 : e.af | 0, 1, al * (e.flash > 0 && (tm >> 1) & 1 ? 0.8 : 1));
-  if (e.hurtT > 0) { X.save(); X.globalAlpha = 0.35 * e.hurtT / 8; X.globalCompositeOperation = "lighter"; caeDrawAt(e.x, e.y, e.f, pose, hurt ? 0 : e.af | 0, 1, 1); X.restore(); }
+  const s = caeFigure(e), x = e.x - (e.mv === "slash" && e.mi === 1 && (e.mt === 12 || e.mt === 13) ? e.f * (14 - e.mt) * 3 : 0);   // the step into a stroke is taken over three pictures, and done when it lands
+  caePut(s, x, e.y, e.f, al * (e.flash > 0 && (tm >> 1) & 1 ? 0.8 : 1));
+  if (e.hurtT > 0) { X.save(); X.globalAlpha = 0.35 * e.hurtT / 8; X.globalCompositeOperation = "lighter"; caePut(s, x, e.y, e.f, 1); X.restore(); }
+}
+function caeSpearAt(x, y, a, g) {   // the spear out of his hand: a as in his poses, held at g
+  const s = mkSprite("CAEspear", 14, 90, 7, 84, c => { caeSpearDraw(c, 0, 0, 0, 0); return [0, 0]; }, CAE_LOOK);
+  X.save(); X.translate(x, y); X.rotate(a); X.translate(0, CAE_SP * g); blit(X, s, -7, -84, 0); X.restore();
 }
 function caeDrawWorld() {   // the lantern, the spear in the air, the quake, the fallen
+  caeWarm();
   const l = CAE.lan;
   if (l && l.st !== "gone") {
     const sw = l.st === "hang" ? Math.sin(tm / 40 + l.x) * 3 : 0, x = l.x + sw;
@@ -418,10 +541,7 @@ function caeDrawWorld() {   // the lantern, the spear in the air, the quake, the
   const s = CAE.sp;
   if (s) {
     const a = Math.atan2(s.vy, s.vx || (s.mode === "pin" ? 1 : 0.001)), ang = s.mode === "pin" ? (en.find(o => o.cae)?.f > 0 ? 1.1 : -1.1) : a;
-    X.save(); X.translate(s.x, s.y); X.rotate(ang);
-    X.fillStyle = CAE_C.wood; X.fillRect(-CAE_SP * 0.55, -1, CAE_SP * 0.8, 2); for (const k of [-0.2, 0.05, 0.1, 0.16]) rc(X, CAE_C.gold, CAE_SP * k - 1, -1.6, 2, 3.2);
-    X.fillStyle = CAE_C.lite; X.beginPath(); X.moveTo(CAE_SP * 0.25, 0); X.quadraticCurveTo(CAE_SP * 0.3, -4.6, CAE_SP * 0.45, 0); X.quadraticCurveTo(CAE_SP * 0.3, 4.6, CAE_SP * 0.25, 0); X.fill();
-    X.restore();
+    caeSpearAt(s.x, s.y, ang + Math.PI / 2, 0.55);
   }
   const w = CAE.wave;
   if (w) {   // the ground answers him

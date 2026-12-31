@@ -17,6 +17,7 @@
 const VI_K = 1.45;                       // draw scale of both (64-unit sprites): about 1.6x Dante
 const NES_CUT = 64;                      // frames of Argenti's entrance before he takes over
 const NES_ARROW_V = { easy: 3.4, normal: 4.2, hard: 5.0, extreme: 5.8 };
+const NES_BLOW = 38;                     // the frame of it on which his slash lands
 let vioDead = [];
 
 // ===== Minotaur sprite =====
@@ -210,9 +211,12 @@ function nesTail(c, q, stream) {
 }
 // the horse body and the man's trunk, head, hair and cloak (no legs, no arms)
 const nesTwist = (c, flip) => { if (flip) { c.translate(42, 0); c.scale(-1, 1); c.translate(-42, 0); } };   // mirrored about the withers
-function nesBody(c, q, flip) {
+// part: nothing = the whole of him, 1 = the horse alone with the open stump, 2 = the man alone, cut at the waist
+const NES_SLICE = [41, 29, 0.3];   // where Argenti's blade goes through the waist, and how it slants
+function nesBody(c, q, flip, part) {
   const C = NS_C, d = q.dead, sw = k => Math.sin(q.ph + k) * 1.3;
   const rag = (x, y, len, col, k) => pg(c, col, x - 1.8, y, x + 1.8, y, x + sw(k), y + len);
+  if (part !== 2) {
   // barrel, sunken, the hip bones standing out
   pg(c, C.bd, 9, 36, 13, 32.6, 19, 33.6, 25, 36.4, 33, 36.6, 39, 32, 45, 34, 45, 41, 40, 45, 32, 43.6, 24, 45, 17, 46, 11, 43);
   pg(c, C.bdd, 9, 36, 13, 40, 22, 42, 32, 41, 42, 43, 40, 45, 32, 43.6, 24, 45, 17, 46, 11, 43);
@@ -221,15 +225,29 @@ function nesBody(c, q, flip) {
   // flayed hide hanging in strips
   for (const [x, y, l, k] of [[11, 40, 10, 0], [15, 43, 12, 1], [19, 42, 8, 2], [23, 43, 9, 3], [28, 42, 11, 4], [33, 42, 8, 5], [37, 43, 12, 6], [42, 41, 9, 7]]) rag(x, y, l, k % 2 ? C.ragd : C.rag, k);
   for (const [x, k] of [[13, 2], [21, 5], [31, 1], [40, 3]]) ln(c, x, 39, x + 2 + sw(k) * 0.4, 46 + (k % 3), 0.8, C.ragl);
-  if (d >= 1 && q.stump) { c.fillStyle = "#6a0e12"; c.beginPath(); c.ellipse(42, 33, 4, 2.4, 0, 0, 7); c.fill(); rc(c, "#c22", 41, 31.6, 2, 1.4); return; }
+  }
   // the man: thin waist, a cage of ribs, rising from the withers
   c.save(); nesTwist(c, flip);
   const bx = 42, by = 35, lean = q.lean + d * 7, sx = bx + lean * 0.7, sy = 19 + d * 7 + Math.max(0, lean - 3) * 0.4;
+  const cx = NES_SLICE[0] + lean * 0.25, cy = NES_SLICE[1];
+  const half = fn => {   // a cut man: only what lies on this side of the blade's path
+    if (!part) { fn(); return; }
+    c.save(); c.beginPath(); c.translate(cx, cy); c.rotate(NES_SLICE[2]); c.rect(-30, part === 1 ? 0 : -60, 60, 60); c.rotate(-NES_SLICE[2]); c.translate(-cx, -cy); c.clip(); fn(); c.restore();
+  };
+  half(() => {
   pg(c, C.bd, bx - 4, by + 2, bx + 3, by, bx + 2 + lean * 0.3, by - 7, sx + 5, sy + 4, sx + 4, sy - 1, sx - 4, sy - 1, sx - 5, sy + 4, bx - 3 + lean * 0.3, by - 7);
   pg(c, C.bdd, bx - 2 + lean * 0.3, by - 7, bx + 1 + lean * 0.3, by - 7, bx + 1, by + 1, bx - 2.6, by + 2);
   for (let i = 0; i < 4; i++) { const y = sy + 3 + i * 2.3, x = sx - i * lean * 0.12; ln(c, x - 3.6 + i * 0.4, y + 0.8, x, y, 0.9, C.bone); ln(c, x, y, x + 3.8 - i * 0.5, y + 0.6, 0.9, C.bone); }
   ln(c, sx + 0.2, sy + 2, bx + lean * 0.25, by - 6, 0.7, C.boned);
-  for (const [x, y, l, k] of [[bx - 3, by, 11, 1], [bx + 1, by + 1, 9, 4], [bx + 3, by - 1, 7, 2]]) rag(x, y, l, C.rag, k);
+  });
+  if (part !== 2) for (const [x, y, l, k] of [[bx - 3, by, 11, 1], [bx + 1, by + 1, 9, 4], [bx + 3, by - 1, 7, 2]]) rag(x, y, l, C.rag, k);
+  if (part) {   // the wound: the same edge on both halves
+    c.save(); c.translate(cx, cy); c.rotate(NES_SLICE[2]);
+    c.fillStyle = "#5a0a0e"; c.beginPath(); c.ellipse(0, part === 1 ? 0.2 : -0.4, 4.2, part === 1 ? 1.9 : 1.3, 0, 0, 7); c.fill();
+    c.fillStyle = "#b81c1c"; c.beginPath(); c.ellipse(0, part === 1 ? 0 : -0.2, 3, part === 1 ? 1.1 : 0.7, 0, 0, 7); c.fill(); rc(c, C.bone, -0.8, -0.8, 1.6, 1.3);
+    c.restore();
+    if (part === 1) { c.restore(); return; }
+  }
   // long dark hair behind, the skull, then strands across it
   const hx = sx + 0.8 + d * 3, hy = sy - 6.4 + d * 3;
   pg(c, C.hair, hx - 3, hy - 5.6, hx + 2.6, hy - 6, hx + 3, hy - 2, hx - 1, hy + 1, hx - 1.6, hy + 6, hx - 3 + sw(0), hy + 12, hx - 4.4, hy + 7, hx - 7 + sw(2), hy + 14, hx - 6.4, hy + 6, hx - 9 + sw(4) - q.kick * 2, hy + 9, hx - 6, hy);
@@ -295,10 +313,6 @@ function mkNes(pose, fr) {
   const q = nesPose(pose, fr), tab = NES_P[pose] || NES_P.idle, fi = (((fr | 0) % tab.length) + tab.length) % tab.length;
   return nesSpr("NS" + pose + fi, c => nesPaint(c, q));
 }
-function mkNesHulk(fr) {   // the horse alone, after the cut: it sinks to the floor, the stump open
-  const n = Math.max(0, Math.min(5, fr | 0)), q = nesPose("dead", n);
-  return nesSpr("NShulk" + n, c => nesPaint(c, Object.assign(q, { stump: n >= 5, dead: q.dead })));
-}
 function mkNesTorso() {
   return nesSpr("NStorso", c => {   // what Argenti takes off him, lying as it flies
     c.save(); c.translate(32, 52); c.rotate(-1.45); c.translate(-42, -30);
@@ -355,7 +369,7 @@ function nesAnimate(e) {
 }
 // which way the horse is turned: the way it runs, except when a blow or a scene needs him to face Dante
 const nesFacing = e => e.mv === "slam" || e.mv === "kick" || e.stagger > 0 || e.cutT ? e.f : e.bf || e.f;
-function drawNesLive(e, flash) {
+function nesStand(e) {   // how he stands this very moment: the fight draws it, and the cut takes over from it
   const bf = nesFacing(e), flip = bf !== e.f;
   const a = nesAnimate(e), q = Object.assign({}, a.q, { ph: tm / 9 }), G0 = a.gait > 0.5 ? NES_GAIT.run : NES_GAIT.walk;
   const bob = a.go * Math.abs(Math.sin(a.ph * 6.283)) * (a.gait > 0.5 ? 2.2 : 0.8);
@@ -365,7 +379,11 @@ function drawNesLive(e, flash) {
     const x = f.foot[0] + gx * (1 - free), ground = -(lift(e.x + bf * (x - 32) * VI_K) - lift(e.x)) / VI_K;   // every hoof finds its own ground on a slope
     return { hip: [f.hip[0], f.hip[1] - bob], foot: [x, f.foot[1] + (ground - gy) * (1 - free)] };
   });
-  const n = (v, s) => Math.round(v / s) * s, Q = nesQ({ lean: n(q.lean, 0.5), ph: (tm / 8 | 0) % 8 * 0.785, kick: n(q.kick, 0.5) });
+  return { bf, flip, a, q, bob, feet };
+}
+const nesHold = q => { const n = (v, s) => Math.round(v / s) * s; return nesQ({ lean: n(q.lean, 0.5), ph: (tm / 8 | 0) % 8 * 0.785, kick: n(q.kick, 0.5) }); };
+function drawNesLive(e, flash) {
+  const { bf, flip, a, q, bob, feet } = nesStand(e), Q = nesHold(q);
   const body = nesSpr("NSB" + [Q.lean, Q.ph.toFixed(2), Q.kick, flip ? 1 : 0], c => nesBody(c, Q, flip));
   X.save(); X.translate(e.x | 0, e.y | 0); X.scale(bf * VI_K, VI_K); X.translate(-32, -62); X.lineCap = "round";
   const tipped = f => { X.save(); X.translate(0, -bob); const [px, py] = NES_PIVOT; X.translate(px, py); X.rotate(q.pitch); X.translate(-px, -py); f(); X.restore(); };
@@ -720,12 +738,13 @@ function nesCut(e) {
   }
   e.cutT++;
   p.inv = Math.max(p.inv, 20);
-  if (e.cutT === 38) {
+  if (e.cutT === NES_BLOW) {   // the blade goes through: from this frame there is no whole Nessus any more, only his two halves
+    const z = nesStand(e);
+    vioDead.push({ k: "nesCut", x: e.x, f: z.bf, t: 0, q: z.q, bob: z.bob, feet: z.feet, dx: 0, dy: 0, vx: 0, vy: 0, a: 0, rest: 0, parts: [] });
     SFX.hit(true, true); SFX.roar(); sh = 14; hitstop = 10;
     burst(e.x + e.f * 12, e.y - 60, 40, "#c22");
   }
   if (e.cutT >= NES_CUT) {
-    vioDead.push({ k: "nesCut", x: e.x, f: e.f, t: 0, tx: e.x + e.f * 10, ty: G - 70, tvx: e.f * 1.6, tvy: -3.2, rot: 0, parts: [] });
     e.nes = 0; e.ghost = 0;
     return 0;
   }
@@ -740,13 +759,41 @@ function vioDeath(e) {
   hitstop = Math.max(hitstop, 6); sh = Math.max(sh, 8);
 }
 
+const NES_SLIDE = 12, NES_KNEEL = 14, NES_FALL = [18, 30, 46, 58], NES_GRIP = [41, 21];   // the slide · how long a leg takes to give · when each gives: near front, far front, near hind, far hind · the middle of the torso
+function drawNesCut(z) {   // two halves from the first frame to the last, in the place, the size and the stance he was struck in
+  const give = i => { const u = Math.max(0, Math.min(1, (z.t - NES_FALL[[3, 1, 2, 0][i]]) / NES_KNEEL)); return u * u * (1.6 - 0.6 * u); }, d = [0, 1, 2, 3].map(give);
+  const front = (d[1] + d[3]) / 2, hind = (d[0] + d[2]) / 2, up = 1 - Math.max(front, hind), gy = G - lift(z.x), q = z.q;
+  const Q = nesHold(q), H = nesQ({ lean: Q.lean, ph: z.t < 80 ? Q.ph : 0, kick: Q.kick });
+  const down = hind * 12 - z.bob * up, pitch = q.pitch * up + Math.atan2((front - hind) * 12, 22);
+  X.save(); X.beginPath(); X.rect(z.x - 160, gy - 200, 320, 201); X.clip();   // nothing of him sinks through the floor
+  X.save(); X.translate(z.x | 0, gy); X.scale(z.f * VI_K, VI_K); X.translate(-32, -62); X.lineCap = "round";
+  const leg = i => {
+    const h = nesTurn(NES_HIP[i][0], NES_HIP[i][1], pitch), f = z.feet[i].foot;
+    nesLeg(X, [h[0], h[1] + down + 2 * d[i]], [f[0] + (i % 2 ? 9 : -5) * d[i], f[1]], i % 2 === 0, i < 2 ? NS_C.bdd : NS_C.bd, i < 2 ? NS_C.bd : NS_C.bdl);
+  };
+  X.save(); X.translate(0, down); nesTail(X, Object.assign({}, q, { ph: z.t < 80 ? tm / 9 : 0, dead: hind }), 0); X.restore();
+  leg(0); leg(1);
+  X.save(); X.translate(0, down); X.translate(NES_PIVOT[0], NES_PIVOT[1]); X.rotate(pitch); X.translate(-NES_PIVOT[0], -NES_PIVOT[1]); blit(X, nesSpr("NSH" + [H.lean, H.ph.toFixed(2), H.kick], c => nesBody(c, H, false, 1)), 0, 0); X.restore();
+  leg(2); leg(3); X.restore();
+  const [px, py] = NES_GRIP;   // the man, and the bow with him
+  X.save(); X.translate((z.x | 0) + z.f * ((px - 32) * VI_K + z.dx), gy + (py - 62 - z.bob) * VI_K + z.dy); X.scale(z.f * VI_K, VI_K); X.rotate(z.a); X.translate(-px, -py); X.lineCap = "round";
+  blit(X, nesSpr("NST" + [H.lean, H.ph.toFixed(2), H.kick], c => nesBody(c, H, false, 2)), 0, 0); nesArms(X, q); X.restore();
+  X.restore();
+}
+
 function stepVioDead() {
   vioDead = vioDead.filter(z => {
     z.t++;
     if (z.k === "nesCut") {
-      // the torso flies, tumbles and lands beside the horse body
-      if (z.ty < G - 6) { z.tvy += 0.35; z.tx += z.tvx; z.ty += z.tvy; z.rot += 0.18 * z.f; if (z.ty >= G - 6) { z.ty = G - 6; SFX.land(); burst(z.tx, G - 3, 10, "#7a1010"); } }
-      if (z.t < 60 && z.t % 3 === 0) z.parts.push({ x: z.x + z.f * 12, y: G - 52, vx: (R() - 0.5) * 1.2, vy: -1 - R(), l: 30, c: "#a01010" });
+      // the torso slides off along the cut, tumbles backwards over it and lands before the horse, face up, the bow still in its hands
+      if (z.t <= NES_SLIDE) { const u = z.t / NES_SLIDE, k = u * u * 9 * VI_K; z.dx = Math.cos(NES_SLICE[2]) * k; z.dy = Math.sin(NES_SLICE[2]) * k; z.a = -0.22 * u * u; z.vx = 2.2; z.vy = 0.9; }
+      else if (z.rest < 2) {
+        z.vy += 0.32; z.dx += z.vx; z.dy += z.vy; z.a = Math.max(z.rest ? -1.72 : -1.6, z.a - 0.1);
+        const floor = (62 - NES_GRIP[1] - 11) * VI_K;
+        if (z.dy >= floor) { z.dy = floor; z.rest++; z.vy = -2; z.vx *= 0.45; SFX.land(); sh = Math.max(sh, 4); burst(z.x + z.f * (z.dx + 14), G - 3, z.rest > 1 ? 4 : 10, "#7a1010"); }
+      } else z.a += (-1.57 - z.a) * 0.3;
+      if (NES_FALL.some(n => z.t === n + NES_KNEEL)) { SFX.land(); sh = Math.max(sh, 4); burst(z.x + z.f * (z.t < NES_FALL[2] + NES_KNEEL ? 20 : -20), G - 3, 6, "#5a4a44"); }
+      if (z.t < 60 && z.t % 3 === 0) z.parts.push({ x: z.x + z.f * 12, y: G - 48, vx: (R() - 0.5) * 1.2, vy: -1 - R(), l: 30, c: "#a01010" });
     }
     if (z.t === 30 && z.k !== "nesCut") { SFX.land(); sh = Math.max(sh, 8); burst(z.x + z.f * 30, G - 3, 18, "#5a4a44"); }
     for (const q of z.parts) { q.x += q.vx; q.y += q.vy; q.vy += 0.15; q.l--; }
@@ -767,9 +814,8 @@ function drawVioDead() {
     } else if (z.k === "nes") {
       ds(z.t < 8 ? mkNes("hurt", 0) : mkNes("dead", Math.min(5, (z.t - 8) / 5 | 0)), z.x, G, z.f, VI_K);   // he folds down
     } else {
-      ds(mkNesHulk(z.t / 6), z.x, G, z.f, VI_K);
-      X.save(); X.translate(z.tx | 0, z.ty | 0); X.rotate(z.rot); X.scale(z.f * VI_K, VI_K); blit(X, mkNesTorso(), -32, -62); X.restore();
-      if (z.ty >= G - 6) { X.fillStyle = "#5a0d0d"; X.beginPath(); X.ellipse(z.x + z.f * 20, G - 1, 10 + Math.min(14, z.t / 10), 2, 0, 0, 7); X.fill(); }
+      drawNesCut(z);
+      if (z.rest) { X.fillStyle = "#5a0d0d"; X.beginPath(); X.ellipse(z.x + z.f * 20, G - 1, 10 + Math.min(14, z.t / 10), 2, 0, 0, 7); X.fill(); }
     }
     for (const q of z.parts) { X.fillStyle = q.c; X.fillRect(q.x | 0, q.y | 0, 2, 2); }
     X.restore();
@@ -791,7 +837,7 @@ function vioDraw(e) {
   }
   if (e.agg && !e.mnt || e.rg) { X.save(); X.globalAlpha = 0.18 + 0.08 * Math.sin(tm / 5); X.fillStyle = e.mnt ? "#ff5a3a" : "#c22"; X.beginPath(); X.arc(e.x, e.y - e.h * 0.5, e.w * 0.9, 0, 7); X.fill(); X.restore(); }
   if (e.mv === "gore" && e.mi === 1) { X.save(); X.globalAlpha = 0.3; ds(s, e.x - e.f * 14, e.y, e.f, VI_K); X.globalAlpha = 0.15; ds(s, e.x - e.f * 28, e.y, e.f, VI_K); X.restore(); }
-  if (e.mnt) ds(s, e.x, e.y, e.f, VI_K, e.fl > 0 && !SET.flashRed); else drawNesLive(e, e.fl > 0 && !SET.flashRed);
+  if (e.mnt) ds(s, e.x, e.y, e.f, VI_K, e.fl > 0 && !SET.flashRed); else if (!(e.cutT >= NES_BLOW)) drawNesLive(e, e.fl > 0 && !SET.flashRed);
   if (e.ring > 0) { X.save(); X.globalAlpha = e.ring / 22; X.strokeStyle = "#cdbba4"; X.lineWidth = 2; X.beginPath(); X.ellipse(e.x + e.f * 34, G - 2, 90 * (1 - e.ring / 26), 8, 0, 0, 7); X.stroke(); X.restore(); }
   if (e.wu > 0) {
     X.fillStyle = (tm & 2) ? "#ffd86a" : "#ff4040";

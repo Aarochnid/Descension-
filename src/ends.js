@@ -464,11 +464,11 @@ function drawCaeDead() {
   for (const d of CAE.dead) {
     const t = d.t, f = d.f, ash = ramp(t, 126, 176);
     let jolt = 0; for (let i = 0; i < 5; i++) { const q = t - (22 + i * 12); if (q >= 0 && q < 10) jolt += (i % 2 ? 1 : -1) * Math.sin(q / 10 * Math.PI) * 4; }
-    const pose = (name, fr) => () => caeDrawAt(d.x + jolt, d.y, f, name, fr);
     deathShadow(d.x, 18, 1 - ash);
     if (ash < 1) {
-      X.save(); if (ash > 0) { X.beginPath(); X.rect(d.x - 90, d.y - 100 + ash * 104, 180, 104); X.clip(); X.filter = `grayscale(${Math.min(1, ash * 2).toFixed(2)})`; X.globalAlpha = 1 - ash * 0.5; }
-      deathPoses(t, [[0, pose("hurt", 0)], [76, pose("fallen", 0)], [100, pose("fallen", 1)], [118, pose("fallen", 2)]]);
+      X.save(); if (ash > 0) { X.beginPath(); X.rect(d.x - 110, d.y - 100 + ash * 104, 220, 104); X.clip(); X.filter = `grayscale(${Math.min(1, ash * 2).toFixed(2)})`; X.globalAlpha = 1 - ash * 0.5; }
+      if (t >= 66) { const u = ramp(t, 66, 92), b = t > 92 && t < 104 ? Math.sin((t - 92) / 12 * Math.PI) * 0.05 : 0; caeSpearAt(d.x + f * 13, d.y - 1.5, f * (u * u * 1.57 - b), 0); }   // his spear stands a moment without him, then falls
+      caeDrawAt(d.x, d.y, f, "die", t);
       X.restore();
     }
     for (let i = 0; i < 5; i++) {   // the daggers: from either side, in turn
@@ -480,7 +480,7 @@ function drawCaeDead() {
       X.strokeStyle = "#9a6ad0"; X.lineWidth = 0.8; X.beginPath(); X.moveTo(-9, 0); X.lineTo(5, -2.6); X.stroke(); X.restore();
     }
     if (t >= 76) {   // the laurel slips from his head and lies where it fell
-      const u = ramp(t, 80, 108), x = d.x + f * (2 + 14 * u), y = d.y - 58 + u * u * 55 - Math.sin(u * Math.PI) * 6;
+      const u = ramp(t, 80, 108), x = d.x + f * (2 + 14 * u), y = d.y - 52 + u * u * 49 - Math.sin(u * Math.PI) * 6;
       X.save(); X.globalAlpha = ramp(t, 76, 86); X.translate(x, y); X.rotate(f * u * 6.283); X.scale(1, 1 - u * 0.5);
       for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; X.fillStyle = i % 2 ? "#e0bc62" : "#b8903a"; X.beginPath(); X.ellipse(Math.cos(a) * 6, Math.sin(a) * 4, 2.2, 1, a + 1.2, 0, 7); X.fill(); }
       X.restore();
