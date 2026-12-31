@@ -792,6 +792,7 @@ function stepVioDead() {
         const floor = (62 - NES_GRIP[1] - 11) * VI_K;
         if (z.dy >= floor) { z.dy = floor; z.rest++; z.vy = -2; z.vx *= 0.45; SFX.land(); sh = Math.max(sh, 4); burst(z.x + z.f * (z.dx + 14), G - 3, z.rest > 1 ? 4 : 10, "#7a1010"); }
       } else z.a += (-1.57 - z.a) * 0.3;
+      z.tx = z.x + z.f * ((NES_GRIP[0] - 32) * VI_K + z.dx); z.ty = G + (NES_GRIP[1] + 11 - 62) * VI_K + z.dy;   // where the torso is, and the ground side of it
       if (NES_FALL.some(n => z.t === n + NES_KNEEL)) { SFX.land(); sh = Math.max(sh, 4); burst(z.x + z.f * (z.t < NES_FALL[2] + NES_KNEEL ? 20 : -20), G - 3, 6, "#5a4a44"); }
       if (z.t < 60 && z.t % 3 === 0) z.parts.push({ x: z.x + z.f * 12, y: G - 48, vx: (R() - 0.5) * 1.2, vy: -1 - R(), l: 30, c: "#a01010" });
     }

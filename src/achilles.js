@@ -1083,7 +1083,7 @@ function caiSummon(x) {
   const e = sp("brute", x, 0, 0), D = DIFFS[diff] || {}, mh = Math.round(560 * (D.bossHp || 1) * (1 + ngp * 0.4));
   return Object.assign(e, {
     boss: 1, bi: 21, songBi: 9, cai: 1, form: 1, ab: [], ai: 0, ct: 0, a: "#4a90ff", c: "#2348b8", w: 26, h: 54, sp: 3.1 * (D.bossSpeed || 1), r: 60, dm: (22 + 8 * 2) * (D.dmgIn || 1), hp: mh, mh, stagger: 0,
-    bossName: "The First Murderer", bossTeam: "", skin: 0, arrivalAt: tm, hot: 1, elite: 0, y: G, mv: 0, mi: 0, mt: 0, rec: 24, ent: 50, al: 0, ghost: 1, f: -1, am: "idle", af: 0, rot: 0, nAtk: 0, last: "", fiveCd: 420, markCd: 300, evCd: 0, poise: 1e9, mpoise: 1e9
+    bossName: "The First Murderer", bossTeam: "", skin: 0, arrivalAt: tm, hot: 1, elite: 0, y: G, mv: 0, mi: 0, mt: 0, rec: 24, ent: 50, al: 0, ghost: 1, f: -1, am: "idle", af: 0, rot: 0, nAtk: 0, last: "", fiveCd: 420, crossCd: 700, markCd: 300, evCd: 0, poise: 1e9, mpoise: 1e9
   });
 }
 function caiTick() {
@@ -1106,9 +1106,9 @@ const caiX = x => Math.max(26, Math.min(LW - 26, x)), caiReach = (e, r, back = 1
 const caiGhost = e => CAI.ghosts.push({ x: e.x, y: e.y, f: e.f, pose: e.am, fr: e.af | 0, rot: e.rot || 0, t: 0, l: 11 });
 const caiTrail = (e, k) => { CAI.trails.push({ x: e.x + e.f * 14, y: e.y - 27, f: e.f, k, t: 0, l: 13 }); achSfx("swing"); };
 const caiPuff = (x, y) => { CAI.puffs.push({ x, y, t: 0, l: 24 }); burst(x, y - 24, 12, "#4a90ff", "wisp"); achSfx("cast", "ice"); };
-function caiCancel(e) { e.mv = 0; e.mi = 0; e.mt = 0; e.wu = 0; e.rot = 0; e.al = 1; e.ghost = 0; e.lk = null; e.am = "hurt"; e.af = 0; }
+function caiCancel(e) { e.mv = 0; e.mi = 0; e.mt = 0; e.wu = 0; e.rot = 0; e.al = 1; e.ghost = 0; e.lk = null; e.xp = null; e.am = "hurt"; e.af = 0; }
 function caiGo(e, m) { e.mv = m; e.mi = 0; e.mt = 0; e.k = 0; e.last = m; e.nAtk++; e.f = Math.sign(p.x - e.x) || e.f; }
-function caiEnd(e, rec) { e.mv = 0; e.mi = 0; e.mt = 0; e.wu = 0; e.rot = 0; e.lk = null; e.rec = Math.round(rec * (DIFFS[diff]?.attackCooldown || 1)); }
+function caiEnd(e, rec) { e.mv = 0; e.mi = 0; e.mt = 0; e.wu = 0; e.rot = 0; e.lk = null; e.xp = null; e.rec = Math.round(rec * (DIFFS[diff]?.attackCooldown || 1)); }
 function caiStrike(e, on, mult, o) {   // one blow. Parried, it staggers him; landed on a marked man, it heals him a little. Returns 1 when his move was broken
   if (p.hp <= 0 || !on) return 0;
   const parried = p.parry > 0 && p.inv <= 0 && !(o && o.np), hp0 = p.hp, d = e.dm * mult;
@@ -1159,6 +1159,7 @@ function caiMove(e, dx) {
     return;
   }
   if (m === "five") { caiFive(e, T); return; }
+  if (m === "cross") { caiCross(e, T); return; }
   if (m === "mark") {
     e.am = "mark"; e.af = e.mi; e.wu = 0; if (T === 1 && !e.mi) achSfx("charge");
     if (e.mi === 0 && T >= 28) { e.mi = 1; e.mt = 0; CAI.mk = 300; achSfx("cast", "ice"); burst(p.x, p.y - 58, 12, "#4a90ff", "wisp"); }
@@ -1203,9 +1204,93 @@ function caiFive(e, T) {
     if (T >= F.gap) { e.mi = 1; e.mt = 0; if (++e.k >= 5) { caiEnd(e, 62); e.spent = 1; } }
   }
 }
+// Crossed Paths: eight dashes from wall to wall, each leaving a thin line; the lines shine, and then every one of them is a slash. Only the gaps between them are safe.
+const CAI_X = { warn: 44, dash: 9, shine: 60, live: 5, fade: 14, n: 8, w: 26, gap: 15, dmg: 2.2 };   // steps: the warning, one dash, the light, the blow, its end · how many · half a slash's width · half a gap's width
+const caiFloor = x => G - lift(Math.max(0, Math.min(LW, x)));   // the ground as it is seen
+function caiXHit(L, x0, x1, y0, y1) {   // does the slash L, exactly as it is painted, touch this box?
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, dx = L.x1 - L.x0, dy = L.y1 - L.y0, l = Math.hypot(dx, dy), u = dx / l, v = dy / l, mx = cx - (L.x0 + L.x1) / 2, my = cy - (L.y0 + L.y1) / 2;
+  return Math.abs(mx) < hx + Math.abs(u) * l / 2 + Math.abs(v) * L.w && Math.abs(my) < hy + Math.abs(v) * l / 2 + Math.abs(u) * L.w && Math.abs(mx * u + my * v) < l / 2 + hx * Math.abs(u) + hy * Math.abs(v) && Math.abs(my * u - mx * v) < L.w + hx * Math.abs(v) + hy * Math.abs(u);
+}
+const caiXMan = (L, x, y) => { const f = y - lift(x); return caiXHit(L, x - 6, x + 6, f - 42, f - 2); };   // a man at x, his feet at y
+function caiXPlan() {   // the gaps first, so that there is one near wherever he may be; then the lines, which leave those alone and shut everything else
+  let best = null;
+  for (let go = 0; go < 4 && !(best && best.bad < 24); go++) {
+    const gaps = [], first = Math.max(34, Math.min(LW - 34, p.x + (R() < 0.5 ? -1 : 1) * (30 + R() * 50)));
+    const room = () => 150 + R() * 40; gaps.push(first); for (let x = first - room(); x > 30; x -= room()) gaps.unshift(x); for (let x = first + room(); x < LW - 30; x += room()) gaps.push(x); if (gaps[0] > 112) gaps.unshift(Math.max(30, gaps[0] - 150)); if (gaps[gaps.length - 1] < LW - 112) gaps.push(Math.min(LW - 30, gaps[gaps.length - 1] + 150));
+    const open = []; for (let x = 10; x <= LW - 10; x += 6) if (gaps.every(g => Math.abs(g - x) > CAI_X.gap - 5)) for (const h of [0, 34, 68]) open.push([x, G - h, h ? 0.2 : 1]);
+    const lines = [], ends = [-20, ...gaps, LW + 20]; let left = open;
+    const lay = (from, to, tries) => {   // of many lines through this stretch of floor, the one that shuts the most of what is still open
+      let top = null, most = 0; const near = left.filter(o => o[0] > from - 60 && o[0] < to + 60);
+      for (let j = 0; j < tries; j++) {
+        const a = (0.3 + R() * 0.85) * (R() < 0.5 ? -1 : 1), L = caiXLine(from + R() * (to - from), a);
+        if (!L || lines.some(q => Math.abs(q.a - a) < 0.03) || gaps.some(g => { const f = caiFloor(g); return caiXHit(L, g - CAI_X.gap, g + CAI_X.gap, f - 46, f); })) continue;
+        let k = 0; for (const o of near) if (caiXMan(L, o[0], o[1])) k += o[2]; if (k > most) { most = k; top = L; }
+      }
+      if (top) { lines.push(top); left = left.filter(o => !caiXMan(top, o[0], o[1])); }
+    };
+    for (let i = 1; i < ends.length && lines.length < CAI_X.n; i++) lay(ends[i - 1], ends[i], 150);
+    for (let i = 0; i < 6 && lines.length < CAI_X.n; i++) {   // the lines left over go where there is the most room
+      let at = 0, most = -1; for (let x = 0; x < LW; x += 40) { const k = left.reduce((q, o) => q + (Math.abs(o[0] - x) < 60 ? o[2] : 0), 0); if (k > most) { most = k; at = x; } } lay(at - 90, at + 90, 70);
+    }
+    const bad = left.reduce((q, o) => q + o[2], 0) + (CAI_X.n - lines.length) * 100; if (!best || bad < best.bad) best = { bad, lines, gaps };
+  }
+  for (let i = best.lines.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0; [best.lines[i], best.lines[j]] = [best.lines[j], best.lines[i]]; }
+  return best;
+}
+function caiXLine(fx, a) {   // through the floor at fx, tilted by a, cut off at the walls, the roof and the ground
+  const m = Math.tan(a), Y = x => G - 20 + (x - fx) * m; let A = -30, B = LW + 30; const at = y => fx + (y - G + 20) / m, r = at(-20), d = at(G + 24);
+  if (m > 0) { A = Math.max(A, r); B = Math.min(B, d); } else { A = Math.max(A, d); B = Math.min(B, r); }
+  return B - A < 120 ? null : { x0: A, y0: Y(A), x1: B, y1: Y(B), a, w: CAI_X.w };
+}
+function caiCross(e, T) {
+  const K = CAI_X;
+  if (e.mi === 0) {   // he crouches, and the fire on him flares
+    if (T === 1) { const q = caiXPlan(); e.xp = { L: q.lines, gaps: q.gaps, n: 0, u: 0, hit: 0, on: 0 }; e.roll = 0; achSfx("charge"); }
+    e.am = "coil"; e.af = 0; e.wu = 1; if (T % 11 === 0) { burst(e.x, e.y - 26, 6, "#4a90ff", "wisp"); flashLight(e.x, e.y - 26, 70 + T, "ice", 8); }
+    if (T >= K.warn) { e.mi = 1; e.mt = 0; e.wu = 0; }
+    return;
+  }
+  const Z = e.xp; if (!Z) { caiEnd(e, 40); return; }
+  if (e.mi === 1) {   // eight times across the hall
+    const L = Z.L[Z.n], k = Math.min(1, T / (K.dash - 2)), s = Z.n % 2 ? 1 - k : k, x = L.x0 + (L.x1 - L.x0) * s, y = L.y0 + (L.y1 - L.y0) * s, d = Z.n % 2 ? -1 : 1;
+    if (T === 1) { achSfx("cut"); sh = Math.max(sh, 2); }
+    Z.u = k; e.x = caiX(x); e.f = d; e.rot = Math.atan2((L.y1 - L.y0) * d, Math.abs(L.x1 - L.x0)); e.am = "fly"; e.af = 0; e.y = Math.min(G, Math.max(30, y + 26) + lift(e.x)); caiGhost(e);
+    if (T >= K.dash) { e.mt = 0; Z.u = 0; if (++Z.n >= Z.L.length) { e.mi = 2; e.rot = 0; e.y = G; Z.on = 0; achSfx("telegraph"); caiPuff(e.x, e.y); } }
+    return;
+  }
+  if (e.mi === 2) {   // the lines shine: the time to get into a gap
+    e.am = "wind"; e.af = 1; Z.on = T / K.shine; if (T === K.shine - 16) achSfx("telegraph");
+    if (T >= K.shine) { e.mi = 3; e.mt = 0; achSfx("cut"); achSfx("smash", "stone"); sh = Math.max(sh, 14); }
+    return;
+  }
+  e.am = "slash"; e.af = 0; Z.b = T;   // all of them at once
+  e.roll = p.roll > 0 || p.dcut > 0 ? 3 : Math.max(0, (e.roll || 0) - 1);
+  if (T <= K.live && !Z.hit && p.hp > 0 && Z.L.some(L => caiXMan(L, p.x, p.y)) && (p.inv <= 0 || e.roll)) {   // a dash is no shelter from it, nor is a parry; it strikes once
+    Z.hit = 1; if (e.roll) p.inv = 0; caiStrike(e, 1, K.dmg, { np: 1, inv: 40 });
+    if (e.mv !== "cross") return;
+  }
+  if (T >= K.live + K.fade) { caiEnd(e, 66); e.spent = 1; }
+}
+function caiDrawCross(e) {
+  const Z = e.xp; if (!Z || e.mv !== "cross") return;
+  X.save(); X.lineCap = "butt";
+  const path = (L, u0, u1, w, col, a) => { X.globalAlpha = a; X.strokeStyle = col; X.lineWidth = w; X.beginPath(); X.moveTo(L.x0 + (L.x1 - L.x0) * u0, L.y0 + (L.y1 - L.y0) * u0); X.lineTo(L.x0 + (L.x1 - L.x0) * u1, L.y0 + (L.y1 - L.y0) * u1); X.stroke(); };
+  if (e.mi < 3) {
+    const f = e.mi === 2 ? (Math.sin(e.mt * (0.35 + Z.on * 0.5)) > 0 ? 1 : 0.45) : 0.75;
+    Z.L.forEach((L, i) => {
+      if (i > Z.n || i === Z.n && !(Z.u > 0)) return; const u0 = i === Z.n && i % 2 ? 1 - Z.u : 0, u1 = i === Z.n && !(i % 2) ? Z.u : 1;
+      if (e.mi === 2) path(L, 0, 1, L.w * 2, "#4a90ff", 0.06 + 0.16 * Z.on);   // how wide it is going to be
+      path(L, u0, u1, 4.5, "#2348b8", 0.35 * f); path(L, u0, u1, 1.8, "#4a90ff", f); path(L, u0, u1, 0.8, "#f0f8ff", f);
+    });
+  } else {
+    const q = Z.b <= CAI_X.live ? 0 : (Z.b - CAI_X.live) / CAI_X.fade, k = 1 - q;
+    for (const [w, col, a] of [[1, "#2348b8", 0.9], [0.72, "#4a90ff", 0.95], [0.36, "#f0f8ff", 1]]) for (const L of Z.L) path(L, 0, 1, L.w * 2 * w * k, col, a * k);
+  }
+  X.restore();
+}
 function stepCai(e, dx, ad) {
   if (e.ent > 0) { e.ent--; e.ghost = 1; e.al = Math.min(1, 1.4 - e.ent / 50); e.am = "idle"; e.af = (tm / 9 | 0) % 6; e.f = Math.sign(dx) || e.f; if (!e.ent) { e.ghost = 0; e.al = 1; } return; }
-  for (const k of ["fiveCd", "markCd", "evCd"]) if (e[k] > 0) e[k]--;
+  for (const k of ["fiveCd", "crossCd", "markCd", "evCd"]) if (e[k] > 0) e[k]--;
   if (e.mv) { caiMove(e, dx); return; }
   e.ghost = 0; e.al = 1; e.rot = 0; e.wu = 0;
   if (e.y < G) { e.y = Math.min(G, e.y + 8); e.am = "hop"; e.af = 0; return; }
@@ -1218,7 +1303,8 @@ function stepCai(e, dx, ad) {
   if (e.gap <= 0) {
     e.gap = 12 + R() * 26;
     if (e.markCd <= 0 && e.nAtk >= 2) { e.markCd = 960; caiGo(e, "mark"); return; }
-    if (e.fiveCd <= 0) { e.fiveCd = 760; caiGo(e, "five"); return; }
+    if (e.crossCd <= 0 && e.last !== "five") { e.crossCd = 1500; e.fiveCd = Math.max(e.fiveCd, 240); caiGo(e, "cross"); return; }   // never next to the Fivefold Dash
+    if (e.fiveCd <= 0 && e.last !== "cross") { e.fiveCd = 760; caiGo(e, "five"); return; }
     const L = ["blood", "behind", "three"].filter(q => q !== e.last); caiGo(e, L[R() * L.length | 0]); return;
   }
   if (R() < 0.022) { hop(ad > 170 ? s : wall ? s : -s, ad < 100 && wall ? 58 : 16); return; }   // never long in one place
@@ -1240,6 +1326,7 @@ function caiDraw(e) {
   X.save(); X.globalAlpha = 0.3 * al; X.fillStyle = "#000"; X.beginPath(); X.ellipse(e.x, G - 1, 16, 3.6, 0, 0, 7); X.fill(); X.restore();
   if (e.wu > 0 && !hurt) { X.save(); X.globalAlpha = 0.7; X.strokeStyle = "#8ac0ff"; X.setLineDash([4, 3]); X.lineWidth = 1.5; X.beginPath(); X.ellipse(e.x, G - 3, 26, 4, 0, 0, 7); X.stroke(); X.restore(); }
   glow(e.x, e.y - 28, 44, "#3a78f0", 0.22 * al);
+  if (e.mv === "cross" && !e.mi && !hurt) { const k = Math.min(1, e.mt / CAI_X.warn); glow(e.x, e.y - 26, 40 + 46 * k, "#4a90ff", 0.6 * k); for (let i = 0; i < 7; i++) flame(e.x - 18 + i * 6, e.y + 1, (16 + (i * 5 % 4) * 9) * (0.4 + k), "ice", i * 3); }
   caiDrawAt(e.x, e.y, e.f, pose, fr, al, hurt ? 0 : e.rot || 0, e.fl > 0 ? 1 : 0);
   if (e.wu > 0 && !hurt && e.mv === "behind") starGlint(e.x - e.f * 6, e.y - 56, 9 + Math.sin(tm / 2) * 2, "#d8ecff", 0.95);
 }
@@ -1289,7 +1376,7 @@ function caiDrawWorld() {
     }
     X.restore();
   }
-  for (const e of en) if (e.cai && !e.dead) caiDrawLine(e);
+  for (const e of en) if (e.cai && !e.dead) { caiDrawLine(e); caiDrawCross(e); }
   caiDrawMark();
   for (const d of CAI.dead) { const q = d.t / d.l; caiDrawAt(d.x, d.y, d.f, "hurt", 0, Math.max(0, 0.98 - q * 1.2)); for (let i = 0; i < 5; i++) flame(d.x - 12 + i * 6, d.y + 1, 44 * Math.sin(Math.min(1, q * 1.1) * 3.1), "ice", i * 4); }
 }
