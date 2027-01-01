@@ -549,6 +549,7 @@ function dE(e) {
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
   bossArrival(e, y);
   const luc = e.boss && e.luc, ant = e.boss && e.ant, mal = e.boss && e.mal, ger = e.boss && e.ger, fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
+  if (arg) argGone(e);
   if (arg && e.hid) return;
   if (e.boss && (e.mnt || e.nes)) { vioDraw(e); return; }
   const k = luc ? LC_K : ant ? AN_K : mal ? MAL_K : ger ? GER_K : fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
@@ -575,7 +576,7 @@ function dE(e) {
     : plu ? (e.stagger > 0 ? mkPlu("hurt", 1) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkPlu("hurt", 0) : mkPlu(e.am || "idle", e.af | 0))
     : min ? (e.stagger > 0 ? mkMin("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMin("hurt", 0) : mkMin(e.am || "idle", e.af | 0))
     : arg
-    ? (e.stagger > 0 ? mkArg(e.arg, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkArg(e.arg, "hurt", 0) : mkArg(e.arg, e.am || "idle", e.af | 0))
+    ? argFigure(e)
     : hom ? (e.stagger > 0 ? mkHom("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkHom("hurt", 0) : mkHom(e.am || "idle", e.af | 0))
     : vir ? (e.stagger > 0 ? mkVir(0, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkVir(0, "hurt", 0) : mkVir(0, e.am || "idle", e.af | 0))
     : cle ? (e.stagger > 0 ? mkCle("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkCle("hurt", 0) : mkCle(e.am || "idle", e.af | 0))
@@ -608,12 +609,13 @@ function dE(e) {
   if (mal) malFx(e, y);
   if (ant) antFx(e);
   if (luc) { lucFx(e); lucTrail(e); }
-  const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : 1;
+  if (arg) argSweep(e);
+  const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : arg ? argFade(e) : 1;
   if (!e.boss) withStance(e, y, () => ds(s, e.x, y, e.f, e.big || 1, e.fl > 0 && !SET.flashRed));
   else if (va > 0.02) {
     const impact = Math.min(1, Math.max(0, (e.hurtT || 0) / 8));
     X.save();
-    if (impact > 0) {
+    if (impact > 0 && !arg) {   // Argenti is never squeezed: he has a pose of his own for it
       X.translate(e.x, y);
       X.scale(1 + impact * 0.07, 1 - impact * 0.1);
       X.translate(-e.x, -y);
@@ -1250,7 +1252,7 @@ function draw() {
   if (p.guilty > 0) { X.fillStyle = (tm >> 3) & 1 ? "#ffffff" : "#cdb8ee"; X.fillText("GUILTY · " + (p.guilty / 60).toFixed(1) + "s · cannot damage or parry Minos", W / 2, sty, 350); sty += 12; }
   });
   drawGrabPrompt(); drawLesson();
-  if (mt > 0) drawSay();
+  if (argCry) drawCry(); else if (mt > 0) drawSay();
   if (near) grow(W / 2, H - 20, drawGroundComparison);
   if (lootNear) drawAsk("use", lootNear === 3 ? "Speak with " + (soulNow ? (soulNow.S.both || soulNow.S.n).replace(/^The /, "the ") : "") : lootNear === 2 ? "Speak with Virgil’s Echo" : "Enter the Endless portal", W / 2, H - 14, "#ffe07a");
 
@@ -1270,6 +1272,21 @@ function drawSay(text = msg, al = Math.min(1, mt / 14)) {   // what the game say
   grow(W / 2, 192, () => {
     X.textAlign = "center"; X.font = READ(10.5); X.fillStyle = "#f0cf78"; X.globalAlpha = al;
     const L = wrapText(text, 340, READ(10.5)); L.forEach((s, i) => inkText(s, W / 2, 192 + (i - L.length + 1) * 12)); X.globalAlpha = 1;
+  });
+}
+function drawCry() {   // Argenti goes down shouting: large, and every letter shakes
+  const { s, t } = argCry, a = Math.min(1, t / 5) * Math.min(1, (ARG_CRY_T - t) / 24), k = (SET.sk ? SET.skInt ?? 1 : 0.3) * (2.2 - t / ARG_CRY_T);
+  grow(W / 2, 108, () => {
+    const F = s.length > 20 ? 19 : 30; X.font = FONT(F, 1); const L = wrapText(s, 380, FONT(F, 1)); X.textAlign = "left";
+    L.forEach((line, i) => {
+      let x = W / 2 - X.measureText(line).width / 2; const y = 104 + (i - (L.length - 1) / 2) * (F + 5);
+      for (let j = 0; j < line.length; j++) {
+        const c = line[j], q = (tm >> 1) * 7.3 + j * 2.1 + i, dx = Math.sin(q * 1.7) * k, dy = Math.cos(q * 2.3) * k;
+        X.globalAlpha = a; X.fillStyle = "#14030a"; for (const [u, v] of [[-1.4, 0], [1.4, 0], [0, -1.4], [0, 1.8]]) X.fillText(c, x + dx + u, y + dy + v);
+        X.fillStyle = (tm + j) % 7 ? "#ff4050" : "#ffd0c8"; X.fillText(c, x + dx, y + dy); x += X.measureText(c).width;
+      }
+    });
+    X.globalAlpha = 1; X.textAlign = "center";
   });
 }
 function drawToast() {

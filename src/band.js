@@ -58,7 +58,7 @@ const CRIES = {
 };
 function voiceOrder(k) {   // "v|3|0": guardian 3, his first line (1: his last, 2: his rage, 3: a blow); "y|sigh": one of the nameless
   const [t, a, b] = k.split("|"); if (t === "y") return ["y", ...CRIES[a]];
-  const q = THROATS[a]; if (b < 2) return ["v", q, BQ[a][b]];
+  const q = THROATS[a]; if (b < 2 || b > 3) return ["v", q, BQ[a][b > 3 ? 2 : b]];   // 4: a second farewell
   return ["v", { ...q, notes: null, rough: Math.min(1, (q.rough || 0) + (b < 3 ? 0.25 : 0.1)), wide: (q.wide || 0.1) * 1.3 + 0.12, slow: (q.slow || 1) * (b < 3 ? 2 : 1.15) }, b < 3 ? q.cry : q.hit];
 }
 
@@ -136,7 +136,7 @@ const BAND = (() => {
     if (later && later.w < 2 && w > 1) return;
     if (!want(k, 0)) { if (w < 3) later = { bi, w, till: now + 2.5 }; return; }
     if (vox && vox.end > now && vox.w < w && vox.w < 2) return;   // nobody interrupts his own line
-    hush(D); const q = play(k, { g: [1.15, 1.15, 1.1, 0.62][w], rate: w > 1 ? near(1, 0.07) : 1, to: D.vox, far: 0.35 }); if (q) vox = { ...q, w, end: now + q.T };
+    hush(D); const q = play(k, { g: [1.15, 1.15, 1.1, 0.62, 1.15][w], rate: w > 1 ? near(1, 0.07) : 1, to: D.vox, far: 0.35 }); if (q) vox = { ...q, w, end: now + q.T };
   }
   const chief = () => en.find(e => e.boss && !e.dead && !(e.eph < 3 && (e.plu || e.ant || e.luc)));
   const speaking = now => later && later.w < 2 || vox && vox.w < 2 && vox.end > now;

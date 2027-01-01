@@ -318,7 +318,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
 function load(i, full, kp) {
   if (scene) sceneOff();
   COMING = { t: 0, up: st === "dead" ? 1 : 0, d: [], s: 0 }; if (st === "dead") riseT = 26; trialT0 = simT;
-  deathLine = "";
+  deathLine = ""; argCry = null;
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : dailyLen() || 1300 + i * 50;
   en = []; dr = []; pj = []; fx = []; portals = []; decals = []; bodies = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = []; vioDead = []; gerDead = []; malDead = []; antDead = []; antMd = null; lucDead = []; lucMd = null; lucFlash = 0; lucBoom = []; p.bld = 0;
@@ -359,7 +359,7 @@ function load(i, full, kp) {
     } else {
       lead = spawnBoss(bi, LW - 120, hp);
     }
-    if (BQ[bi] && !cerPend) { if (taleTold !== bi) { say(BQ[bi][0]); BAND.speak(bi, 0); } }
+    if (BQ[bi] && !cerPend) { if (taleTold !== bi) { say(BQ[bi][0]); BAND.speak(bi, 0); if (bi === 9 && lead) { lead.more = 1; lead.talkT = 1; } } }   // more: Argenti has a second line
     props = [];
     SFX.roar();
   } else {
@@ -563,7 +563,7 @@ function kill(e) {
       fragments.push(ci);
       if (fragments.length >= 9) unlockAch("fragments_9");
     }
-    if (BQ[e.bi]) { say(BQ[e.bi][1]); BAND.speak(e.bi, 1); }
+    if (e.arg) argFarewell(e); else if (BQ[e.bi]) { say(BQ[e.bi][1]); BAND.speak(e.bi, 1); }
   }
 
   const teamSurvives = e.bossTeam && en.some(o => o !== e && o.bossTeam === e.bossTeam && !o.dead);
@@ -1186,8 +1186,23 @@ function stepE(e) {
 const argClamp = x => Math.max(14, Math.min(LW - 14, x));
 const argDm = (e, m) => e.dm * m * (e.arg === 3 ? 0.72 : 1);
 
-// ----- Violence: what Argenti says while he fights. Text only, through say(); nothing waits for it. -----
-const ARG_TALK = [
+// ----- What Argenti says while he fights. Text only, through say(); nothing waits for it. One list for each of his three fights. -----
+const ARG_TALK = [null, [   // Wrath 5: he does not say who he is
+  "...Still.",
+  "That stance.",
+  "I've seen you swing before.",
+  "Not that way. Not again.",
+  "Something... on a bridge.",
+  "Cold. It was so cold after."
+], [   // Wrath 10: now he does
+  "You beat me every time. Not this one.",
+  "I will not lose to you again.",
+  "No bridge to walk away from now.",
+  "Look at me. Finish it properly this time.",
+  "I've had all of Hell to learn your sword.",
+  "Still standing? Good. I want to earn it.",
+  "Filippo Argenti does not fall twice."
+], [   // Violence
   "You left me on that bridge. You didn't even look back.",
   "I shod my horse in silver. Who were you? A headsman's whelp!",
   "Get up, Dante. I'm not finished hating you.",
@@ -1195,32 +1210,44 @@ const ARG_TALK = [
   "I'll kill you a hundred times, and then a hundred more.",
   "She would never have chosen you. Never!",
   "All of Hell to run through, and you still couldn't outrun me."
-];
-const ARG_LAST_WORD = "At last. I've won. Lie there, upstart. You were never my equal.";
-let argSaid = -1;       // the last line used, so it is never said twice running
+]];
+const ARG_LAST_WORD = ["", "...This time.", "There. Now who walks away?", "At last. I've won. Lie there, upstart. You were never my equal."];
+const argSaid = [-1, -1, -1, -1];   // the last line used in each fight, so it is never said twice running
 let deathLine = "";     // shown over the death screen (src/render.js)
-const argWait = () => 360 + ((Math.random() * 241) | 0); // 6-10 s. Math.random, so the fight's own dice are not disturbed
+const argWait = k => k === 1 ? 600 + ((Math.random() * 301) | 0) : 360 + ((Math.random() * 241) | 0); // at least 10 s in the first fight, 6-10 s after that. Math.random, so the fight's own dice are not disturbed
 
 function argTalk(e) {
   if (p.hp <= 0 || --e.talkT > 0) return;
-  if (mt > 0) { e.talkT = 60; return; }                                      // never talk over a message already on screen
-  if (Math.random() < 0.35) { e.talkT = argWait(); return; }                 // sometimes he says nothing
-  let i = (Math.random() * (ARG_TALK.length - (argSaid < 0 ? 0 : 1))) | 0;
-  if (argSaid >= 0 && i >= argSaid) i++;
-  argSaid = i; say(ARG_TALK[i]); mt = 180;
-  e.talkT = mt + argWait();                                                  // the gap is counted from when the line leaves
+  const k = e.arg, L = ARG_TALK[k], was = argSaid[k];
+  if (mt > 0) { e.talkT = k < 3 ? 1 : 60; return; }                          // never talk over a message already on screen
+  if (e.more) { e.more = 0; say("\"Say my name, Dante.\""); mt = 180; e.talkT = mt + argWait(k); return; }
+  if (k === 3 && Math.random() < 0.35) { e.talkT = argWait(k); return; }     // sometimes he says nothing
+  let i = (Math.random() * (L.length - (was < 0 ? 0 : 1))) | 0;
+  if (was >= 0 && i >= was) i++;
+  argSaid[k] = i; say(L[i]); mt = 180;
+  e.talkT = mt + argWait(k);                                                  // the gap is counted from when the line leaves
 }
 
-// Dante has died (and nothing saved him): if Violence's Argenti is still standing, he has the last word.
+// Dante has died (and nothing saved him): if Argenti is still standing, he has the last word.
 function argLastWord() {
-  deathLine = en.some(e => e.boss && e.arg === 3 && !e.dead) ? ARG_LAST_WORD : "";
+  const e = en.find(e => e.boss && e.arg && !e.dead);
+  deathLine = e ? ARG_LAST_WORD[e.arg] : "";
   if (deathLine) mt = 0;
+}
+
+// What he cries out as he goes down in Wrath: large and shaking (src/render.js). Nobody leaves the trial before it has been heard.
+const ARG_CRY_T = 170;
+let argCry = null;      // { s: the words, t: how long they have been there }
+function argFarewell(e) {
+  BAND.speak(9 - (e.arg === 1 ? 1 : 0), e.arg === 3 ? 4 : 1);
+  if (e.arg === 3) { say(BQ[9][2]); return; }
+  argCry = { s: BQ[7 + e.arg][1].replace(/"/g, ""), t: 0 }; mt = 0;
 }
 
 function argInit(e, ph) {
   Object.assign(e, { arg: ph, w: 22, h: 42, mv: 0, cmb: 0, cn: 0, rec: ph === 1 ? 50 : 36, hid: 0, am: "idle", af: 0, mhit: 0, apT: 0, lc: -1,
     pry: 0, dgi: 0, dfc: ph === 1 ? 0 : (ph === 2 ? 90 : 60), dfcP: 0, dfcD: 0, dfn: 0, dfT: 0, tire: 0, rqT: -1, rqK: 0, seen: p.aid | 0,
-    pfx: 0, az: null, afx: 0, hov: 0, hy: G, rr: 0, coilCd: 240, jsCd: 200, talkT: 300 + ((Math.random() * 180) | 0) });
+    pfx: 0, az: null, afx: 0, hov: 0, hy: G, rr: 0, coilCd: 240, jsCd: 200, talkT: ph < 3 ? argWait(ph) + 135 : 300 + ((Math.random() * 180) | 0) });
 }
 
 function argFx(e, reach) {
@@ -1571,7 +1598,7 @@ function stepArg(e, dx, ad) {
   if (e.az && --e.az.t <= 0) e.az = null;
   if (e.coilCd > 0) e.coilCd--;
   if (e.jsCd > 0) e.jsCd--;
-  if (e.arg === 3) argTalk(e);
+  argTalk(e);
   if (e.hov) { // jump slash: he hangs in the air, drifting over Dante
     e.y += (e.hy - e.y) * 0.18; e.vy = 0;
     e.x = argClamp(e.x + Math.max(-1.8, Math.min(1.8, (p.x - e.x) * 0.05)));
@@ -2605,7 +2632,7 @@ function step() {
         fx.push({ x: p.x, y: p.y - 62, vx: 0, vy: -0.7, l: 60, c: "#ffe07a", t: "HITLESS TRIAL!" });
       }
     }
-    if (p.x > LW - 36 && mode !== "endless") {
+    if (p.x > LW - 36 && mode !== "endless" && !argCry) {
       tdoorExit(); mapRecord();
       goalExit();
       if (mode === "daily") {
@@ -2646,6 +2673,6 @@ function step() {
 
   lootStep();
   if (ban > 0) ban--;
-  if (mt > 0) mt--;
+  if (argCry) { if (++argCry.t > ARG_CRY_T) argCry = null; } else if (mt > 0) mt--;
   for (const k in P) delete P[k];
 }

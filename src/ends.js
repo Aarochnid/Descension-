@@ -6,12 +6,12 @@ const EXIT_T = { hom: 330, vir: 260, cle: 300, mid: 1500, arg1: 270, arg2: 300, 
 const VERSE = "ΜΗΝΙΝ ΑΕΙΔΕ ΘΕΑ ΠΗΛΗΙΑΔΕΩ ΑΧΙΛΗΟΣ", VERSE_X = [];   // where each letter stands in the line
 { let x = 0; for (const c of VERSE) { const w = c === "Μ" ? 10.4 : c === "Ι" ? 5 : c === " " ? 5.4 : "ΗΝΠΩΘΟ".includes(c) ? 9 : 7.8; VERSE_X.push(x + w / 2); x += w; } VERSE_X.w = x; }
 { // poses that only these scenes need: down on the knees, head up; the bow; the arms to the sky
-  const hu = HM_P.hurt[1], vi = VR_P.idle[0], cu = CL_P.hurt[1], au = AP.hurt[1];
+  const hu = HM_P.hurt[1], vi = VR_P.idle[0], cu = CL_P.hurt[1];
   HM_P.kneel = [{ ...hu, cr: 4, lean: -2 }, { ...hu, cr: 9, lean: 1, hd: 3, t: 0.3, gx: 11 }, { ...hu, cr: 13, lean: 2, hd: 3, ns: 1, gx: 9, gy: 14, oh: [-3, 18] }, { ...hu, cr: 13, lean: 0, hd: -2.5, ns: 1, gx: 13, gy: 5, oh: [-9, 6] }];
   VR_P.bow = [{ ...vi, lean: 0, cr: 0 }, { ...vi, lean: 3, cr: 2, bk: [-13, 5, -0.1, 1, 0] }, { ...vi, lean: 6, cr: 5, bk: [-10, 7, 0, 1, 0] }];
   CL_P.fall = [{ ...cu, cr: 3 }, { ...cu, cr: 8, lean: -1 }, { ...cu, cr: 12, lean: 3, wa: [1.3, 1.7], oa: [0.9, 1.5] }, { ...cu, cr: 14, lean: 7, wa: [1.6, 1.9], oa: [1.5, 1.8] }];
-  AP.kneel = [{ ...au, cr: 4 }, { ...au, cr: 8, lean: 0 }, { ...au, cr: 11, lean: 3 }];
-  AP.sink = [{ ...AP.cast[1], gl: 0, lean: 0, cr: 3 }, { ...AP.cast[1], gl: 0, lean: 1.4, cr: 4 }];
+  AP.kneel = [16, 30, 52].map(t => argAt(ARG_K.die3, t));
+  AP.sink = [150, 170].map(t => argAt(ARG_K.die1, t));
 }
 const ramp = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
@@ -178,19 +178,19 @@ function exitStyx(z, x, y, f, t, end) {
   const two = z.k === "arg2", v = two ? 2 : 1, w = easeS(ramp(t, 14, 60)) * 40 * (1 - ramp(t, 226, 268)), down = easeS(ramp(t, two ? 66 : 52, 176)) * 66;
   mudPool(x, w, 1);
   if (down < 65) {
-    const s = t < 12 ? mkArg(v, "hurt", 1) : t < 50 ? mkArg(v, "kneel", t < 24 ? 0 : t < 36 ? 1 : 2) : two ? mkArg(v, "hurt", (t >> 3) & 1) : mkArg(v, "sink", (t >> 4) & 1);
+    const s = argStill(v, two ? "die2" : "die1", t);
     X.save(); X.beginPath(); X.rect(x - 90, G - 170, 180, 171); X.clip(); exitPic(s, x + f * (8 - s.hx) + (two && t > 56 ? Math.sin(t / 3) * 1.4 : 0), y + down, f, 1); X.restore();
   }
   if (two) for (let i = 0; i < 9; i++) {   // the wrathful have been waiting for him
     const o = (i - 4) * 9 + (i % 2 ? 3 : -2), g = easeS(ramp(t, 22 + i * 4, 56 + i * 4)) * (1 - easeS(ramp(t, 160 + i * 3, 214))), h = (20 + (i * 13 % 12)) * g; if (h < 1) continue;
     const hx = x + o * (1 - 0.42 * g) + Math.sin(t / 7 + i) * 2, hy = G - h, C = i % 2 ? "#5a2a1e" : "#421c14"; X.strokeStyle = C; X.lineCap = "round"; X.lineWidth = 3.8; X.beginPath(); X.moveTo(x + o, G + 1); X.quadraticCurveTo(x + o * 1.25, G - h * 0.6, hx, hy); X.stroke(); X.lineWidth = 1.3; for (let k = -1; k < 3; k++) { X.beginPath(); X.moveTo(hx, hy); X.lineTo(hx - Math.sign(o || 1) * (2 + k) + k, hy - 4.4 + Math.abs(k) * 0.7); X.stroke(); } X.lineCap = "butt";
   }
-  if (two && t > 150) { const q = ramp(t, 214, 262), b = Math.sin(t / 10) * 1.2; X.save(); X.beginPath(); X.rect(x - 40, G - 40, 80, 41); X.clip(); X.translate(x + f * 9, G - 1 + b + q * 14); X.rotate(f * 0.4); X.fillStyle = "#6a4c58"; X.beginPath(); X.moveTo(-7, 2); X.lineTo(-6, -6); X.lineTo(1, -17); X.lineTo(6, -6); X.lineTo(7, 2); X.fill(); X.fillStyle = "#7c0f22"; X.fillRect(-5, -4, 10, 2); X.restore(); }   // his helmet floats a while
+  if (two && t > 150) { const q = ramp(t, 214, 262), b = Math.sin(t / 10) * 1.2; X.save(); X.beginPath(); X.rect(x - 40, G - 40, 80, 41); X.clip(); X.translate(x + f * 9, G - 1 + b + q * 14); X.rotate(f * 0.4); X.fillStyle = "#1e050a"; X.beginPath(); X.moveTo(-7.6, 2); X.lineTo(-6.4, -6); X.lineTo(-1, -19); X.lineTo(6.6, -6); X.lineTo(7.6, 2); X.fill(); X.fillStyle = "#8c1628"; X.beginPath(); X.moveTo(-5.6, 2); X.lineTo(-4.8, -6); X.lineTo(-1, -16.4); X.lineTo(5.2, -6); X.lineTo(6, 2); X.fill(); X.fillStyle = "#050203"; X.fillRect(0, -6, 6, 1.8); X.restore(); }   // his hood floats a while
   if (!two && t > 168) { const q = Math.sin(ramp(t, 168, 236) * Math.PI); X.globalAlpha = q; X.fillStyle = "#ffb060"; X.fillRect(x - 4, G - 1, 2.6, 1.4); X.fillRect(x + 2, G - 1, 2.6, 1.4); glow(x, G - 1, 14, "#ff9040", 0.8 * q); }   // he is not dead; he will be back in five trials
   X.globalAlpha = end;
 }
 function exitThorns(z, x, y, f, t, end) {
-  const s = t < 12 ? mkArg(3, "hurt", 1) : mkArg(3, "kneel", t < 24 ? 0 : t < 38 ? 1 : 2), g = ramp(t, 60, 150), ox = f * (8 - s.hx);
+  const s = argStill(3, "die3", Math.min(t, 150)), g = ramp(t, 60, 150), ox = f * (8 - s.hx);
   X.globalAlpha = end; X.lineCap = "round";
   const draw = front => { for (let i = 0; i < z.twigs.length; i++) {
     const [x0, y0, x1, y1, w, t0, T, d] = z.twigs[i]; if ((w < 2.6 && i % 4 === 0) !== front) continue;

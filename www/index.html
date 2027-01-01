@@ -842,8 +842,8 @@ const BQ = [
   ["\"My jaws drink the living mire itself!\"", "\"Starved at last... the filth claims its hound.\""],
   ["\"Pape Satàn, pape Satàn aleppe!\"", "\"Your gold crumbles before steel.\""],
   ["\"All that I touch turns cold, heavy, and mine!\"", "\"Gold cannot buy another breath.\""],
-  ["\"Fury without a name needs no reason to strike.\"", "\"Rage burns itself to ash.\""],
-  ["\"Dante! Still crawling out of the mud of Styx?\"", "\"Not even the marsh could hold you...\""],
+  ["\"You...\"", "\"NOOOOO!\""],
+  ["\"Now you know.\"", "\"THIS ISN'T OVER, DANTE! WATCH YOUR BACK!\"", "\"Not even the marsh could hold you...\""],   // the third: what he says when he falls in Violence
   ["\"From the burning tombs, vengeance takes wing!\"", "\"One Fury falls, yet two remain.\""],
   ["\"Two blades, two voices—nowhere to hide!\"", "\"The Furies scatter into smoke.\""],
   ["\"Beasts of Crete know only blood and horn!\"", "\"The labyrinth claims its own.\""],
@@ -1900,7 +1900,7 @@ const CRIES = {
 };
 function voiceOrder(k) {   // "v|3|0": guardian 3, his first line (1: his last, 2: his rage, 3: a blow); "y|sigh": one of the nameless
   const [t, a, b] = k.split("|"); if (t === "y") return ["y", ...CRIES[a]];
-  const q = THROATS[a]; if (b < 2) return ["v", q, BQ[a][b]];
+  const q = THROATS[a]; if (b < 2 || b > 3) return ["v", q, BQ[a][b > 3 ? 2 : b]];   // 4: a second farewell
   return ["v", { ...q, notes: null, rough: Math.min(1, (q.rough || 0) + (b < 3 ? 0.25 : 0.1)), wide: (q.wide || 0.1) * 1.3 + 0.12, slow: (q.slow || 1) * (b < 3 ? 2 : 1.15) }, b < 3 ? q.cry : q.hit];
 }
 
@@ -1978,7 +1978,7 @@ const BAND = (() => {
     if (later && later.w < 2 && w > 1) return;
     if (!want(k, 0)) { if (w < 3) later = { bi, w, till: now + 2.5 }; return; }
     if (vox && vox.end > now && vox.w < w && vox.w < 2) return;   // nobody interrupts his own line
-    hush(D); const q = play(k, { g: [1.15, 1.15, 1.1, 0.62][w], rate: w > 1 ? near(1, 0.07) : 1, to: D.vox, far: 0.35 }); if (q) vox = { ...q, w, end: now + q.T };
+    hush(D); const q = play(k, { g: [1.15, 1.15, 1.1, 0.62, 1.15][w], rate: w > 1 ? near(1, 0.07) : 1, to: D.vox, far: 0.35 }); if (q) vox = { ...q, w, end: now + q.T };
   }
   const chief = () => en.find(e => e.boss && !e.dead && !(e.eph < 3 && (e.plu || e.ant || e.luc)));
   const speaking = now => later && later.w < 2 || vox && vox.w < 2 && vox.end > now;
@@ -2653,144 +2653,324 @@ const prp = kind => spr("prp_" + kind, c => {
 });
 
 
-// ===== Filippo Argenti: three bespoke looks drawn at Dante's height (~41px) =====
-// ph 1 = hooded executioner (Wrath trial 5), 2 = crimson helmed knight (Wrath trial 10),
-// 3 = bare-headed thorn-bladed form (Violence takeover). Every animation is 4-5 frames.
-// Frame params: bob, lean, front/back leg angle, sword-arm angle, sword angle, off-arm angle,
-// cape sway, crouch, trail (+1/-1 arc, 2 streak), glow, body x-offset, sword length scale.
+// ===== Filippo Argenti: after Aaron's three pictures =====
+// ph 1 = the unknown headsman (tall pointed hood with a slit, brown-red shawl, long belted coat, a huge blade wound in bandages; Wrath trial 5),
+// 2 = the same man in deep crimson, his robes torn, with a bloodstained cleaver (Wrath trial 10), 3 = unmasked, wild dark hair, a ragged red coat and a
+// sword wrapped in thorns (Violence). He is painted facing right, his feet at (0, 0).
+// A pose is a set of numbers and a move is a list of key poses in time; every picture between two keys is painted, never stretched.
+// hx, hy: hip · ln: how far the shoulders lean past it · nd: nod · ax, ay: sword hand · sa: where the blade points (0 forward, negative up) · bx, by: the other hand
+// two: 1 when it is on the hilt as well · fx, fy, rx, ry: front and rear foot · fl: how the cloth streams · ph: its waves · sp: turn about his own axis · gl: light on the blade · bury: the blade may go into the ground
+const ARG_LEN = 38;   // the blade, from the fist to the point
+const ARG_P0 = { hx: 0, hy: -20.5, ln: 0.5, nd: 0, ax: 8, ay: -21, sa: 0.56, bx: -7, by: -20, two: 0, fx: 5, fy: 0, rx: -5, ry: 0, fl: 0.35, ph: 0, sp: 0, gl: 0, bury: 0 };
+// The time of a key is the picture of the move (ARG_M in engine.js) and how far into it: 1.5 is half way through picture 1. The blow always lands on a whole
+// number, in the very step in which the engine deals the damage. "s" gathers speed (a stroke), "o" slows into the pose, "l" is even.
+const ARG_K = (() => {
+  const TAU = Math.PI * 2;
+  const over = { hx: -2, hy: -20, ln: -3, ax: -2, ay: -43, sa: -2, two: 1, fx: 7, rx: -7, nd: -0.15, fl: 0.15 }, over2 = { ...over, hx: -3, hy: -19.5, ln: -5, ax: -6, ay: -43, sa: -2.55, fx: 8, rx: -8, fl: 0 };
+  const cleave = { hx: 4, hy: -18, ln: 7, ax: 21, ay: -27, sa: 0.02, two: 1, fx: 14, rx: -9, fl: 1, nd: 0.15 }, buried = { ...cleave, hx: 5, hy: -15.5, ln: 9, ax: 20, ay: -14, sa: 0.36, fx: 15, rx: -11, fl: 1.1, nd: 0.35 };
+  const back = { hx: -2, hy: -19.5, ln: -3.5, ax: -8, ay: -31, sa: -3, bx: 8, by: -29, fx: 8, rx: -8, fl: 0.1, nd: -0.1 }, back2 = { ...back, hx: -4, hy: -18.5, ln: -5, ax: -12, ay: -31, sa: -3.4, bx: 9, by: -30, fx: 9, rx: -9, fl: -0.1 };
+  const cut = { hx: 7, hy: -18, ln: 8, ax: 28, ay: -30, sa: -0.05, bx: -6, by: -31, fx: 18, rx: -11, fl: 1, nd: 0.1 }, past = { ...cut, hy: -17, ln: 9, ax: 24, ay: -20, sa: 0.5, bx: -8, by: -33, fl: 1.1, nd: 0.25 }, past2 = { ...past, hx: 5, ln: 6, ax: 17, ay: -17, sa: 0.5, bx: -7, by: -28, fx: 14, rx: -9, fl: 0.6 };
+  const draw = { hx: -3, hy: -18, ln: -2, ax: -8, ay: -27, sa: 0.02, bx: 10, by: -29, fx: 9, rx: -9, fl: 0.1 }, draw2 = { ...draw, hx: -5, hy: -16.5, ln: -4, ax: -12, ay: -27, bx: 9, fx: 9, rx: -12 }, stab = { hx: 6, hy: -16.5, ln: 9, ax: 29, ay: -28, sa: 0, bx: -9, by: -32, fx: 18, rx: -14, fl: 1.2, nd: 0.1 };
+  const ward = { hx: -1, hy: -18.5, ln: -2, ax: 10, ay: -26, sa: -1.3, two: 1, fx: 7, rx: -7, gl: 1, fl: 0.2 };
+  const low = { hx: 0, hy: -13.5, ln: 4, ax: -7, ay: -24, sa: -2.9, bx: 7, by: -18, fx: 7, rx: -8, fl: 0.1, nd: 0.25 };
+  const fly = { hx: 0, hy: -23, ln: 1, ax: -4, ay: -46, sa: -2.2, two: 1, fx: 6, fy: -9, rx: -6, ry: -4, fl: 0.1, bury: 1 }, fly2 = { ...fly, ln: 3, ax: -5, ay: -47, sa: -2.7, fx: 8, fy: -13, rx: -5, ry: -9, fl: -0.3 };
+  const hang = { ...fly, ax: -9, ay: -35, sa: -2.9, two: 0, bx: 10, by: -31, fx: 7, fy: -12, rx: -7, ry: -6, fl: 0.5 }, lash = { ...hang, hx: 2, ln: 7, ax: 21, ay: -26, sa: 0.55, bx: -9, by: -36, fx: 9, fy: -9, rx: -9, ry: -10, fl: 1 };
+  const coil = { ...stab, hx: 4, ln: 7, ax: 25, ay: -29, sa: 0.06, bx: -8, by: -25, fx: 15, rx: -12, fl: 0.5 };
+  const rush = { hx: 5, hy: -17, ln: 10, ax: 27, ay: -27, sa: 0.02, bx: -9, by: -32, run: 1, fl: 1.5, nd: 0.1 };
+  const spun = { hx: 0, hy: -18, ln: 2, ax: 15, ay: -28, sa: 0.04, bx: -12, by: -31, fx: 8, rx: -8, fl: 1.1 };
+  const recoil = { hx: -2, hy: -19.5, ln: -6, ax: 7, ay: -24, sa: 0.2, bx: -13, by: -30, fx: 6, rx: -8, fl: -0.2, nd: -0.4 }, sag = { hx: -1, hy: -15.5, ln: 5, ax: 11, ay: -23, sa: 1.25, two: 1, bury: 1, fx: 7, rx: -9, fl: 0.3, nd: 0.55 };
+  const knees = { hx: -1, hy: -9.5, ln: 1, ax: 11, ay: -18, sa: 1.35, two: 0.6, bury: 1, fx: 8, rx: -9, fl: 0.1, nd: 0.3, bx: -4, by: -12 };
+  const hop = { hx: 1, hy: -23, ln: 4, ax: 11, ay: -25, sa: 0.1, bx: -9, by: -32, fx: 5, fy: -7, rx: -5, ry: -5, fl: -0.7, bury: 1 };
+  const K = {
+    chop: [[0, {}], [0.9, over], [1.5, over2], [2, cleave, "s"], [2.9, buried, "o"], [3.6, { ...buried, hy: -16.2, ln: 8, fl: 0.8 }], [5, {}]],
+    slash: [[0, {}], [0.9, back], [1.5, back2], [2, cut, "s"], [3, past, "o"], [3.9, past2], [5, {}]],
+    lunge: [[0, {}], [0.85, draw], [1.5, draw2], [2, stab, "s"], [2.9, { ...stab, fl: 1.4 }], [3.3, { ...stab, hx: 4, ln: 6, ax: 22, fl: 0.7 }], [4, {}]],
+    quake: [[0, {}], [0.9, { ...over, hy: -21, ay: -45 }], [1.6, { ...over2, hy: -21, ay: -46 }], [2, { ...cleave, hy: -15, ln: 9, ay: -20, sa: 0.3 }, "s"], [2.9, { ...buried, hy: -12.5, ln: 10, ay: -11, sa: 0.34, fl: 1.2, bury: 1 }, "o"], [3.7, { ...buried, hy: -13, ay: -12, bury: 1, fl: 0.6 }], [5, {}]],
+    backstep: [[0, {}], [0.8, { hy: -16, ln: 4, ax: 11, ay: -22, sa: 0.2, fx: 7, rx: -4, fl: 0 }], [1.8, hop, "o"], [3, { ...hop, hy: -21, fy: -3, ry: -1, rx: -8 }], [3.8, { hx: -1, hy: -16, ln: 4, ax: 10, ay: -20, sa: 0.3, fx: 8, rx: -9, fl: -0.9, nd: 0.2 }], [5, {}]],
+    charge: [[0, {}], [0.9, draw2], [1.1, { hx: 3, hy: -18, ln: 8, ax: -7, ay: -26, sa: -2.9, bx: 10, by: -28, run: 1, fl: 1.2 }], [1.7, { hx: 3, hy: -18, ln: 8, ax: -9, ay: -28, sa: -3.1, bx: 11, by: -29, run: 1, fl: 1.4 }], [2, cut, "s"], [2.9, past, "o"], [4, {}]],
+    blink: [[0, low], [1, { ...low, hy: -14 }], [2, { hy: -18, ln: 3, ax: 6, ay: -25, sa: -0.6, fx: 7, rx: -7, fl: 0.6 }], [3, {}]],
+    leapslam: [[0, {}], [0.9, low], [1.08, fly, "s"], [1.6, fly2], [2, { ...cleave, hy: -14, ln: 9, ay: -19, sa: 0.3, fx: 15, rx: -12 }, "s"], [2.9, { ...buried, hy: -13, bury: 1 }, "o"], [4, {}]],
+    cast: [[0, {}], [0.9, { hx: 0, hy: -20.5, ln: -1, ax: 4, ay: -46, sa: -1.5, two: 1, fx: 6, rx: -6, fl: 0.3, gl: 1, nd: -0.25 }], [1.55, { hx: 0, hy: -21, ln: -2, ax: 3, ay: -48, sa: -1.57, two: 1, fx: 6, rx: -6, fl: 0.5, gl: 1, nd: -0.35 }], [2, { hx: 3, hy: -14, ln: 6, ax: 15, ay: -22, sa: 1.4, two: 1, bury: 1, fx: 10, rx: -9, gl: 1, fl: 1.1, nd: 0.45 }, "s"], [3.1, { hx: 3, hy: -13.5, ln: 6, ax: 15, ay: -21, sa: 1.4, two: 1, bury: 1, fx: 10, rx: -9, fl: 0.6, nd: 0.4 }], [4, {}]],
+    pull: [[0, {}], [0.9, { hx: 1, ln: 4, ax: -3, ay: -28, sa: -2.55, bx: 18, by: -34, fx: 9, rx: -7, fl: 0.5 }], [1.6, { hx: 2, ln: 5, ax: -4, ay: -28, sa: -2.6, bx: 19, by: -34, fx: 10, rx: -7, fl: 0.8 }], [2, { hx: -3, hy: -19, ln: -5, ax: -6, ay: -28, sa: -2.6, bx: 2, by: -27, fx: 9, rx: -9, fl: 0, nd: -0.2 }, "s"], [3, { hx: -3, hy: -19, ln: -4, ax: -5, ay: -28, sa: -2.5, bx: 1, by: -26, fx: 9, rx: -9, fl: 0.2 }], [4, {}]],
+    spin: [[0, {}], [0.8, { ...spun, sp: -1.1, ln: -2, fl: 0.2 }], [1, { ...spun, sp: 0 }, "s"], [3, { ...spun, sp: TAU }, "l"], [4.1, { ...spun, sp: 2 * TAU, hy: -17 }, "o"], [5, { sp: 2 * TAU }]],
+    parry: [[0, {}], [1, ward, "s"], [2.5, ward], [3, {}]],
+    deflect: [[0, ward], [4, { hx: 3, hy: -18, ln: 5, ax: 19, ay: -33, sa: -0.7, two: 1, fx: 11, rx: -8, gl: 1, fl: 0.9 }, "o"], [13, { hx: 2, hy: -18.5, ln: 3, ax: 14, ay: -32, sa: -0.9, two: 1, fx: 10, rx: -8, fl: 0.4 }], [26, {}]],
+    riposte: [[0, ward], [0.9, back], [1.4, back2], [2, cut, "s"], [2.9, past, "o"], [4, {}]],
+    riposte3: [[0, ward], [0.9, back], [1.4, back2], [2, cut, "s"], [2.9, past, "o"], [3.4, { ...past2, ax: 10, ay: -18, sa: 0.5, ln: 2, hx: 3, two: 1 }], [4, { ...cut, ax: 26, ay: -35, sa: -0.3, nd: -0.1 }, "s"], [4.9, { ...cut, ln: 5, ax: 17, ay: -45, sa: -1.1, nd: -0.2, fl: 0.9 }, "o"], [6, {}]],
+    dslash: [[0, {}], [0.9, back], [1.5, back2], [2, { ...rush, ...cut, run: 0 }, "s"], [2.2, rush], [2.9, { ...rush, ay: -25, sa: 0.12 }], [3.4, past, "o"], [4, past2], [5, {}]],
+    teleslash: [[0, back], [2, back], [2.4, back2], [3, cut, "s"], [4, past, "o"], [4.9, past2], [6, {}]],
+    coil: [[0, {}], [0.5, back], [1.5, back2], [2, { ...stab, fl: 1.2 }, "s"], [3, coil], [4, coil], [5, {}]],
+    jumpslash: [[0, {}], [0.9, low], [1.3, fly, "s"], [2, hang, "o"], [2.5, hang], [3, lash, "s"], [3.9, { ...lash, sa: 0.9, ay: -22 }, "o"], [4.5, hang], [5, lash, "s"], [5.9, { ...lash, sa: 0.9, ay: -22 }, "o"], [6.5, hang], [7, lash, "s"], [8, { ...lash, sa: 0.8, ay: -23 }, "o"], [8.6, { ...hop, fy: -3, ry: -6 }], [9, { ...low, sa: 0.4, ax: 12, ay: -16 }]],
+    dodge: [[0, {}], [0.8, { hy: -17, ln: -3, ax: 11, ay: -23, sa: 0.1, fx: 6, rx: -6 }], [1.8, { ...hop, ln: -4, fl: -1 }, "o"], [2.9, { hx: -1, hy: -15.5, ln: 4, ax: 10, ay: -20, sa: 0.3, fx: 8, rx: -9, fl: -0.8, nd: 0.2 }], [4, {}]],
+    // from here on the time is counted in steps of the game
+    flinch: [[0, { ...recoil, ln: -4, nd: -0.25 }], [3, { ...recoil }, "o"], [9, {}]],
+    hurt: [[0, recoil], [6, { ...recoil, hx: -5, hy: -18.5, ln: -9, bx: -16, by: -35, fl: -0.6, nd: -0.55 }, "o"], [19, { ...sag, hy: -16, ln: 3, nd: 0.4 }], [32, sag]],
+    rage: [[0, {}], [10, { hy: -17, ln: 5, ax: 10, ay: -18, bx: -7, by: -18, fx: 8, rx: -8, nd: 0.5, sa: 0.45 }], [20, { hy: -20.5, ln: -5, ax: 13, ay: -33, sa: -0.9, bx: -16, by: -35, fx: 9, rx: -9, nd: -0.6, fl: 1.3, gl: 1 }, "s"], [38, { hy: -20.5, ln: -5, ax: 13, ay: -34, sa: -0.95, bx: -16, by: -36, fx: 9, rx: -9, nd: -0.6, fl: 1, gl: 1 }], [50, {}]],
+    fall: [[0, { ...hop, ln: -4, fl: 0.2 }], [10, { ...hop, ln: -5, fl: -0.5 }]],
+    enter: [[0, fly2], [28, fly2], [36, { ...cleave, hy: -15, ay: -20, sa: 0.3, fx: 15, rx: -12 }, "s"], [46, { ...buried, hy: -13, bury: 1 }, "o"], [52, { ...buried, hy: -13, bury: 1, fl: 0.6 }], [64, {}]],   // onto Nessus
+    // how he ends: on his knees, the blade in the ground; then the river (1), the hands (2), the thorns (3)
+    die1: [[0, recoil], [10, { ...recoil, hx: -4, ln: -9, bx: -15, by: -35, nd: -0.6, fl: -0.6 }, "o"], [24, { ...sag }], [38, knees, "s"], [52, { ...knees, hy: -9, ln: 4, nd: 0.6 }], [76, { ...knees, ln: -1, nd: -0.35, two: 0, bx: 9, by: -32 }], [110, { ...knees, ln: 1, nd: -0.3, two: 0, bx: 15, by: -36 }], [170, { ...knees, ln: 0, nd: -0.5, two: 0, bx: 12, by: -41 }]],
+    die2: [[0, recoil], [10, { ...recoil, hx: -4, ln: -9, bx: -15, by: -35, nd: -0.6, fl: -0.6 }, "o"], [24, { ...sag }], [38, knees, "s"], [56, { ...knees, ln: 5, nd: 0.5 }], [72, { ...knees, ln: -6, nd: -0.6, two: 0, bx: -14, by: -32, sa: 0.9, ax: 12, ay: -22 }], [90, { ...knees, ln: 6, nd: 0.1, two: 0, bx: 15, by: -30, ax: 12, ay: -15 }], [108, { ...knees, ln: -5, nd: -0.6, two: 0, bx: 12, by: -38 }], [126, { ...knees, ln: 4, nd: -0.2, two: 0, bx: 17, by: -33 }], [170, { ...knees, ln: 1, nd: -0.5, two: 0, bx: 14, by: -40 }]],
+    die3: [[0, recoil], [10, { ...recoil, hx: -4, ln: -9, bx: -15, by: -35, nd: -0.6, fl: -0.6 }, "o"], [26, { ...sag }], [42, knees, "s"], [70, { ...knees, hy: -9, ln: 5, nd: 0.5, two: 1 }], [110, { ...knees, hy: -9, ln: 7, nd: 0.9, two: 1 }]],
+    bow: [[0, knees], [30, { ...knees, hy: -9, ln: 5, nd: 0.6 }]]
+  };
+  K.wave = K.slash; K.thornsweep = K.slash; K.thornburst = K.cast; K.dslash3 = K.dslash; K.teleslash3 = K.teleslash; K.vanish = K.blink;
+  K.crescent = [[0, {}], [0.9, back], [1.5, back2], [2, cut, "s"], [3, past, "o"], [4, {}]];
+  return K;
+})();
+function argAt(K, t) {   // the pose of a move at a moment: between the two keys on either side of it
+  let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++;
+  const a = { ...ARG_P0, run: 0, ...K[i][1] }, n = K[i + 1]; if (!n) return a;
+  const u = Math.max(0, (t - K[i][0]) / (n[0] - K[i][0]));
+  return argMix(a, { ...ARG_P0, run: 0, ...n[1] }, n[2] === "s" ? u * u : n[2] === "o" ? 1 - (1 - u) * (1 - u) : n[2] === "l" ? u : u * u * (3 - 2 * u));
+}
+function argMix(a, b, u) { const o = {}; for (const k in b) o[k] = k === "run" || k === "bury" ? (k === "bury" ? Math.max(a[k] || 0, b[k]) : b[k]) : a[k] + (b[k] - a[k]) * u; return o; }
+const ARG_GAIT = { walk: [17, 0.62, 3, -20.2], run: [25, 0.42, 7, -18.6] };   // length of a step · how much of it the foot is down · how high it is lifted · the hip
+function argGait(o, kind, w, legsOnly) {   // w: turns of the legs. A foot on the ground goes back exactly as fast as he goes forward, so it never slides
+  const [S, D, h, hy] = ARG_GAIT[kind], foot = u => { u -= Math.floor(u); if (u < D) return [S * (0.5 - u / D), 0]; const v = (u - D) / (1 - D); return [S * (v * v * (3 - 2 * v) - 0.5), -h * Math.sin(v * Math.PI)]; };
+  const F = foot(w), B = foot(w + 0.5), a = w * Math.PI * 2, s = Math.sin(a), b = Math.cos(a * 2), run = kind === "run";
+  o.fx = F[0] + 1 + (legsOnly ? o.hx * 0.5 : 0); o.fy = F[1]; o.rx = B[0] - 1 + (legsOnly ? o.hx * 0.5 : 0); o.ry = B[1];
+  if (legsOnly) { o.hy += b * 1.1; return o; }
+  o.hy = hy + b * (run ? 1.4 : 0.75);
+  return Object.assign(o, run ? { ln: 6.5, nd: 0.08, ax: 5 + s, ay: -29 - b * 0.9, sa: -2.5 + b * 0.05, bx: 1 - s * 10, by: -26 - Math.abs(s) * 3, fl: 1.1 } : { ln: 1.6 + b * 0.3, ax: 8.5 + s * 1.4, ay: -21 - b * 0.7, sa: 0.52 + b * 0.03, bx: -6 - s * 5, by: -20.5 - Math.abs(s), fl: 0.6, nd: b * 0.04 });
+}
+function argIdle(t) {   // he breathes, and the weight of the blade is in it
+  const w = t / 84 * Math.PI * 2, s = Math.sin(w), d = Math.sin(w - 0.8);
+  return { ...ARG_P0, run: 0, hy: -20.5 + s * 0.4, ln: 0.5 + s * 0.4, nd: d * 0.05, ay: -21 + d * 0.7, by: -20 + d * 0.8, fl: 0.35 + d * 0.1, ph: w };
+}
+// The pictures the book, the cutscenes and the tests ask for by name: a few moments out of each movement.
 const AP = (() => {
-  const F = (bob, lean, fl, bl, aa, sa, oa, cape, cr, tr = 0, gl = 0, ox = 0, sl = 1) => ({ bob, lean, fl, bl, aa, sa, oa, cape, cr, tr, gl, ox, sl });
-  const walk = [], dash = [], spin = [];
-  for (let k = 0; k < 5; k++) {
-    const q = Math.sin(k / 5 * 6.283);
-    walk.push(F(-Math.abs(q) * 1.6, 1, q * 0.62, -q * 0.62, 0.85 + q * 0.05, 0.74 + Math.sin(k / 5 * 12.566) * 0.07, 0.3 - q * 0.3, 1 + q * 1.5, 0));
-    const a = k * 1.256;
-    spin.push(F(0, 0, 0.4, -0.4, a, a, a + 3.14, 3, 1, k && k < 4 ? 1 : 0, 0, 5, 0.72));
-  }
-  for (let k = 0; k < 4; k++) {
-    const q = Math.sin(k / 4 * 6.283);
-    dash.push(F(-0.5 - (k & 1), 7, q * 0.9, -q * 0.9, 2.4, 2.5, -0.2, 5, 2, 0, 0, 8, 0.75));
-  }
+  const of = (k, ...T) => T.map(t => argAt(ARG_K[k], t));
   return {
-    idle: [F(0, 0, 0.12, -0.12, 0.85, 0.74, 0.5, 0, 0), F(-0.6, 0, 0.1, -0.1, 0.82, 0.72, 0.45, 1, 0), F(-1, 0.4, 0.08, -0.08, 0.8, 0.7, 0.4, 2, 0), F(-0.5, 0.2, 0.1, -0.1, 0.84, 0.73, 0.45, 1, 0)],
-    walk, dash, spin,
-    hurt: [F(-0.5, -3, -0.25, 0.3, 0.3, 0.2, -0.5, 3, 1, 0, 0, 0, 0.85), F(0, -4, -0.3, 0.35, 0.1, -0.1, -0.7, 4, 2, 0, 0, 0, 0.85)],
-    chop: [F(0, -1.5, 0.2, -0.2, -1.0, -1.6, -0.6, 2, 1, 0, 0, 3, 0.72), F(-1, -3.5, 0.35, -0.35, -1.3, -1.9, -0.9, 3, 0, 0, 0, 4, 0.66),
-           F(1, 4, 0.55, -0.5, 0.35, 0.55, 0.4, -2, 2, 1), F(2, 5.5, 0.6, -0.45, 0.7, 0.78, 0.6, -3, 3, 1), F(0.5, 3, 0.3, -0.3, 0.75, 0.7, 0.5, 0, 1)],
-    slash: [F(0, -2, 0.4, -0.4, 2.6, 2.9, -0.4, 2, 1, 0, 0, 12, 0.8), F(-0.5, -3, 0.45, -0.45, 2.7, 3.0, -0.5, 3, 2, 0, 0, 13, 0.8),
-            F(1, 2, 0.6, -0.5, 0.7, 0.9, 0.2, -2, 2, -1, 0, 2, 0.5), F(1.5, 5, 0.7, -0.5, 0.05, 0.0, 0.4, -3, 2, -1, 0, -3, 0.9), F(0.5, 4, 0.3, -0.3, -0.4, -0.55, 0.3, -1, 1, 0, 0, -1, 0.9)],
-    thrust: [F(0, -3, 0.45, -0.45, 2.3, 0.12, -0.6, 2, 2, 0, 0, 2, 0.9), F(-0.5, -4, 0.5, -0.5, 2.5, 0.1, -0.7, 3, 3, 0, 0, 2, 0.9),
-             F(1, 5, 0.7, -0.6, 0.12, 0.05, 0.5, -3, 2, 2, 0, -5, 0.9), F(0.5, 3, 0.35, -0.3, 0.5, 0.4, 0.3, -1, 1, 0, 0, -2, 0.9)],
-    cast: [F(0, -1, 0.2, -0.2, -0.2, -0.9, -0.5, 1, 1, 0, 0, 2, 0.8), F(-1, -2, 0.25, -0.25, -1.1, -1.25, -1.4, 2, 0, 0, 0.4, 3, 0.62),
-           F(-1.5, -2, 0.3, -0.3, -1.2, -1.2, -1.6, 3, 0, 0, 1, 3, 0.6), F(1, 3, 0.5, -0.4, 0.3, 0.5, 0.3, -2, 2, 1, 0.6, 0, 0.85)],
-    guard: [F(0, -1, 0.25, -0.25, -0.45, -1.45, 0.3, 1, 1, 0, 0, 3, 0.85), F(-0.5, -2, 0.3, -0.3, -0.6, -1.55, 0.2, 2, 1, 0, 0.7, 3, 0.85)],
-    // his parry stance: blade raised across the body, glowing, with the off-hand lifted as a ward
-    parry: [F(0, -1.5, 0.25, -0.25, -0.3, -1.3, -0.9, 1, 1, 0, 0.3, 3, 0.85), F(-0.5, -2.5, 0.3, -0.3, -0.55, -1.5, -1.5, 2, 2, 0, 1.1, 3, 0.9), F(-0.5, -2.5, 0.3, -0.3, -0.55, -1.5, -1.5, 2, 2, 0, 1.3, 3, 0.9)],
-    air: [F(0, -2, 0.3, -0.3, 0.4, 0.3, 0.5, 2, 4), F(-2, -1, 0.9, 0.5, -0.6, -0.9, -0.9, 3, 0, 0, 0, 1, 0.8),
-          F(-2, 0, 0.7, 0.3, -1.1, -1.35, -1.4, 2, 0, 0, 0, 2, 0.62), F(-1, 2, 0.25, -0.25, 0.2, 0.5, 0.1, -2, 0)]
+    idle: [0, 21, 42, 63].map(argIdle), walk: [0, 1, 2, 3, 4].map(k => argGait({ ...ARG_P0, ph: k * 1.256 }, "walk", k / 5)), run: [0, 1, 2, 3, 4].map(k => argGait({ ...ARG_P0, ph: k * 1.256 }, "run", k / 5)),
+    dash: [0, 1, 2, 3].map(k => argGait({ ...argAt(ARG_K.dslash, 2.5), ph: k * 1.57 }, "run", k / 4, 1)), spin: of("spin", 0.8, 1, 1.7, 2.4, 3.4),
+    hurt: of("hurt", 1, 6), chop: of("chop", 0.9, 1.5, 2, 2.9, 4.2), slash: of("slash", 0.9, 1.5, 2, 3, 4.2), thrust: of("lunge", 0.9, 1.5, 2.2, 3.3), cast: of("cast", 0.5, 1.5, 2, 3.4),
+    guard: of("parry", 1, 2), parry: of("parry", 0.5, 1, 2), air: of("leapslam", 0.9, 1.15, 1.6, 1.8)
   };
 })();
 
-const ARC = [null,
-  { robe: "#3f2d29", cloak: "#6a4e44", cl2: "#8a6c5f", dark: "#1d1213", scarf: "#82645a", band: "#c5ae9c", bd2: "#8c7365", boot: "#2a1c1b", face: "#150b0d", eye: "#f0b070", blade: "#cdb7a5", edge: "#7a6153", glow: "#f0d4b4", trail: "#eadccb", hem: 12 },
-  { robe: "#5a0e1d", cloak: "#a1142a", cl2: "#d12e47", dark: "#26090f", scarf: "#7c0f22", armor: "#3a2a32", ar2: "#5e4852", boot: "#241b21", blade: "#5a4852", edge: "#a28a94", blood: "#b01830", glow: "#ff5a70", trail: "#ff5a70", eye: "#ff4040", hem: 10 },
-  { robe: "#4a0d17", cloak: "#a8202f", cl2: "#d63c4d", dark: "#220810", skin: "#a87468", skin2: "#7a4a46", hair: "#2c1519", hair2: "#5d2c33", boot: "#2a1a1e", blade: "#c75560", edge: "#f4a8b0", vein: "#7a1a26", glow: "#ff6070", trail: "#ff6a7a", eye: "#ff3a3a", hem: 9 }
+const ARG_R = [null,
+  { o: ["#1c1210", "#382620", "#543a30", "#6f5042", "#8c6a58"], w: ["#2a1412", "#4c2822", "#6c3c32", "#8c5446"], boot: ["#120c0c", "#2a1e1c", "#46342e"], arm: ["#5a4a40", "#a8968a", "#dccdbc"], hand: "#8c7c70", belt: "#140c0c", metal: ["#8a7660", "#d8c8a8"], eye: "#ffb060", trail: "#eadccb" },
+  { o: ["#1e050a", "#480a15", "#761222", "#a11c2f", "#cc3a4a"], w: ["#2a060c", "#5c0e1a", "#8c1628", "#b82a3c"], boot: ["#141018", "#2e2632", "#54485a"], arm: ["#1a141c", "#42363f", "#7a6a76"], hand: "#3a2e36", belt: "#12060a", metal: ["#7a6a72", "#cbb8c0"], eye: "#ff4040", trail: "#ff5a70" },
+  { o: ["#1e060a", "#4c0e16", "#7e1a24", "#a82a34", "#d04a50"], w: ["#2a080c", "#5e121a", "#8e2028", "#bc383e"], boot: ["#140c10", "#2e1e24", "#52383e"], arm: ["#4a2a28", "#9a6a5e", "#d8a890"], hand: "#b88070", belt: "#12060a", metal: ["#7a5a50", "#d0a890"], eye: "#ff3a3a", trail: "#ff6a7a" }
 ];
+const ARG_LOOK = { hi: 1.3, lo: 0.68, out: [12, 5, 8], white: "rgba(255,240,225,0.85)" }, ARG_AX = 86, ARG_AY = 92;
+function argLimb(c, a, b, l, bend, w, cols) {   // two bones from a to b; gives back the joint and the end
+  let dx = b[0] - a[0], dy = b[1] - a[1]; const d0 = Math.hypot(dx, dy) || 1, d = Math.min(d0, 2 * l - 0.1); dx /= d0; dy /= d0;
+  const h = Math.sqrt(Math.max(0, l * l - d * d / 4)) * bend, e = [a[0] + dx * d, a[1] + dy * d], j = [a[0] + dx * d / 2 - dy * h, a[1] + dy * d / 2 + dx * h];
+  lcBone(c, a[0], a[1], j[0], j[1], w, w * 0.88, cols); lcDot(c, j[0], j[1], w * 0.86, cols[1]); lcBone(c, j[0], j[1], e[0], e[1], w * 0.88, w * 0.7, cols);
+  return [j, e];
+}
+function argSa(o, hy) {   // the point of the blade stops at the ground, unless it is meant to go in
+  if (o.bury > 0.5 || hy > -3) return o.sa;
+  const m = Math.asin(Math.min(1, -hy / (ARG_LEN + 2))), a = Math.atan2(Math.sin(o.sa), Math.cos(o.sa));
+  return a > m && a <= Math.PI / 2 ? m : a > Math.PI / 2 && a < Math.PI - m ? Math.PI - m : o.sa;
+}
+function argBlade(c, ph, a, k, o) {   // from the fist; k: how much of it is seen when he turns with it
+  const L = ARG_LEN, C = ARG_R[ph], wv = Math.sin(o.ph * 1 + 1), P = (...v) => { for (let i = 0; i < v.length; i += 2) v[i] *= k; return v; };
+  c.save(); c.rotate(a);
+  lcLine(c, P(-7, 0, 4, 0), "#0e0809", 2.6); lcLine(c, P(-7, -0.3, 4, -0.3), C.w[2], 1.2); lcDot(c, -7.4 * k, 0, 1.5, C.metal[0]);
+  if (ph === 1) {   // a slab of iron nobody has seen: it is wound in bandages from the guard to the point
+    lcPoly(c, P(4, -3.6, L - 8, -4.3, L - 1, -1.6, L, 1, L - 5, 4, 4, 3.6), "#5c4a40"); lcPoly(c, P(4, -3.6, L - 8, -4.3, L - 1, -1.6, L, 0, 4, 0), "#a08c7c");
+    for (let i = 0; i < 9; i++) { const x = 5 + i * 3.5; lcPoly(c, P(x, -3.9, x + 2.5, -4, x + 0.9, 3.8, x - 1.6, 3.7), i % 3 === 1 ? "#b8a594" : "#d6c6b4"); lcLine(c, P(x + 2.7, -3.9, x + 1.1, 3.8), "#4a382f", 0.8); }
+    lcPoly(c, P(L - 4.4, -3, L - 1, -1.6, L, 1, L - 3.4, 3), "#7c6c68"); lcLine(c, P(L - 3.6, -2.4, L - 0.6, 0.4), "#d8ccc4", 0.7);
+    for (const [x, y] of [[13, 1.6], [24, -1]]) lcLine(c, P(x, y, x + 2.4, y + 1.1), "#7c2c20", 1.3);
+    lcPoly(c, P(3, -4.9, 5.2, -4.9, 5.2, 4.9, 3, 4.9), "#3a2a24"); lcLine(c, P(3.6, -4.6, 3.6, 4.6), C.arm[1], 0.8);
+  } else if (ph === 2) {   // the cleaver
+    lcPoly(c, P(4, -3.4, L - 2, -4.2, L, -2.6, L - 4, 5.2, L - 12, 5.5, 4, 3.8), "#2c2029"); lcPoly(c, P(5, -2.6, L - 2.6, -3.4, L - 1, -2.4, L - 3.4, 2, 5, 1.4), "#6c5863"); lcPoly(c, P(5, 1.4, L - 3.4, 2, L - 4.4, 4.6, L - 12, 4.9, 5, 3.2), "#a08c98");
+    lcLine(c, P(5, 3.4, L - 12, 5.1, L - 4.4, 4.8, L - 0.8, -2.2), "#e0d0d8", 0.8); lcLine(c, P(6, -0.8, L - 9, -1.1), "#3c2c36", 1.2); lcDot(c, (L - 6) * k, -0.9, 1.1, "#1c1218");
+    lcPoly(c, P(L - 15, 5.2, L - 13, 0.6, L - 10.6, 3, L - 8, -1.6, L - 5.6, 1.6, L - 2.4, -2.4, L - 1, -2, L - 4.2, 5, L - 12, 5.4), "#8c0e20"); lcLine(c, P(L - 11, 4.4, L - 7, 2.4, L - 3, 2), "#d02a3c", 0.9);
+    for (const [x, y, r] of [[13, 1.8, 1.2], [16.5, -1.4, 0.8], [9.5, 2.6, 0.7]]) lcDot(c, x * k, y, r, "#9c1426");
+    lcPoly(c, P(2.6, -5.4, 4.8, -4.6, 4.8, 5, 2.6, 5.8), "#1a1218"); lcLine(c, P(3.6, -4.8, 3.6, 5), C.metal[0], 1);
+  } else {   // a sword, and the briar that has grown round it
+    lcPoly(c, P(4, -2.3, L - 7, -2.2, L + 1, 0, L - 7, 2.2, 4, 2.3), "#3a141a"); lcPoly(c, P(4, -1.7, L - 7, -1.7, L, 0, 4, 0), "#a86a70"); lcPoly(c, P(4, 0, L, 0, L - 7, 1.6, 4, 1.7), "#6a2c34"); lcLine(c, P(5, -1.4, L - 7, -1.4, L, -0.1), "#f4c4c4", 0.6);
+    for (const s of [0, Math.PI]) {
+      const V = []; for (let i = 0; i <= 20; i++) { const x = 2 + i * (L - 5) / 20; V.push(x, Math.sin(i * 0.95 + s) * (3.3 - i * 0.06)); }
+      lcLine(c, P(...V), s ? "#3c0a12" : "#5a0e18", 1.7); lcLine(c, V.map((v, i) => i % 2 ? v - 0.35 : v), s ? "#7a1a26" : "#b02838", 0.7);
+      for (let i = 1; i < 20; i += 2) { const x = 2 + i * (L - 5) / 20, y = Math.sin(i * 0.95 + s) * 3.2, d = y < 0 ? -1 : 1; lcPoly(c, P(x - 0.9, y, x + 1.1, y, x + 2, y + d * 3.1), i % 4 === 1 ? "#d85464" : "#8c1c2a"); }
+    }
+    lcPoly(c, P(2.6, -5, 4.4, -2.4, 4.4, 2.4, 2.6, 5, 2, 0), "#5a0e18"); lcLine(c, P(3, -5.4, 3.6, 0, 3, 5.4), "#c04454", 0.9);
+  }
+  if (o.gl > 0.4) lcLine(c, ph === 2 ? P(5, 3.4, L - 12, 5.1, L - 4, 4.8) : P(5, -3, L - 8, -3.4, L - 1, -0.6), "#fff4e4", 1);
+  c.restore();
+  if (ph === 1) {   // the loose end of the bandage
+    const x = Math.cos(a) * 5 * k, y = Math.sin(a) * 5 + 3, f = -2 - o.fl * 5;
+    lcLine(c, [x, y, x + f * 0.5 + wv, y + 4, x + f + wv * 1.6, y + 7.5 - Math.abs(o.fl) * 2], "#8c7868", 1.9); lcLine(c, [x, y, x + f * 0.5 + wv, y + 4, x + f + wv * 1.6, y + 7.5 - Math.abs(o.fl) * 2], "#d6c6b4", 1);
+  }
+}
+function argPaint(c, o, ph) {
+  const C = ARG_R[ph], O = C.o, W4 = C.w, th = o.sp, tc = Math.cos(th), k = Math.max(0.14, Math.abs(tc)), behind = Math.sin(th) < -0.3;
+  c.save(); c.beginPath(); c.rect(-ARG_AX, -ARG_AY, 180, ARG_AY + 0.6); c.clip();
+  if (tc < 0) c.scale(-1, 1);
+  const H = [o.hx, o.hy], S = [o.hx + o.ln, o.hy - 13.4 + Math.abs(o.ln) * 0.2], fl = o.fl, wv = (i, a = 1) => Math.sin(o.ph - i * 0.8) * (0.5 + Math.abs(fl) * 0.9) * a;
+  const at = (x, u) => [H[0] + x + (S[0] - H[0]) * u, H[1] + (S[1] - H[1]) * u];   // u: 0 the belt, 1 the shoulders
+  const near = [S[0] + 3.2, S[1] + 2.6], far = [S[0] - 3.4, S[1] + 2.4], hand = [S[0] + (o.ax - S[0]) * k, o.ay];
+  const sa = argSa(o, hand[1]), sword = () => { c.save(); c.translate(hand[0], hand[1]); argBlade(c, ph, sa, k, o); c.restore(); };
+  // the cloth that hangs behind him, in long torn strips
+  const strips = ph === 1 ? [[-3, 0.1, 0.9, 5, 1], [0, 0, 0.95, 5, 2]] : [[-5, 0.9, 1, 5.5, 0], [-4, 0.5, 0.94, 5, 1], [-2, 0.2, 1, 5, 2], [1, 0, 0.9, 4, 1]];
+  for (const [x, u, len, w, col] of strips) {
+    const [x0, y0] = at(x, u), D = (-1.5 - y0) * len, out = 3 + fl * (9 + D * 0.32) + (u > 0.4 ? 4 : 0), x2 = x0 - out + wv(x, 1.6), y2 = Math.min(-0.8, y0 + D * (1 - Math.max(0, Math.abs(fl) - 0.3) * 0.34) + wv(x + 2, 0.8)), mx = (x0 + x2) / 2 + fl * 2 - 1, my = (y0 + y2) / 2 + 1;
+    lcPoly(c, [x0 + w * 0.5, y0, mx + w * 0.62, my, x2 + w * 0.7, y2 - 2.4, x2 + w * 0.34, y2 - 0.4, x2 + w * 0.1, y2 - 3.4, x2 - w * 0.34, y2, x2 - w * 0.5, y2 - 4, mx - w * 0.5, my - 1, x0 - w * 0.5, y0], O[col]);
+    lcLine(c, [x0, y0 + 2, mx, my, x2, y2 - 4], O[Math.min(4, col + 1)], 0.7);
+  }
+  if (behind) sword();
+  // the legs
+  const leg = (sx, fx, fy, front) => {
+    const B = C.boot, cols = front ? B : [B[0], B[0], B[1]], h = [H[0] + sx, H[1] + 1], an = [fx, fy - 2.6], [kn, e] = argLimb(c, h, an, Math.max(10, Math.hypot(an[0] - h[0], an[1] - h[1]) / 2 + 0.1), -1, 2.4, cols);
+    if (ph === 2) { lcDot(c, kn[0] + 0.3, kn[1], 2.3, front ? "#8a7a86" : B[1]); lcLine(c, [kn[0] + 0.6, kn[1] + 1.6, e[0] + 0.6, e[1] - 0.6], front ? "#9a8a96" : B[1], 0.9); }
+    else for (const u of [0.35, 0.65]) lcLine(c, [kn[0] + (e[0] - kn[0]) * u - 2, kn[1] + (e[1] - kn[1]) * u - 0.4, kn[0] + (e[0] - kn[0]) * u + 2, kn[1] + (e[1] - kn[1]) * u + 0.4], B[front ? 2 : 1], 0.8);
+    c.save(); c.translate(e[0], e[1] + 2.6); c.rotate(fy < -1 ? Math.min(0.6, -fy * 0.06) * (fx < H[0] ? 1 : -0.5) : 0);
+    lcPoly(c, [-2.5, -3.4, 1.6, -3.4, 4.2, -1.5, 5.2, 0, -2.6, 0], B[0]); lcPoly(c, [-1.6, -3.2, 1.4, -3.2, 3.8, -1.4, -1.8, -1.4], cols[1]); c.restore();
+  };
+  leg(-1.8, o.rx, o.ry, 0); leg(1.8, o.fx, o.fy, 1);
+  // the other arm, when it is not on the hilt
+  const grip = [hand[0] - Math.cos(sa) * 5 * k, hand[1] - Math.sin(sa) * 5], off = [o.bx + (grip[0] - o.bx) * o.two, o.by + (grip[1] - o.by) * o.two];
+  const offArm = () => { const a = argLimb(c, o.two > 0.5 ? [far[0] + 4, far[1]] : far, off, 7.6, 1, 2.1, ph === 1 ? [O[0], O[1], O[2]] : ph === 2 ? [O[0], O[1], O[2]] : [W4[0], W4[1], W4[2]]), h = a[1]; lcDot(c, h[0], h[1], 1.9, C.belt); lcDot(c, h[0] + 0.2, h[1] - 0.2, 1.4, C.hand); if (o.two < 0.4) for (const q of [-1, 0, 1]) lcLine(c, [h[0] + q * 0.9, h[1] + 0.6, h[0] + q * 1.1 + 0.3, h[1] + 2.8 - Math.abs(q) * 0.5], C.hand, 0.9); };
+  if (o.two <= 0.5) offArm();
+  // the coat below the belt: it follows the legs and swings behind them
+  const hem = ph === 1 ? -4.6 : -8, drop = Math.max(5, hem - H[1]), fr = Math.max(H[0] + 5.6, Math.max(o.fx, o.rx) * 0.62 + 3.6) - fl * 1.4, bk = Math.min(H[0] - 6.4, Math.min(o.fx, o.rx) * 0.62 - 3.6) - Math.max(-0.4, fl) * 7, pts = [], n = 8;
+  for (let i = 0; i <= n; i++) { const u = i / n, x = fr + (bk - fr) * u + wv(i, 0.7), y = Math.min(-0.8, H[1] + drop * (1 - Math.max(0, fl) * 0.16 * u) + wv(i + 3, 0.5) + Math.sin(u * Math.PI) * 0.8); pts.push([x, y]); }
+  const panel = (a, b, col, tear, lift = 0) => { const P = [...at(5 - a / n * 10, 0.04), ...at(5 - b / n * 10, 0.04)]; for (let i = b; i >= a; i--) { const [x, y] = pts[i]; P.push(x, Math.min(-0.5, y - lift)); if (i > a) P.push((x + pts[i - 1][0]) / 2, y - lift - tear * (0.55 + (i * 5 % 4) / 4)); } lcPoly(c, P, col); };
+  if (ph === 1) { panel(0, n, O[0], 1.2); panel(0, 3, O[2], 1.2, 0.5); panel(4, n, O[1], 1.4, 0.6); panel(5, 7, O[2], 1.6, 1.2); panel(0, 1, O[3], 1, 1); }
+  else { panel(3, n, O[0], 4.6); panel(0, 1.99 | 0, O[1], 4); panel(3, 6, O[1], 5, 0.6); panel(4, 7, O[2], 5, 1.4); panel(6, n, O[1], 4.4, 1); panel(0, 1, O[2], 3.6, 1); }
+  for (const i of ph === 1 ? [1, 2, 5, 6, 7] : [1, 4, 5, 7]) { const [a, b] = at(5 - i / n * 10, 0), [x, y] = pts[i]; lcLine(c, [a, b + 1, (a + x) / 2 + fl, (b + y) / 2, x, y - 3.4], O[i % 2 ? 3 : 1], 0.8); }
+  if (ph === 1) lcLine(c, [...at(1.6, 0), pts[3][0], pts[3][1] - 0.6], O[0], 1);
+  // the chest, the strap and the belt with its buckle
+  lcPoly(c, [...at(-5, -0.06), ...at(5, -0.06), ...at(5.6, 0.6), ...at(6, 1), ...at(-6, 1), ...at(-5.6, 0.6)], O[1]); lcPoly(c, [...at(-0.6, 0), ...at(4.2, 0), ...at(4.8, 0.9), ...at(0.4, 0.9)], O[2]); lcPoly(c, [...at(2.4, 0.04), ...at(4, 0.04), ...at(4.6, 0.8), ...at(3, 0.8)], O[3]);
+  lcLine(c, [...at(0, 0.9), ...at(0.2, 0)], O[0], 0.8); if (ph > 1) { lcLine(c, [...at(-4.4, 0.85), ...at(3.6, 0.1)], C.belt, 1.7); lcLine(c, [...at(-4.2, 0.9), ...at(3.8, 0.15)], W4[1], 0.5); }
+  lcLine(c, [...at(-5.2, 0), ...at(5.2, 0)], C.belt, 2.7); lcLine(c, [...at(-5, 0.07), ...at(5, 0.07)], O[2], 0.5); { const [x, y] = at(1.4, 0); lcPoly(c, [x - 1.9, y - 1.9, x + 1.9, y - 1.9, x + 1.9, y + 1.9, x - 1.9, y + 1.9], C.metal[1]); lcPoly(c, [x - 0.9, y - 0.9, x + 0.9, y - 0.9, x + 0.9, y + 0.9, x - 0.9, y + 0.9], C.belt); } lcLine(c, [...at(-1.6, -0.06), at(-1.6, 0)[0] - fl * 1.4 - 0.4, H[1] + 7 + wv(1, 0.4)], C.belt, 1.4);
+  // the head
+  c.save(); c.translate(S[0] + 0.4 + o.ln * 0.12, S[1] - 0.6); c.rotate(o.nd * 0.55 + o.ln * 0.014);
+  if (ph < 3) {
+    const t = -1.6 - fl * 1.6 + wv(2, 0.4);   // the point of the hood leans back as he moves
+    lcPoly(c, [-4.8, 2, -4.6, -4, -3, -8, t - 0.5, -13.6, t + 0.9, -13.8, 2.6, -8.6, 4.7, -5, 4.6, 2], O[0]); lcPoly(c, [-3.9, 2, -3.8, -4, -2.4, -7.6, t, -13.2, 1.8, -8.4, 3.9, -4.9, 3.8, 2], O[ph === 1 ? 2 : 1]); lcPoly(c, [0.4, 2, 0.6, -6, t + 0.6, -13, 2.2, -8.2, 4.1, -4.9, 3.9, 2], O[ph === 1 ? 3 : 2]);
+    lcLine(c, [-2.6, 1, -2.4, -5, t, -11.6], O[1 - (ph > 1)], 0.7); lcLine(c, [1, -6.8, 2.5, -7.4, 4.1, -5.2], O[4], 0.6);
+    lcLine(c, [0.2, -4.3, 4.3, -4.1], "#050203", 1.7); lcLine(c, [2.7, -4, 2.7, 0.4], "#0a0506", 0.9); lcLine(c, [2.5, -4.2, 3.7, -4.15], C.eye, 0.7);
+    if (ph === 1) for (const y of [-1.6, 0]) lcLine(c, [1.4, y, 3.9, y + 0.1], O[1], 0.6); else lcLine(c, [-0.4, -1, 1.2, 0.6], "#5c0a16", 1.1);
+  } else {
+    const hair = (pts2, a, b, w) => { lcPoly(c, pts2(w), a); lcPoly(c, pts2(w * 0.45), b); }, lock = (x, y, len, d, w, a = "#150a0e", b = "#3c1c24") => hair(q => { const ex = x - Math.cos(d) * len - fl * len * 0.5 + wv(x + y, 0.7), ey = y + Math.sin(d) * len * (1 - Math.min(0.7, Math.abs(fl) * 0.4)) + wv(y, 0.5), mx = (x + ex) / 2 - 0.6, my = (y + ey) / 2 - 1.4; return [x - q * 0.4, y - q, mx, my - q, ex, ey, mx, my + q, x + q * 0.4, y + q]; }, a, b, w);
+    for (const [x, y, l, d, w] of [[-1, -8, 10, 0.25, 1.9], [-2, -6, 11.5, 0.7, 2], [-2, -3.4, 10, 1.05, 2], [0, -9.4, 8.5, -0.25, 1.7]]) lock(x, y, l, d, w);
+    lcPoly(c, [-1.6, 2, -1.4, -2, 2, -2, 2.2, 2], C.arm[0]);
+    lcPoly(c, [-2.4, -3, -2.2, -7.4, 0, -9.2, 3, -8.8, 3.9, -6.2, 4.7, -4.3, 3.9, -3.8, 3.7, -1.6, 2.2, -0.4, 0.4, -0.9], C.arm[1]); lcPoly(c, [0.8, -3, 1, -7.6, 3, -8, 3.7, -6.2, 4.4, -4.4, 3.6, -3.9, 3.4, -2, 2.2, -1], C.arm[2]);
+    lcLine(c, [1, -6.5, 3.6, -6], "#2a1014", 1); lcDot(c, 2.9, -5.4, 0.75, C.eye); lcLine(c, [2.2, -2.5, 3.6, -2.4], "#4a1a1c", 0.7); lcLine(c, [1.2, -7.6, 1.8, -4, 1.2, -2.2], "#a83038", 0.7);
+    for (const [x, y, l, d, w] of [[2.8, -8.4, 7, -0.05, 1.9], [1, -9, 7, 0.35, 1.9], [-0.6, -6.6, 8, 0.95, 1.5]]) lock(x, y, l, d, w, "#1c0d12", "#54282f");
+    lcPoly(c, [1.4, -9.6, 4.4, -9, 5.2, -5.6, 3.8, -7.4, 2, -7.8], "#1c0d12"); lcLine(c, [2, -9.2, 4.2, -8.2], "#6c3a40", 0.6); lcPoly(c, [-0.4, -9, 1, -12, 1.6, -9.2, 3.2, -11.2, 3.2, -8.6], "#1c0d12");
+  }
+  c.restore();
+  // the shawl over the shoulders, its folds, and the end that hangs down
+  const sw = wv(1, 0.6) - fl * 1.5, rag = ph === 1 ? 1 : 2.4;
+  lcPoly(c, [S[0] - 8, S[1] + 4.6, S[0] - 6.6, S[1] - 0.4, S[0] - 3, S[1] - 2.6, S[0] + 3.4, S[1] - 2.4, S[0] + 7, S[1] + 0.2, S[0] + 7.6, S[1] + 4.2, S[0] + 5.4, S[1] + 4.2 + rag, S[0] + 3.4, S[1] + 4.4, S[0] + 0.8, S[1] + 6 + rag, S[0] - 2, S[1] + 5, S[0] - 4.6, S[1] + 6.4 + rag, S[0] - 6.4, S[1] + 4.8], W4[0]);
+  lcPoly(c, [S[0] - 7, S[1] + 3.8, S[0] - 5.8, S[1], S[0] - 2.6, S[1] - 2, S[0] + 3, S[1] - 1.8, S[0] + 6.2, S[1] + 0.6, S[0] + 6.6, S[1] + 3.4, S[0] + 3, S[1] + 3.8, S[0] + 0.6, S[1] + 5.2 + rag * 0.5, S[0] - 3.4, S[1] + 4.6], W4[1]);
+  lcPoly(c, [S[0] - 1, S[1] - 1.6, S[0] + 3, S[1] - 1.6, S[0] + 6, S[1] + 0.8, S[0] + 6, S[1] + 2.8, S[0] + 2, S[1] + 2.4], W4[2]);
+  for (const [y, col] of [[0, W4[3]], [1.9, W4[0]], [3.2, W4[2]]]) lcLine(c, [S[0] - 5.4, S[1] + y + 0.6, S[0] - 0.6, S[1] + y + 1.5, S[0] + 5, S[1] + y * 0.8 + 0.3], col, 0.8);
+  lcPoly(c, [S[0] - 5.6, S[1] + 3, S[0] - 2.6, S[1] + 3.6, S[0] - 4 + sw, S[1] + 12 + rag, S[0] - 5.4 + sw, S[1] + 10, S[0] - 7 + sw, S[1] + 11.6], W4[1]); lcLine(c, [S[0] - 4.4, S[1] + 4, S[0] - 5.4 + sw, S[1] + 10], W4[2], 0.8);
+  // the sword arm: bandaged, in mail, or bare
+  if (o.two > 0.5) offArm();
+  const arm = argLimb(c, near, hand, Math.max(7.6, Math.hypot(hand[0] - near[0], hand[1] - near[1]) / 2 + 0.05), 1, ph === 2 ? 2.5 : 2.3, C.arm), [jn, e] = arm;
+  const across = (a, b, u, col, w) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * 2.2, ny = (b[0] - a[0]) / l * 2.2, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; lcLine(c, [x - nx, y - ny, x + nx + 0.7, y + ny + 0.5], col, w); };
+  if (ph === 1) { for (const u of [0.3, 0.62, 0.95]) { across(near, jn, u, "#6a584c", 0.8); across(jn, e, u, "#6a584c", 0.8); } } else if (ph === 2) { lcDot(c, jn[0], jn[1], 2.4, "#8a7a86"); lcDot(c, jn[0], jn[1], 1.2, "#3a2e36"); for (const u of [0.4, 0.75]) across(jn, e, u, "#1a141c", 0.8); } else { for (const u of [0.25, 0.55, 0.85]) across(jn, e, u, "#7a1a26", 0.9); lcPoly(c, [near[0] - 2.8, near[1] - 2, near[0] + 2.8, near[1] - 2, jn[0] + 2, jn[1] - 0.6, jn[0] + 0.4, jn[1] - 2, jn[0] - 1.6, jn[1]], W4[1]); }
+  lcDot(c, near[0], near[1] - 0.4, 2.9, W4[1]); lcDot(c, near[0] + 0.3, near[1] - 0.9, 2, W4[2]);
+  if (!behind) sword();
+  lcDot(c, e[0], e[1], 2.2, C.belt); lcDot(c, e[0] + 0.1, e[1] - 0.1, 1.7, ph === 1 ? C.arm[1] : C.hand); lcLine(c, [e[0] - 1, e[1] - 0.8, e[0] + 1.2, e[1] - 0.6], C.arm[2], 0.6);
+  c.restore();
+}
+function argArt(key, ph, o) {   // placed like any 64-unit figure, feet at (32, 62), so that ds() and the scenes can use it as it is
+  const s = mkSprite(key, 180, 96, ARG_AX, ARG_AY, c => { argPaint(c, o, ph); return [8, 46]; }, ARG_LOOK);
+  if (!s.ag) { s.ag = 1; s.bx -= ARG_AX - 32; s.by -= ARG_AY - 62; }
+  return s;
+}
+function mkArg(ph, pose, f) { const T = AP[pose] || AP.idle, i = ((f % T.length) + T.length) % T.length; return argArt("A" + ph + pose + i, ph, T[i]); }
+// Any pose at all, kept while it is in use. What is asked for is rounded a little, so that the same moment of a movement is painted once.
+const ARG_LRU = [], ARG_KEYS = Object.keys(ARG_P0);
+function argPic(ph, o) {
+  const q = {}; let key = "AG" + ph;
+  for (const k of ARG_KEYS) { const m = k === "sa" ? 16 : k === "nd" ? 8 : k === "sp" ? 10 : k === "fl" ? 6 : k === "ph" ? 8 / (Math.PI * 2) : k === "gl" || k === "bury" ? 1 : k === "two" ? 4 : 2; let v = Math.round(o[k] * m); if (k === "ph") v = (v % 8 + 8) % 8; q[k] = v / m; key += "," + v; }
+  if (!SC[key]) { ARG_LRU.push(key); if (ARG_LRU.length > 420) delete SC[ARG_LRU.shift()]; }
+  return argArt(key, ph, q);
+}
+const argStill = (ph, k, t) => argPic(ph, { ...argAt(ARG_K[k], t), ph: t * 0.11 });   // a moment of a movement, for the scenes
 
-function mkArg(ph, pose, f) {
-  const tab = AP[pose] || AP.idle, n = tab.length, fi = ((f % n) + n) % n, q = tab[fi];
-  return spr("A" + ph + pose + fi, c => {
-    const C = ARC[ph], cx = 24 + q.ox, hip = 46 + q.cr, sy = hip - 13 + q.bob + q.cr * 0.3, sx = cx + q.lean, cp = q.cape;
-    const L = 62.5 - hip;
-    // cloak behind the body
-    pg(c, C.cloak, sx - 4, sy + 1, sx + 1, sy, cx + 1, hip + 6, cx - 3, hip + 15, cx - 7 - cp, hip + 11, cx - 10 - cp, hip + 17, cx - 14 - cp, hip + 12, sx - 7 - cp * 0.4, sy + 8);
-    pg(c, C.dark, sx - 3, sy + 3, cx - 1, hip + 4, cx - 5 - cp * 0.6, hip + 13, sx - 5, sy + 8);
-    // legs and boots
-    leg(c, cx - 2, hip, L, q.bl, 4, ph === 2 ? C.armor : C.boot);
-    leg(c, cx + 2, hip, L, q.fl, 4, ph === 2 ? C.ar2 : C.robe);
-    for (const a of [q.bl, q.fl]) {
-      const fx = cx + (a === q.bl ? -2 : 2) + Math.sin(a) * L, fy = Math.min(62, hip + Math.cos(a) * L);
-      rc(c, C.boot, fx - 1, fy - 3, 6, 3);
-    }
-    // robe / coat skirt
-    const hm = C.hem;
-    pg(c, C.robe, cx - 6, hip - 1, cx + 6, hip - 1, cx + 8 + q.fl * 3, hip + hm - 2, cx + 5, hip + hm + 1, cx + 1, hip + hm - 3, cx - 3, hip + hm + 1, cx - 8 - cp * 0.3, hip + hm - 1);
-    pg(c, C.cloak, cx - 6, hip - 1, cx - 1, hip - 1, cx - 3, hip + hm, cx - 8 - cp * 0.3, hip + hm - 1);
-    // off arm sits behind the torso
-    const oax = sx - 1 + Math.cos(q.oa) * 8, oay = sy + 4 + Math.sin(q.oa) * 8;
-    ln(c, sx - 1, sy + 4, oax, oay, 3, ph === 3 ? C.cloak : C.robe);
-    rc(c, ph === 3 ? C.skin2 : C.dark, oax - 1.5, oay - 1.5, 3, 3);
-    // torso
-    pg(c, C.robe, cx - 5.5, hip + 1, cx + 5.5, hip + 1, sx + 5, sy, sx - 5, sy);
-    if (ph > 1) ln(c, sx - 4, sy + 1, cx + 4, hip - 2, 1.6, C.dark);
-    rc(c, C.dark, cx - 5.5, hip - 3, 11, 2.5);
-    rc(c, "#b9a58c", cx + 1, hip - 3.5, 3, 3.5);
-    // head
-    if (ph === 1) {
-      pg(c, C.cloak, sx - 5.5, sy + 1, sx + 5.5, sy + 1, sx + 4, sy - 6, sx + 1.5, sy - 12.5, sx - 2, sy - 6);
-      rc(c, C.face, sx + 0.5, sy - 6.5, 4.5, 3.5); rc(c, C.eye, sx + 3.2, sy - 5.2, 1.5, 1);
-      rc(c, C.scarf, sx - 6.5, sy - 1.5, 13, 3.5);
-      pg(c, C.scarf, sx - 4, sy + 1, sx + 1, sy + 1, sx - 1, sy + 7 + cp * 0.3);
-    } else if (ph === 2) {
-      pg(c, C.armor, sx - 4.5, sy + 0.5, sx + 4.5, sy + 0.5, sx + 3.5, sy - 6, sx + 1.5, sy - 13, sx - 1.5, sy - 6);
-      rc(c, C.ar2, sx - 4.5, sy - 3, 9, 1); rc(c, "#0b0508", sx + 0.5, sy - 7, 1.5, 5); rc(c, "#0b0508", sx - 1.5, sy - 5.5, 5.5, 1);
-      rc(c, C.eye, sx + 2.4, sy - 5.5, 1.2, 1);
-      rc(c, C.cloak, sx - 6.5, sy - 0.5, 13, 3);
-      c.fillStyle = C.armor; c.beginPath(); c.arc(sx + 2, sy + 2, 3.6, 0, 7); c.fill(); rc(c, C.ar2, sx - 0.5, sy + 0.2, 3, 1);
-    } else {
-      rc(c, C.skin2, sx - 1, sy - 2.5, 3, 3);
-      pg(c, C.cloak, sx - 6, sy + 2, sx - 4, sy - 3, sx - 1, sy + 1);
-      c.fillStyle = C.skin; c.beginPath(); c.arc(sx + 1.5, sy - 5.5, 4, 0, 7); c.fill();
-      pg(c, C.hair, sx - 3, sy - 9.5, sx + 4, sy - 10.5, sx + 5.5, sy - 5, sx - 8 - cp * 0.5, sy - 3, sx - 14 - cp, sy + 4, sx - 6, sy - 1.5);
-      pg(c, C.hair2, sx - 1, sy - 10, sx + 4, sy - 10, sx - 5 - cp * 0.4, sy - 4, sx - 9 - cp * 0.6, sy);
-      pg(c, C.hair, sx - 0.5, sy - 10.5, sx + 5.8, sy - 8.5, sx + 4.5, sy - 6.2, sx + 2.8, sy - 8.2, sx + 0.5, sy - 7);
-      rc(c, C.eye, sx + 3.4, sy - 5.6, 1.6, 1);
-    }
-    // sword arm, then sword
-    const hx = sx + 2 + Math.cos(q.aa) * 10, hy = sy + 4 + Math.sin(q.aa) * 10;
-    const ex = sx + 2 + Math.cos(q.aa) * 5, ey = sy + 4 + Math.sin(q.aa) * 5;
-    ln(c, sx + 2, sy + 4, ex, ey, 4, ph === 1 ? C.band : C.cloak);
-    ln(c, ex, ey, hx, hy, 4, ph === 1 ? C.band : ph === 3 ? C.skin : C.armor);
-    if (ph === 1) for (const t of [0.2, 0.5, 0.8]) { const bx = sx + 2 + Math.cos(q.aa) * 10 * t, by = sy + 4 + Math.sin(q.aa) * 10 * t; ln(c, bx - 1.5, by - 1, bx + 1.5, by + 1, 1, C.bd2); }
-    rc(c, ph === 3 ? C.skin2 : C.dark, hx - 1.5, hy - 1.5, 3, 3);
-    const D = [Math.cos(q.sa), Math.sin(q.sa)], N = [-D[1], D[0]], SL = 28 * q.sl;
-    const P = (t, s = 0) => [hx + D[0] * t + N[0] * s, hy + D[1] * t + N[1] * s];
-    const tip = P(3 + SL);
-    if (q.tr) { // motion trail
-      c.save(); c.globalAlpha = 0.6; c.strokeStyle = C.trail; c.lineWidth = 2.4; c.beginPath();
-      if (q.tr === 2) { const a = P(-4, 0), b = P(3 + SL * 0.9, 0); c.moveTo(a[0] - D[0] * 7, a[1] - D[1] * 7 + 4); c.lineTo(b[0] - D[0] * 3, b[1] - D[1] * 3 + 4); }
-      else { const r = 8 + SL * 0.7, lo = q.tr > 0 ? q.sa - 1.0 : q.sa, hi = q.tr > 0 ? q.sa : q.sa + 1.0; c.arc(sx + 2, sy + 4, r, lo, hi); }
-      c.stroke(); c.restore();
-    }
-    if (ph === 1) {
-      pg(c, C.blade, ...P(3, 3.2), ...P(3 + SL * 0.8, 3.6), ...tip, ...P(3 + SL * 0.8, -3.6), ...P(3, -3.2));
-      for (let k = 1; k < 6; k++) { const a = P(3 + k * SL / 6, 3.4), b = P(3 + k * SL / 6 + 2.6, -3.4); ln(c, a[0], a[1], b[0], b[1], 1, C.edge); }
-      { const a = P(4, 3.4), b = P(-2, 6 + cp * 0.2); ln(c, a[0], a[1], b[0], b[1], 1.4, C.band); }
-      const e1 = P(3, -3.2), e2 = P(3 + SL * 0.8, -3.6); ln(c, e1[0], e1[1], e2[0], e2[1], 1, C.dark);
-      const g1 = P(2.5, -3.8), g2 = P(2.5, 3.8); ln(c, g1[0], g1[1], g2[0], g2[1], 2, C.bd2);
-    } else if (ph === 2) {
-      pg(c, C.blade, ...P(3, 3.8), ...P(3 + SL * 0.88, 4.2), ...P(3 + SL, -0.5), ...P(3 + SL * 0.88, -4.2), ...P(3, -3.8));
-      const e1 = P(3, -3.8), e2 = P(3 + SL * 0.88, -4.2); ln(c, e1[0], e1[1], e2[0], e2[1], 1.2, C.edge);
-      for (const [t, s, l] of [[0.5, 3, 5], [0.68, 1.5, 7], [0.86, 3.2, 4], [0.8, -1, 6]]) { const a = P(3 + SL * t, s), b = P(3 + SL * (t + l / 40), s * 0.4); ln(c, a[0], a[1], b[0], b[1], 1.6, C.blood); }
-      const g1 = P(2.5, -4.6), g2 = P(2.5, 4.6); ln(c, g1[0], g1[1], g2[0], g2[1], 2, C.edge);
-    } else {
-      const a = P(3), b = tip; ln(c, a[0], a[1], b[0], b[1], 5.4, C.vein); ln(c, a[0], a[1], b[0], b[1], 3, C.blade); ln(c, a[0], a[1], b[0], b[1], 1, C.edge);
-      for (let k = 0; k < 7; k++) {
-        const t = 4 + k * SL / 7.6, s = k & 1 ? 1 : -1, m = 6 - k * 0.4, o1 = P(t, s * 1.5), o2 = P(t + 3.5, s * m);
-        ln(c, o1[0], o1[1], o2[0], o2[1], 2, C.blade); ln(c, o2[0], o2[1], o2[0] + D[0] * 1.5, o2[1] + D[1] * 1.5, 1, C.edge);
-      }
-      const t1 = P(3 + SL + 3, 2), t2 = P(3 + SL + 3, -2); ln(c, tip[0], tip[1], t1[0], t1[1], 1.5, C.edge); ln(c, tip[0], tip[1], t2[0], t2[1], 1.5, C.edge);
-      for (const t of [0.3, 0.7]) { const o = [sx + 2 + Math.cos(q.aa) * 10 * t, sy + 4 + Math.sin(q.aa) * 10 * t]; ln(c, o[0], o[1], o[0] + 1.5, o[1] - 3, 1.2, C.edge); }
-    }
-    if (q.gl) {
-      const o = ph === 3 ? tip : P(3 + SL);
-      c.fillStyle = C.glow; c.beginPath(); c.arc(o[0], o[1], 2 + q.gl * 3.5, 0, 7); c.fill();
-      rc(c, "#fff4e4", o[0] - 1, o[1] - 1, 2, 2);
-      if (q.oa < -1) { c.fillStyle = C.glow; c.beginPath(); c.arc(oax, oay - 2, 1.5 + q.gl * 1.5, 0, 7); c.fill(); }
-    }
-    return [q.ox, hip];
+// ---------- as he is seen in the fight ----------
+// Nothing here changes the fight: it reads where the engine is in a move and paints that moment.
+function argTime(e) {   // how far he is in his move, in pictures
+  const M = ARG_M[e.mv], i = e.mi, tel = M.tel ? M.tel.includes(i) : i < (M.hit || 0);
+  if (M.air === i) return i + (e.mv === "leapslam" ? Math.max(0.05, Math.min(0.99, (e.vy + 9.5) / 19)) : Math.min(0.99, e.mt / 20));
+  if (M.hold === i) return i + Math.min(0.99, e.mt / 40);
+  return i + Math.min(0.999, e.mt / Math.max(2, Math.round(M.fr[i] * e.asp * (e.chain && tel ? 0.72 : 1))));
+}
+function argWants(e, A) {   // [which movement, its pose now, over how many steps he flows into it]
+  const since = k => { if (A.ck !== k) { A.ck = k; A.ct = tm; } return tm - A.ct; };
+  if (e.stagger > 0) { const t = since("hurt"), o = argAt(ARG_K.hurt, t); if (t > 32) { const s = Math.sin((t - 32) / 46 * Math.PI * 2); o.ln += s * 0.7; o.hy += s * 0.5; } return ["hurt", o, 3]; }
+  if (e.mv && ARG_K[e.mv]) { A.ck = ""; return [e.mv, argAt(ARG_K[e.mv], argTime(e)), ARG_M[e.mv].def || e.ripOn ? 3 : 5]; }
+  if (e.hurtT > 0) return ["flinch", argAt(ARG_K.flinch, 8 - e.hurtT), 2];
+  if (e.y < G) return ["fall", argAt(ARG_K.fall, since("fall")), 4];
+  if (e.am === "guard") A.df = tm;
+  if (A.df != null && tm - A.df < 26) return ["deflect", argAt(ARG_K.deflect, tm - A.df), 2];
+  if (e.rg && !A.rg) { A.rg = 1; A.rt = tm; }
+  const v = Math.abs(A.v), go = v > 1.55 ? "run" : v > 0.15 ? "walk" : "";
+  if (A.rt != null && tm - A.rt < 50 && !go) return ["rage", argAt(ARG_K.rage, tm - A.rt), 6];
+  A.ck = "";
+  if (go) return [go, argGait({ ...ARG_P0, run: 0 }, go, A.w), 9];
+  return ["idle", argIdle(tm), 10];
+}
+function argFeet(e, A, o) {   // a foot that is down stays where it is in the world; when the body has gone too far from it, it takes a step
+  const d = A.d, free = e.y < G || Math.abs(d) > 9 * Math.max(1, A.dt) || A.f !== e.f || !A.ft;
+  if (free) { A.ft = [o.fx, o.rx].map(x => ({ w: e.x + e.f * x, t: -1 })); return; }
+  [["fx", "fy"], ["rx", "ry"]].forEach(([x, y], i) => {
+    const q = A.ft[i], want = e.x + e.f * o[x], gap = Math.abs(want - q.w);
+    if (o[y] < -0.8) { q.w = want; q.t = -1; return; }
+    if (q.t < 0 && gap > 3.5 && (A.ft[1 - i].t < 0 || gap > 9)) { q.t = tm; q.a = q.w; }
+    if (q.t >= 0) { const u = Math.min(1, (tm - q.t + 1) / (gap > 12 ? 4 : 6)), s = u * u * (3 - 2 * u); q.w = q.a + (want - q.a) * s; o[y] = -Math.sin(u * Math.PI) * 3; if (u >= 1) q.t = -1; }
+    o[x] = Math.max(o.hx - 21, Math.min(o.hx + 21, (q.w - e.x) * e.f));
   });
 }
+function argFigure(e) {   // his picture for this frame
+  const A = e.agd || (e.agd = { x: e.x, tm: tm - 1, w: 0, v: 0, d: 0, dt: 1, f: e.f, fl: 0.35, fv: 0, tr: [], t0: 0 });
+  if (A.tm === tm && A.s) return A.s;
+  const dt = A.dt = Math.max(0, tm - A.tm), d = A.d = e.x - A.x; A.x = e.x; A.tm = tm;
+  const jump = Math.abs(d) > 14 * Math.max(1, dt);
+  if (dt && !jump) A.v = A.v * 0.5 + d / dt * 0.5; else if (jump) A.v = 0;
+  const [pose, par, n] = argWants(e, A), gait = pose === "run" || par.run ? "run" : "walk";
+  if (!jump) { const q = ARG_GAIT[gait]; A.w = ((A.w + d * e.f * q[1] / q[0]) % 1 + 1) % 1; }
+  let o = par; if (par.run) argGait(o, "run", A.w, 1);
+  if (A.pose !== pose || e.mv && e.mi < A.mi) { A.from = A.o && dt < 12 && !(jump && e.mv) ? A.o : null; A.t0 = tm; A.pose = pose; }   // one movement flows into the next
+  A.mi = e.mi;
+  if (A.from) { const u = (tm - A.t0 + 1) / n; if (u < 1) o = argMix(A.from, par, u * u * (3 - 2 * u)); else A.from = null; }
+  if (!par.run && pose !== "walk" && pose !== "run") argFeet(e, A, o); else A.ft = [o.fx, o.rx].map(x => ({ w: e.x + e.f * x, t: -1 }));
+  A.f = e.f;
+  const want = o.fl + Math.max(-0.5, Math.min(0.6, A.v * e.f * 0.07)) + (e.vy ? -Math.max(-0.5, Math.min(0.5, e.vy * 0.05)) : 0);   // the cloth follows late, and overshoots a little
+  for (let i = 0; i < Math.min(4, dt); i++) { A.fv = (A.fv + (want - A.fl) * 0.14) * 0.8; A.fl += A.fv; }
+  A.o = { ...o, sp: Math.atan2(Math.sin(o.sp), Math.cos(o.sp)) };
+  // where the blade is, for the stroke of light behind it
+  const k = Math.cos(o.sp), sa = argSa(o, o.ay), sx = o.hx + o.ln, hx = sx + (o.ax - sx) * k;
+  if (jump) A.tr = [];
+  A.tr = A.tr.filter(q => tm - q.t < 9); A.tr.push({ t: tm, x: e.x + e.f * hx, y: e.y + o.ay + Math.sin(o.sp) * 3, a: sa, k: k * e.f });
+  const beat = (tm / (e.mv || e.stagger > 0 ? 2 : 3)) | 0;   // a new picture every second step in a fight move, every third at rest and on foot; at once when a blow lands
+  if (!A.s || beat !== A.pt || A.pp !== pose || A.pi !== e.mi) { A.pt = beat; A.pp = pose; A.pi = e.mi; A.s = argPic(e.arg, { ...o, fl: Math.max(-1.1, Math.min(1.7, A.fl)), ph: tm * 0.105 }); }
+  return A.s;
+}
+function argSweep(e) {   // the air the blade has gone through
+  const A = e.agd; if (!A || A.tr.length < 2) return;
+  const col = ARG_R[e.arg].trail, P = [];
+  for (let i = 1; i < A.tr.length; i++) { const a = A.tr[i - 1], b = A.tr[i]; for (let j = i > 1 ? 1 : 0; j <= 4; j++) { const u = j / 4, g = a.a + (b.a - a.a) * u, k = a.k + (b.k - a.k) * u, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u; P.push({ t: a.t + (b.t - a.t) * u, x, y, tx: x + Math.cos(g) * ARG_LEN * k, ty: y + Math.sin(g) * ARG_LEN }); } }
+  X.save(); X.fillStyle = col;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i]; if (Math.hypot(b.tx - a.tx, b.ty - a.ty) < 1.7 || Math.abs(b.y - a.y) > 30) continue;
+    const q = 1 - (tm - b.t) / 9; if (q <= 0) continue;
+    const m = 0.5 + 0.4 * (1 - q); X.globalAlpha = 0.36 * q * q;
+    X.beginPath(); X.moveTo(a.tx, a.ty); X.lineTo(b.tx, b.ty); X.lineTo(b.x + (b.tx - b.x) * m, b.y + (b.ty - b.y) * m); X.lineTo(a.x + (a.tx - a.x) * m, a.y + (a.ty - a.y) * m); X.fill();
+  }
+  X.restore();
+}
+function argGone(e) {   // he vanishes: what is left of him breaks up where he stood
+  const A = e.agd; if (!A) return;
+  if (e.hid && !A.hid && A.s) A.ghost = { s: A.s, x: A.x, y: e.y, f: A.f, t: tm };
+  if (!e.hid && A.hid) A.back = tm;
+  A.hid = e.hid ? 1 : 0;
+  const g = A.ghost; if (!g) return; const u = (tm - g.t) / 12; if (u >= 1 || u < 0) { A.ghost = null; return; }
+  X.save(); for (let i = 0; i < 4; i++) { X.globalAlpha = (1 - u) * 0.5; ds(g.s, g.x + Math.cos(i * 1.57 + 0.7) * u * 9, g.y + Math.sin(i * 1.57 + 0.7) * u * 5 - u * 4, g.f, 1); } X.restore();
+}
+const argFade = e => { const A = e.agd; return A && A.back != null && tm - A.back < 4 ? 0.45 + 0.14 * (tm - A.back) : 1; };
 
 // ===== Midas: gold-bound king. Phase 1 = gaunt human form (2 arms), phase 2 = monstrous six-armed form =====
 // Arm angles are radians from +x (he faces right), y points down. Each arm = [upper-arm angle, forearm angle].
@@ -3851,7 +4031,7 @@ function spawnBoss(bi, x, hp, name, team, skin) {
 function load(i, full, kp) {
   if (scene) sceneOff();
   COMING = { t: 0, up: st === "dead" ? 1 : 0, d: [], s: 0 }; if (st === "dead") riseT = 26; trialT0 = simT;
-  deathLine = "";
+  deathLine = ""; argCry = null;
   lv = i; ci = ((i - 1) / 10) | 0; n = (i - 1) % 10 + 1; boss = n % 5 === 0 ? 1 : 0;
   LW = boss ? 540 + i * 4 : dailyLen() || 1300 + i * 50;
   en = []; dr = []; pj = []; fx = []; portals = []; decals = []; bodies = []; goldStat = 0; shat = []; cerDead = []; cerPend = null; pluDead = []; pluThr = null; furDead = []; vioDead = []; gerDead = []; malDead = []; antDead = []; antMd = null; lucDead = []; lucMd = null; lucFlash = 0; lucBoom = []; p.bld = 0;
@@ -3892,7 +4072,7 @@ function load(i, full, kp) {
     } else {
       lead = spawnBoss(bi, LW - 120, hp);
     }
-    if (BQ[bi] && !cerPend) { if (taleTold !== bi) { say(BQ[bi][0]); BAND.speak(bi, 0); } }
+    if (BQ[bi] && !cerPend) { if (taleTold !== bi) { say(BQ[bi][0]); BAND.speak(bi, 0); if (bi === 9 && lead) { lead.more = 1; lead.talkT = 1; } } }   // more: Argenti has a second line
     props = [];
     SFX.roar();
   } else {
@@ -4096,7 +4276,7 @@ function kill(e) {
       fragments.push(ci);
       if (fragments.length >= 9) unlockAch("fragments_9");
     }
-    if (BQ[e.bi]) { say(BQ[e.bi][1]); BAND.speak(e.bi, 1); }
+    if (e.arg) argFarewell(e); else if (BQ[e.bi]) { say(BQ[e.bi][1]); BAND.speak(e.bi, 1); }
   }
 
   const teamSurvives = e.bossTeam && en.some(o => o !== e && o.bossTeam === e.bossTeam && !o.dead);
@@ -4719,8 +4899,23 @@ function stepE(e) {
 const argClamp = x => Math.max(14, Math.min(LW - 14, x));
 const argDm = (e, m) => e.dm * m * (e.arg === 3 ? 0.72 : 1);
 
-// ----- Violence: what Argenti says while he fights. Text only, through say(); nothing waits for it. -----
-const ARG_TALK = [
+// ----- What Argenti says while he fights. Text only, through say(); nothing waits for it. One list for each of his three fights. -----
+const ARG_TALK = [null, [   // Wrath 5: he does not say who he is
+  "...Still.",
+  "That stance.",
+  "I've seen you swing before.",
+  "Not that way. Not again.",
+  "Something... on a bridge.",
+  "Cold. It was so cold after."
+], [   // Wrath 10: now he does
+  "You beat me every time. Not this one.",
+  "I will not lose to you again.",
+  "No bridge to walk away from now.",
+  "Look at me. Finish it properly this time.",
+  "I've had all of Hell to learn your sword.",
+  "Still standing? Good. I want to earn it.",
+  "Filippo Argenti does not fall twice."
+], [   // Violence
   "You left me on that bridge. You didn't even look back.",
   "I shod my horse in silver. Who were you? A headsman's whelp!",
   "Get up, Dante. I'm not finished hating you.",
@@ -4728,32 +4923,44 @@ const ARG_TALK = [
   "I'll kill you a hundred times, and then a hundred more.",
   "She would never have chosen you. Never!",
   "All of Hell to run through, and you still couldn't outrun me."
-];
-const ARG_LAST_WORD = "At last. I've won. Lie there, upstart. You were never my equal.";
-let argSaid = -1;       // the last line used, so it is never said twice running
+]];
+const ARG_LAST_WORD = ["", "...This time.", "There. Now who walks away?", "At last. I've won. Lie there, upstart. You were never my equal."];
+const argSaid = [-1, -1, -1, -1];   // the last line used in each fight, so it is never said twice running
 let deathLine = "";     // shown over the death screen (src/render.js)
-const argWait = () => 360 + ((Math.random() * 241) | 0); // 6-10 s. Math.random, so the fight's own dice are not disturbed
+const argWait = k => k === 1 ? 600 + ((Math.random() * 301) | 0) : 360 + ((Math.random() * 241) | 0); // at least 10 s in the first fight, 6-10 s after that. Math.random, so the fight's own dice are not disturbed
 
 function argTalk(e) {
   if (p.hp <= 0 || --e.talkT > 0) return;
-  if (mt > 0) { e.talkT = 60; return; }                                      // never talk over a message already on screen
-  if (Math.random() < 0.35) { e.talkT = argWait(); return; }                 // sometimes he says nothing
-  let i = (Math.random() * (ARG_TALK.length - (argSaid < 0 ? 0 : 1))) | 0;
-  if (argSaid >= 0 && i >= argSaid) i++;
-  argSaid = i; say(ARG_TALK[i]); mt = 180;
-  e.talkT = mt + argWait();                                                  // the gap is counted from when the line leaves
+  const k = e.arg, L = ARG_TALK[k], was = argSaid[k];
+  if (mt > 0) { e.talkT = k < 3 ? 1 : 60; return; }                          // never talk over a message already on screen
+  if (e.more) { e.more = 0; say("\"Say my name, Dante.\""); mt = 180; e.talkT = mt + argWait(k); return; }
+  if (k === 3 && Math.random() < 0.35) { e.talkT = argWait(k); return; }     // sometimes he says nothing
+  let i = (Math.random() * (L.length - (was < 0 ? 0 : 1))) | 0;
+  if (was >= 0 && i >= was) i++;
+  argSaid[k] = i; say(L[i]); mt = 180;
+  e.talkT = mt + argWait(k);                                                  // the gap is counted from when the line leaves
 }
 
-// Dante has died (and nothing saved him): if Violence's Argenti is still standing, he has the last word.
+// Dante has died (and nothing saved him): if Argenti is still standing, he has the last word.
 function argLastWord() {
-  deathLine = en.some(e => e.boss && e.arg === 3 && !e.dead) ? ARG_LAST_WORD : "";
+  const e = en.find(e => e.boss && e.arg && !e.dead);
+  deathLine = e ? ARG_LAST_WORD[e.arg] : "";
   if (deathLine) mt = 0;
+}
+
+// What he cries out as he goes down in Wrath: large and shaking (src/render.js). Nobody leaves the trial before it has been heard.
+const ARG_CRY_T = 170;
+let argCry = null;      // { s: the words, t: how long they have been there }
+function argFarewell(e) {
+  BAND.speak(9 - (e.arg === 1 ? 1 : 0), e.arg === 3 ? 4 : 1);
+  if (e.arg === 3) { say(BQ[9][2]); return; }
+  argCry = { s: BQ[7 + e.arg][1].replace(/"/g, ""), t: 0 }; mt = 0;
 }
 
 function argInit(e, ph) {
   Object.assign(e, { arg: ph, w: 22, h: 42, mv: 0, cmb: 0, cn: 0, rec: ph === 1 ? 50 : 36, hid: 0, am: "idle", af: 0, mhit: 0, apT: 0, lc: -1,
     pry: 0, dgi: 0, dfc: ph === 1 ? 0 : (ph === 2 ? 90 : 60), dfcP: 0, dfcD: 0, dfn: 0, dfT: 0, tire: 0, rqT: -1, rqK: 0, seen: p.aid | 0,
-    pfx: 0, az: null, afx: 0, hov: 0, hy: G, rr: 0, coilCd: 240, jsCd: 200, talkT: 300 + ((Math.random() * 180) | 0) });
+    pfx: 0, az: null, afx: 0, hov: 0, hy: G, rr: 0, coilCd: 240, jsCd: 200, talkT: ph < 3 ? argWait(ph) + 135 : 300 + ((Math.random() * 180) | 0) });
 }
 
 function argFx(e, reach) {
@@ -5104,7 +5311,7 @@ function stepArg(e, dx, ad) {
   if (e.az && --e.az.t <= 0) e.az = null;
   if (e.coilCd > 0) e.coilCd--;
   if (e.jsCd > 0) e.jsCd--;
-  if (e.arg === 3) argTalk(e);
+  argTalk(e);
   if (e.hov) { // jump slash: he hangs in the air, drifting over Dante
     e.y += (e.hy - e.y) * 0.18; e.vy = 0;
     e.x = argClamp(e.x + Math.max(-1.8, Math.min(1.8, (p.x - e.x) * 0.05)));
@@ -6138,7 +6345,7 @@ function step() {
         fx.push({ x: p.x, y: p.y - 62, vx: 0, vy: -0.7, l: 60, c: "#ffe07a", t: "HITLESS TRIAL!" });
       }
     }
-    if (p.x > LW - 36 && mode !== "endless") {
+    if (p.x > LW - 36 && mode !== "endless" && !argCry) {
       tdoorExit(); mapRecord();
       goalExit();
       if (mode === "daily") {
@@ -6179,7 +6386,7 @@ function step() {
 
   lootStep();
   if (ban > 0) ban--;
-  if (mt > 0) mt--;
+  if (argCry) { if (++argCry.t > ARG_CRY_T) argCry = null; } else if (mt > 0) mt--;
   for (const k in P) delete P[k];
 }
 
@@ -16127,8 +16334,7 @@ function vioDraw(e) {
   // Argenti falling onto Nessus
   if (e.cutT > 0) {
     const t = e.cutT, u = Math.min(1, t / 36), ay = -40 + (e.y - 70 + 40) * u * u;
-    const pose = t < 36 ? "air" : "chop";
-    ds(mkArg(3, pose, t < 36 ? 0 : (t < 46 ? 3 : 4)), e.x - e.f * 4, ay + (t >= 36 ? 30 : 0), -e.f, 1);
+    ds(argStill(3, "enter", t), e.x - e.f * 4, t < 36 ? ay : e.y - 70 * (1 - Math.min(1, (t - 36) / 10) ** 2), -e.f, 1);   // down through him to the ground
     if (t >= 36 && t < 46) { X.save(); X.globalAlpha = 1 - (t - 36) / 10; X.strokeStyle = "#ff5265"; X.lineWidth = 3; X.beginPath(); X.arc(e.x + e.f * 10, e.y - 58, 26, -0.6, 1.2); X.stroke(); X.restore(); }
   }
 }
@@ -19725,12 +19931,12 @@ const EXIT_T = { hom: 330, vir: 260, cle: 300, mid: 1500, arg1: 270, arg2: 300, 
 const VERSE = "ΜΗΝΙΝ ΑΕΙΔΕ ΘΕΑ ΠΗΛΗΙΑΔΕΩ ΑΧΙΛΗΟΣ", VERSE_X = [];   // where each letter stands in the line
 { let x = 0; for (const c of VERSE) { const w = c === "Μ" ? 10.4 : c === "Ι" ? 5 : c === " " ? 5.4 : "ΗΝΠΩΘΟ".includes(c) ? 9 : 7.8; VERSE_X.push(x + w / 2); x += w; } VERSE_X.w = x; }
 { // poses that only these scenes need: down on the knees, head up; the bow; the arms to the sky
-  const hu = HM_P.hurt[1], vi = VR_P.idle[0], cu = CL_P.hurt[1], au = AP.hurt[1];
+  const hu = HM_P.hurt[1], vi = VR_P.idle[0], cu = CL_P.hurt[1];
   HM_P.kneel = [{ ...hu, cr: 4, lean: -2 }, { ...hu, cr: 9, lean: 1, hd: 3, t: 0.3, gx: 11 }, { ...hu, cr: 13, lean: 2, hd: 3, ns: 1, gx: 9, gy: 14, oh: [-3, 18] }, { ...hu, cr: 13, lean: 0, hd: -2.5, ns: 1, gx: 13, gy: 5, oh: [-9, 6] }];
   VR_P.bow = [{ ...vi, lean: 0, cr: 0 }, { ...vi, lean: 3, cr: 2, bk: [-13, 5, -0.1, 1, 0] }, { ...vi, lean: 6, cr: 5, bk: [-10, 7, 0, 1, 0] }];
   CL_P.fall = [{ ...cu, cr: 3 }, { ...cu, cr: 8, lean: -1 }, { ...cu, cr: 12, lean: 3, wa: [1.3, 1.7], oa: [0.9, 1.5] }, { ...cu, cr: 14, lean: 7, wa: [1.6, 1.9], oa: [1.5, 1.8] }];
-  AP.kneel = [{ ...au, cr: 4 }, { ...au, cr: 8, lean: 0 }, { ...au, cr: 11, lean: 3 }];
-  AP.sink = [{ ...AP.cast[1], gl: 0, lean: 0, cr: 3 }, { ...AP.cast[1], gl: 0, lean: 1.4, cr: 4 }];
+  AP.kneel = [16, 30, 52].map(t => argAt(ARG_K.die3, t));
+  AP.sink = [150, 170].map(t => argAt(ARG_K.die1, t));
 }
 const ramp = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
@@ -19897,19 +20103,19 @@ function exitStyx(z, x, y, f, t, end) {
   const two = z.k === "arg2", v = two ? 2 : 1, w = easeS(ramp(t, 14, 60)) * 40 * (1 - ramp(t, 226, 268)), down = easeS(ramp(t, two ? 66 : 52, 176)) * 66;
   mudPool(x, w, 1);
   if (down < 65) {
-    const s = t < 12 ? mkArg(v, "hurt", 1) : t < 50 ? mkArg(v, "kneel", t < 24 ? 0 : t < 36 ? 1 : 2) : two ? mkArg(v, "hurt", (t >> 3) & 1) : mkArg(v, "sink", (t >> 4) & 1);
+    const s = argStill(v, two ? "die2" : "die1", t);
     X.save(); X.beginPath(); X.rect(x - 90, G - 170, 180, 171); X.clip(); exitPic(s, x + f * (8 - s.hx) + (two && t > 56 ? Math.sin(t / 3) * 1.4 : 0), y + down, f, 1); X.restore();
   }
   if (two) for (let i = 0; i < 9; i++) {   // the wrathful have been waiting for him
     const o = (i - 4) * 9 + (i % 2 ? 3 : -2), g = easeS(ramp(t, 22 + i * 4, 56 + i * 4)) * (1 - easeS(ramp(t, 160 + i * 3, 214))), h = (20 + (i * 13 % 12)) * g; if (h < 1) continue;
     const hx = x + o * (1 - 0.42 * g) + Math.sin(t / 7 + i) * 2, hy = G - h, C = i % 2 ? "#5a2a1e" : "#421c14"; X.strokeStyle = C; X.lineCap = "round"; X.lineWidth = 3.8; X.beginPath(); X.moveTo(x + o, G + 1); X.quadraticCurveTo(x + o * 1.25, G - h * 0.6, hx, hy); X.stroke(); X.lineWidth = 1.3; for (let k = -1; k < 3; k++) { X.beginPath(); X.moveTo(hx, hy); X.lineTo(hx - Math.sign(o || 1) * (2 + k) + k, hy - 4.4 + Math.abs(k) * 0.7); X.stroke(); } X.lineCap = "butt";
   }
-  if (two && t > 150) { const q = ramp(t, 214, 262), b = Math.sin(t / 10) * 1.2; X.save(); X.beginPath(); X.rect(x - 40, G - 40, 80, 41); X.clip(); X.translate(x + f * 9, G - 1 + b + q * 14); X.rotate(f * 0.4); X.fillStyle = "#6a4c58"; X.beginPath(); X.moveTo(-7, 2); X.lineTo(-6, -6); X.lineTo(1, -17); X.lineTo(6, -6); X.lineTo(7, 2); X.fill(); X.fillStyle = "#7c0f22"; X.fillRect(-5, -4, 10, 2); X.restore(); }   // his helmet floats a while
+  if (two && t > 150) { const q = ramp(t, 214, 262), b = Math.sin(t / 10) * 1.2; X.save(); X.beginPath(); X.rect(x - 40, G - 40, 80, 41); X.clip(); X.translate(x + f * 9, G - 1 + b + q * 14); X.rotate(f * 0.4); X.fillStyle = "#1e050a"; X.beginPath(); X.moveTo(-7.6, 2); X.lineTo(-6.4, -6); X.lineTo(-1, -19); X.lineTo(6.6, -6); X.lineTo(7.6, 2); X.fill(); X.fillStyle = "#8c1628"; X.beginPath(); X.moveTo(-5.6, 2); X.lineTo(-4.8, -6); X.lineTo(-1, -16.4); X.lineTo(5.2, -6); X.lineTo(6, 2); X.fill(); X.fillStyle = "#050203"; X.fillRect(0, -6, 6, 1.8); X.restore(); }   // his hood floats a while
   if (!two && t > 168) { const q = Math.sin(ramp(t, 168, 236) * Math.PI); X.globalAlpha = q; X.fillStyle = "#ffb060"; X.fillRect(x - 4, G - 1, 2.6, 1.4); X.fillRect(x + 2, G - 1, 2.6, 1.4); glow(x, G - 1, 14, "#ff9040", 0.8 * q); }   // he is not dead; he will be back in five trials
   X.globalAlpha = end;
 }
 function exitThorns(z, x, y, f, t, end) {
-  const s = t < 12 ? mkArg(3, "hurt", 1) : mkArg(3, "kneel", t < 24 ? 0 : t < 38 ? 1 : 2), g = ramp(t, 60, 150), ox = f * (8 - s.hx);
+  const s = argStill(3, "die3", Math.min(t, 150)), g = ramp(t, 60, 150), ox = f * (8 - s.hx);
   X.globalAlpha = end; X.lineCap = "round";
   const draw = front => { for (let i = 0; i < z.twigs.length; i++) {
     const [x0, y0, x1, y1, w, t0, T, d] = z.twigs[i]; if ((w < 2.6 && i % 4 === 0) !== front) continue;
@@ -21050,22 +21256,33 @@ const FACE = {
     c.lineWidth = 5; for (let i = 0; i < 11; i++) { c.strokeStyle = i % 2 ? "#fff0a0" : "#b88420"; c.beginPath(); c.ellipse(-52 + i * 11, 40 + Math.sin(i / 10 * 3.14) * 24, 7.4, 4.6, i % 2 ? 0.5 : -0.2, 0, 7); c.stroke(); }   // the chain of the ledger
     for (const [x, y, a] of [[20, -46, 2], [-14, -30, 1], [30, -80, 2.4]]) { const r = wRng(x + 90); let q = x, z = y; for (let i = 0; i < 5; i++) { const n = q + Math.cos(a + i) * 6, m = z + 5; fLine(c, "#5a3a06", 1.4, [q, z, n, m]); q = n; z = m; } }
   },
-  unknown(c) {
-    const W0 = ["#fff0dc", "#b8a088", "#4a3a30"]; fBust(c, "#4a2a22", "#c0745a"); fFolds(c, 61, 12, -80, 78, 40, 116, "#1c0c0a", 3.4);
-    fPath(c, { nose: 0.7, brow: 1 }); c.fillStyle = fFall(c, 50, 0, -40, 0, ...W0); c.fill(); c.save(); fPath(c, { nose: 0.7, brow: 1 }); c.clip(); const r = wRng(62);
-    for (let i = 0; i < 19; i++) { const y = -100 + i * 8.4, t = (r() - 0.5) * 26; fLine(c, "#2c1c16", 1.7, [-60, y + t, 0, y + 6 - t * 0.2, 60, y - t * 0.5]); fLine(c, "#fff6e4", 1, [-60, y + t + 2.4, 0, y + 8.4 - t * 0.2, 60, y - t * 0.5 + 2.4]); }
-    fSpot(c, 8, 10, 36, "#000000", 0.7); fSpot(c, -20, -40, 34, "#000000", 0.5); fShape(c, "#070203", [[41, -62], [32, -65, 21, -60], [22, -51, 32, -48, 40, -53]]); c.restore(); fSpot(c, 33, -56, 11, "#ff5a30", 0.75); wEll(c, "#ffd090", 34, -56, 2.4, 1.8);
-    fShape(c, fFall(c, 40, -60, -60, -30, "#8a4a3a", "#3c1c18", "#0c0506"), [[30, -74], [22, -104, -16, -118, -52, -150], [-50, -120, -58, -104, -58, -76], [-66, -30, -52, 14, -36, 34], [-14, 40, 4, 34, 14, 24], [-14, 6, -22, -34, -8, -60], [4, -74, 18, -76, 30, -74]]); fLine(c, "#d88a70", 1.6, [30, -74, 22, -104, -16, -118, -52, -150]);
-    for (const [x, y, l] of [[-24, 34, 40], [22, 6, 34], [30, 8, 26]]) fShape(c, "#c8b098", [[x, y], [x + 8, y + l * 0.5, x + 2, y + l], [x + 9, y + l + 3], [x + 15, y + l * 0.5, x + 9, y]]);
-    fShape(c, fFall(c, 72, 0, 50, 0, "#fff4e4", "#8a7464"), [[56, 120], [54, -128], [64, -146], [74, -128], [76, 120]]); for (let i = 0; i < 13; i++) fLine(c, "#3a2820", 2.2, [54, -108 + i * 19, 76, -118 + i * 19]);   // the wrapped greatsword
+  // Filippo Argenti under the headsman's hood: k = 0 brown, and nobody knows him; 1 deep crimson, and he has said who he is
+  unknown(c, k = 0) {
+    const Q = [["#8a6250", "#4c3228", "#120a09", "#1a0d0a", "#c89880"], ["#b02438", "#5e0c1a", "#14040a", "#1e0408", "#ff7080"]][k], W0 = [["#9c5c4c", "#58302a", "#180b0a"], ["#8c1426", "#420812", "#100206"]][k], r = wRng(62 + k);
+    fBust(c, ["#4a2e26", "#5a0e1c"][k], Q[4]); fFolds(c, 61 + k, 12, -80, 78, 40, 116, Q[3], 3.4);
+    fShape(c, fFall(c, 46, 0, -56, 10, ...Q.slice(0, 3)), [[36, 32], [40, -6, 44, -34, 46, -50], [44, -72, 30, -92, 12, -112], [0, -128, -12, -142, -26, -164], [-30, -136, -42, -108, -54, -84], [-68, -50, -62, 0, -58, 36], [-10, 50, 20, 46, 36, 32]]);   // the tall point of the hood
+    fLine(c, Q[4], 1.7, [45, -54, 42, -74, 28, -94, 11, -113, -8, -136, -25, -162]); for (const L of [[-22, -150, -26, -110, -34, -60, -36, 26], [-14, -132, -4, -100, 2, -76, 4, -66], [-44, -84, -50, -40, -46, 24], [12, -34, 6, -6, 10, 34]]) { fLine(c, Q[3], 2.6, L); fLine(c, Q[0], 0.9, L.map((v, i) => i % 2 ? v : v + 2.4)); }
+    fSpot(c, 30, -52, 26, "#000000", 0.6); fShape(c, "#050203", [[2, -58], [22, -65, 47, -61], [47, -53, 46, -50], [24, -50, 2, -53]]); fShape(c, "#050203", [[31, -52], [30, -20, 31, 8], [34, 10, 36, 6], [36, -24, 37, -52]]);   // the slit, for the eyes and for the breath
+    fSpot(c, 35, -56, 15, ["#ff8a30", "#ff2030"][k], 0.8); wEll(c, ["#ffd090", "#ff9080"][k], 35, -56.4, 3.6, 1.5); wEll(c, "#fff", 36, -56.6, 1.1, 0.8);
+    if (k) { for (const L of [[10, -84, 18, -72, 16, -60], [-20, -30, -8, -20, -6, -4], [-34, -70, -26, -58, -30, -46]]) { fLine(c, "#14020a", 3, L); fLine(c, "#ff8090", 0.8, L.map((v, i) => i % 2 ? v + 1.6 : v)); } } else for (let i = 0; i < 9; i++) { const y = -18 + i * 5; fLine(c, Q[3], 1.3, [23, y, 29, y + (r() - 0.5) * 3]); fLine(c, Q[3], 1.3, [38, y, 42, y + (r() - 0.5) * 3]); }   // torn · stitched
+    fShape(c, fFall(c, 64, 0, -70, 20, ...W0), [[-78, 62], [-70, 24, -44, 12], [-10, 26, 24, 24, 42, 14], [62, 28, 74, 50, 76, 70], [40, 62, 30, 84, 10, 76], [-20, 92, -44, 70, -78, 62]]); for (const d of [0, 11, 22]) { fLine(c, W0[2], 2.4, [-62, 34 + d, -8, 44 + d * 1.1, 56, 32 + d]); fLine(c, Q[4], 0.9, [-58, 32 + d, -8, 41.6 + d * 1.1, 54, 30 + d]); }   // the shawl
+    if (k) {   // the cleaver
+      fShape(c, fFall(c, 84, 0, 48, 0, "#d8c8d0", "#7a6672", "#342630"), [[54, 120], [52, -116], [60, -140], [88, -122], [86, 120]]); fLine(c, "#fff0f4", 1.6, [87, -120, 85, 118]); fLine(c, "#2c1e28", 2.4, [62, -112, 63, 118]); wEll(c, "#140a10", 66, -118, 4, 4);
+      fShape(c, "#9a1024", [[86, -120], [70, -112, 72, -92], [66, -70, 76, -60], [70, -34, 82, -24], [86, -10, 86, 6]]); for (const [x, y, q] of [[70, -14, 3], [76, 18, 4], [67, 44, 2.4]]) wEll(c, "#9a1024", x, y, q, q * 1.3);
+    } else {   // the wrapped blade
+      fShape(c, fFall(c, 78, 0, 46, 0, "#fff0dc", "#a8937e", "#4a382e"), [[52, 120], [50, -124], [66, -148], [80, -124], [82, 120]]); for (let i = 0; i < 14; i++) { fLine(c, "#3a2820", 2.4, [50, -106 + i * 18, 81, -120 + i * 18]); fLine(c, "#fff8ea", 0.9, [51, -103.6 + i * 18, 80, -117 + i * 18]); } for (const y of [-64, 10]) fLine(c, "#7c2418", 4, [58, y, 70, y + 8]);
+    }
   },
-  argenti(c) {
+  crimson(c) { FACE.unknown(c, 1); },
+  argenti(c) {   // the face under it, and the hair let loose
     fBust(c, "#7a0e1c", "#ff5060"); fFolds(c, 71, 13, -82, 80, 38, 116, "#38060c", 3.6);
+    const D = ["#6a3a42", "#2e141b", "#12070b", "#4a222b"]; fHair(c, 74, 46, [-10, -96, -60, -104, -84, -60, -122, -46], [-20, -40, -50, -20, -70, 10, -104, 24], 2.6, D, 18);
     fHead(c, { skin: ["#5a3830", "#c49a84", "#fff0e0"], age: 0.15, nose: 1.25, hump: 0.8, brow: 1.2, chin: 3.4, lip: 0.4, eye: "#c81828", mood: 0.8 });
     fLine(c, "#7a1420", 1.8, [20, -70, 28, -50, 22, -28]);   // the scar of the last night
-    fShape(c, "#5c6470", [[34, -78], [22, -108, -20, -112, -44, -90], [-70, -60, -58, -10, -66, 34], [-40, 28, -26, 0, -20, -30], [-14, -58, 6, -78, 34, -78]]);
-    fHair(c, 72, 90, [30, -80, 0, -116, -60, -84, -78, 36], [16, -76, -10, -78, -26, -30, -30, 22], 2.1, ["#f4f8ff", "#a8b0bc", "#6a727e", "#d4dce6"], 12); fHair(c, 73, 9, [32, -80, 44, -74, 46, -62, 40, -48], [26, -82, 36, -80, 38, -70, 30, -58], 1.6, ["#f4f8ff", "#a8b0bc"], 5);
-    fShape(c, fFall(c, 50, 20, -50, 30, "#ffffff", "#98a2b0", "#2c323c"), [[-36, 20], [-6, 36, 20, 30, 34, 12], [44, 24, 40, 40, 26, 48], [-6, 56, -32, 48, -46, 38]]); fLine(c, "#4a525e", 1.6, [-40, 30, -4, 46, 36, 24]); for (const x of [-20, 0, 18]) wEll(c, "#fff", x, 40 - Math.abs(x) * 0.2, 1.8, 1.8);
+    fShape(c, "#1c0b11", [[34, -78], [22, -108, -20, -112, -44, -90], [-70, -60, -58, -10, -66, 34], [-40, 28, -26, 0, -20, -30], [-14, -58, 6, -78, 34, -78]]);
+    fHair(c, 72, 90, [30, -80, 0, -116, -60, -84, -92, 30], [16, -76, -10, -78, -26, -30, -34, 26], 2.1, D, 16); fHair(c, 73, 12, [32, -80, 44, -74, 46, -62, 42, -46], [22, -84, 36, -80, 38, -66, 28, -52], 1.8, D, 6);
+    for (const [x, y, x1, y1] of [[-6, -104, -26, -136], [10, -102, 4, -130], [-30, -98, -62, -122], [-50, -80, -96, -92]]) { fShape(c, D[2], [[x - 9, y + 4], [(x + x1) / 2 - 4, (y + y1) / 2 - 2, x1, y1], [(x + x1) / 2 + 8, (y + y1) / 2 + 4, x + 9, y + 5]]); fLine(c, D[0], 1, [x - 3, y + 2, (x + x1) / 2, (y + y1) / 2, x1, y1]); }
+    fShape(c, fFall(c, 50, 20, -50, 30, "#c83048", "#6c1020", "#1e0408"), [[-36, 20], [-6, 36, 20, 30, 34, 12], [44, 24, 40, 40, 26, 48], [-6, 56, -32, 48, -46, 38]]); fLine(c, "#2c060c", 1.8, [-40, 30, -4, 46, 36, 24]); fLine(c, "#ff8090", 0.9, [-38, 24, -4, 40, 35, 18]);   // his red shawl
   },
   fury(c, k = 0, rear = 0) {
     const S = [["#3a2244", "#a07aa4", "#ffe8fc"], ["#3a3420", "#a89a6c", "#fff8d8"], ["#4a2030", "#b8707c", "#ffe0dc"]][k], sn = [["#2c5a3c", "#7ac088"], ["#6a5a1c", "#e0c860"], ["#6a1c2c", "#e0606c"]][k], r = wRng(80 + k * 9);
@@ -21431,7 +21648,7 @@ const TALE = [
     re: "I know that hood. I know that grip. Who taught you my trade?",
     end: "The river takes everything and gives nothing back, but it takes this one slowly, and he looks at Dante the whole way down.",
     say: [["v", "He was waiting for you to ask his name."], ["d", "I was afraid that he would tell me."]] },
-  { face: "argenti", at: "Before the gate of Dis the mud stands up and the bandages come off. Dante has seen this face before. The last time, it was lying on a bridge in Florence.",
+  { face: "crimson", more: "Say my name, Dante.", at: "Before the gate of Dis the mud stands up and the bandages come off. Dante has seen this face before. The last time, it was lying on a bridge in Florence.",
     re: "Filippo. I left you on the bridge.",
     end: "The hands of the Styx come up for him, dozens of them, patient as creditors. He has one arm free. He is holding it out, and he would rather drown than say why.",
     pick: { id: "argenti", thing: "hand", ask: "The last time, Dante looked at him and walked away.",
@@ -21541,7 +21758,7 @@ const NAME = { d: "Dante", v: "Virgil’s Echo" }, bossName = bi => BS[bi >> 1][
 
 function shotsBefore(bi) {
   const A = TALE[bi], c = bi >> 1, name = bossName(bi), pic = () => duel(c, A.face);
-  return [taleShot("at" + bi, () => placeBefore(bi), A.at, "", { near: bi }), taleShot("face" + bi, pic, BQ[bi][0].replace(/"/g, ""), name, { who: 1, still: 1, begin() { BAND.speak(bi, 0); } }), taleShot("face" + bi, pic, A.re, NAME.d, { who: 0, still: 1 })];
+  return [taleShot("at" + bi, () => placeBefore(bi), A.at, "", { near: bi }), taleShot("face" + bi, pic, BQ[bi][0].replace(/"/g, "") + (A.more ? " " + A.more : ""), bi === 8 ? "" : name, { who: 1, still: 1, begin() { BAND.speak(bi, 0); } }), taleShot("face" + bi, pic, A.re, NAME.d, { who: 0, still: 1 })];
 }
 function shotsAfter(bi, full) {   // full: everything, or only what has to be decided
   const A = TALE[bi], c = bi >> 1, L = [];
@@ -25897,6 +26114,7 @@ function dE(e) {
   const y = e.y - (e.fy ? e.fy + Math.sin(tm / 15 + e.x) * 3 : 0) | 0;
   bossArrival(e, y);
   const luc = e.boss && e.luc, ant = e.boss && e.ant, mal = e.boss && e.mal, ger = e.boss && e.ger, fur = e.boss && e.fur, cer = e.boss && e.cer, min = e.boss && e.min, arg = e.boss && e.arg, mid = e.boss && e.mid, hom = e.boss && e.hom, vir = e.boss && e.vir, cle = e.boss && e.cle, plu = e.boss && e.plu;
+  if (arg) argGone(e);
   if (arg && e.hid) return;
   if (e.boss && (e.mnt || e.nes)) { vioDraw(e); return; }
   const k = luc ? LC_K : ant ? AN_K : mal ? MAL_K : ger ? GER_K : fur ? FU_K : cer ? CB_K : plu ? PL_K : min ? MN_K : arg ? 1 : hom ? 1.3 : vir ? 1.3 : cle ? 1 : mid ? (e.mid === 2 ? 1.22 : 1.18) : e.boss ? BD[e.bi].s : 1;
@@ -25923,7 +26141,7 @@ function dE(e) {
     : plu ? (e.stagger > 0 ? mkPlu("hurt", 1) : (e.hurtT > 0 && !e.mv && !e.ent) ? mkPlu("hurt", 0) : mkPlu(e.am || "idle", e.af | 0))
     : min ? (e.stagger > 0 ? mkMin("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkMin("hurt", 0) : mkMin(e.am || "idle", e.af | 0))
     : arg
-    ? (e.stagger > 0 ? mkArg(e.arg, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkArg(e.arg, "hurt", 0) : mkArg(e.arg, e.am || "idle", e.af | 0))
+    ? argFigure(e)
     : hom ? (e.stagger > 0 ? mkHom("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkHom("hurt", 0) : mkHom(e.am || "idle", e.af | 0))
     : vir ? (e.stagger > 0 ? mkVir(0, "hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkVir(0, "hurt", 0) : mkVir(0, e.am || "idle", e.af | 0))
     : cle ? (e.stagger > 0 ? mkCle("hurt", 1) : (e.hurtT > 0 && !e.mv) ? mkCle("hurt", 0) : mkCle(e.am || "idle", e.af | 0))
@@ -25956,12 +26174,13 @@ function dE(e) {
   if (mal) malFx(e, y);
   if (ant) antFx(e);
   if (luc) { lucFx(e); lucTrail(e); }
-  const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : 1;
+  if (arg) argSweep(e);
+  const va = vir ? Math.max(0, Math.min(1, e.al ?? 1)) : arg ? argFade(e) : 1;
   if (!e.boss) withStance(e, y, () => ds(s, e.x, y, e.f, e.big || 1, e.fl > 0 && !SET.flashRed));
   else if (va > 0.02) {
     const impact = Math.min(1, Math.max(0, (e.hurtT || 0) / 8));
     X.save();
-    if (impact > 0) {
+    if (impact > 0 && !arg) {   // Argenti is never squeezed: he has a pose of his own for it
       X.translate(e.x, y);
       X.scale(1 + impact * 0.07, 1 - impact * 0.1);
       X.translate(-e.x, -y);
@@ -26598,7 +26817,7 @@ function draw() {
   if (p.guilty > 0) { X.fillStyle = (tm >> 3) & 1 ? "#ffffff" : "#cdb8ee"; X.fillText("GUILTY · " + (p.guilty / 60).toFixed(1) + "s · cannot damage or parry Minos", W / 2, sty, 350); sty += 12; }
   });
   drawGrabPrompt(); drawLesson();
-  if (mt > 0) drawSay();
+  if (argCry) drawCry(); else if (mt > 0) drawSay();
   if (near) grow(W / 2, H - 20, drawGroundComparison);
   if (lootNear) drawAsk("use", lootNear === 3 ? "Speak with " + (soulNow ? (soulNow.S.both || soulNow.S.n).replace(/^The /, "the ") : "") : lootNear === 2 ? "Speak with Virgil’s Echo" : "Enter the Endless portal", W / 2, H - 14, "#ffe07a");
 
@@ -26618,6 +26837,21 @@ function drawSay(text = msg, al = Math.min(1, mt / 14)) {   // what the game say
   grow(W / 2, 192, () => {
     X.textAlign = "center"; X.font = READ(10.5); X.fillStyle = "#f0cf78"; X.globalAlpha = al;
     const L = wrapText(text, 340, READ(10.5)); L.forEach((s, i) => inkText(s, W / 2, 192 + (i - L.length + 1) * 12)); X.globalAlpha = 1;
+  });
+}
+function drawCry() {   // Argenti goes down shouting: large, and every letter shakes
+  const { s, t } = argCry, a = Math.min(1, t / 5) * Math.min(1, (ARG_CRY_T - t) / 24), k = (SET.sk ? SET.skInt ?? 1 : 0.3) * (2.2 - t / ARG_CRY_T);
+  grow(W / 2, 108, () => {
+    const F = s.length > 20 ? 19 : 30; X.font = FONT(F, 1); const L = wrapText(s, 380, FONT(F, 1)); X.textAlign = "left";
+    L.forEach((line, i) => {
+      let x = W / 2 - X.measureText(line).width / 2; const y = 104 + (i - (L.length - 1) / 2) * (F + 5);
+      for (let j = 0; j < line.length; j++) {
+        const c = line[j], q = (tm >> 1) * 7.3 + j * 2.1 + i, dx = Math.sin(q * 1.7) * k, dy = Math.cos(q * 2.3) * k;
+        X.globalAlpha = a; X.fillStyle = "#14030a"; for (const [u, v] of [[-1.4, 0], [1.4, 0], [0, -1.4], [0, 1.8]]) X.fillText(c, x + dx + u, y + dy + v);
+        X.fillStyle = (tm + j) % 7 ? "#ff4050" : "#ffd0c8"; X.fillText(c, x + dx, y + dy); x += X.measureText(c).width;
+      }
+    });
+    X.globalAlpha = 1; X.textAlign = "center";
   });
 }
 function drawToast() {

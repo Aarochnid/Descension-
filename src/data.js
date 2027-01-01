@@ -115,8 +115,8 @@ const BQ = [
   ["\"My jaws drink the living mire itself!\"", "\"Starved at last... the filth claims its hound.\""],
   ["\"Pape Satàn, pape Satàn aleppe!\"", "\"Your gold crumbles before steel.\""],
   ["\"All that I touch turns cold, heavy, and mine!\"", "\"Gold cannot buy another breath.\""],
-  ["\"Fury without a name needs no reason to strike.\"", "\"Rage burns itself to ash.\""],
-  ["\"Dante! Still crawling out of the mud of Styx?\"", "\"Not even the marsh could hold you...\""],
+  ["\"You...\"", "\"NOOOOO!\""],
+  ["\"Now you know.\"", "\"THIS ISN'T OVER, DANTE! WATCH YOUR BACK!\"", "\"Not even the marsh could hold you...\""],   // the third: what he says when he falls in Violence
   ["\"From the burning tombs, vengeance takes wing!\"", "\"One Fury falls, yet two remain.\""],
   ["\"Two blades, two voices—nowhere to hide!\"", "\"The Furies scatter into smoke.\""],
   ["\"Beasts of Crete know only blood and horn!\"", "\"The labyrinth claims its own.\""],

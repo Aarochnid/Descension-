@@ -56,7 +56,7 @@ const TALE = [
     re: "I know that hood. I know that grip. Who taught you my trade?",
     end: "The river takes everything and gives nothing back, but it takes this one slowly, and he looks at Dante the whole way down.",
     say: [["v", "He was waiting for you to ask his name."], ["d", "I was afraid that he would tell me."]] },
-  { face: "argenti", at: "Before the gate of Dis the mud stands up and the bandages come off. Dante has seen this face before. The last time, it was lying on a bridge in Florence.",
+  { face: "crimson", more: "Say my name, Dante.", at: "Before the gate of Dis the mud stands up and the bandages come off. Dante has seen this face before. The last time, it was lying on a bridge in Florence.",
     re: "Filippo. I left you on the bridge.",
     end: "The hands of the Styx come up for him, dozens of them, patient as creditors. He has one arm free. He is holding it out, and he would rather drown than say why.",
     pick: { id: "argenti", thing: "hand", ask: "The last time, Dante looked at him and walked away.",
@@ -166,7 +166,7 @@ const NAME = { d: "Dante", v: "Virgil’s Echo" }, bossName = bi => BS[bi >> 1][
 
 function shotsBefore(bi) {
   const A = TALE[bi], c = bi >> 1, name = bossName(bi), pic = () => duel(c, A.face);
-  return [taleShot("at" + bi, () => placeBefore(bi), A.at, "", { near: bi }), taleShot("face" + bi, pic, BQ[bi][0].replace(/"/g, ""), name, { who: 1, still: 1, begin() { BAND.speak(bi, 0); } }), taleShot("face" + bi, pic, A.re, NAME.d, { who: 0, still: 1 })];
+  return [taleShot("at" + bi, () => placeBefore(bi), A.at, "", { near: bi }), taleShot("face" + bi, pic, BQ[bi][0].replace(/"/g, "") + (A.more ? " " + A.more : ""), bi === 8 ? "" : name, { who: 1, still: 1, begin() { BAND.speak(bi, 0); } }), taleShot("face" + bi, pic, A.re, NAME.d, { who: 0, still: 1 })];
 }
 function shotsAfter(bi, full) {   // full: everything, or only what has to be decided
   const A = TALE[bi], c = bi >> 1, L = [];

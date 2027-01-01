@@ -848,8 +848,7 @@ function vioDraw(e) {
   // Argenti falling onto Nessus
   if (e.cutT > 0) {
     const t = e.cutT, u = Math.min(1, t / 36), ay = -40 + (e.y - 70 + 40) * u * u;
-    const pose = t < 36 ? "air" : "chop";
-    ds(mkArg(3, pose, t < 36 ? 0 : (t < 46 ? 3 : 4)), e.x - e.f * 4, ay + (t >= 36 ? 30 : 0), -e.f, 1);
+    ds(argStill(3, "enter", t), e.x - e.f * 4, t < 36 ? ay : e.y - 70 * (1 - Math.min(1, (t - 36) / 10) ** 2), -e.f, 1);   // down through him to the ground
     if (t >= 36 && t < 46) { X.save(); X.globalAlpha = 1 - (t - 36) / 10; X.strokeStyle = "#ff5265"; X.lineWidth = 3; X.beginPath(); X.arc(e.x + e.f * 10, e.y - 58, 26, -0.6, 1.2); X.stroke(); X.restore(); }
   }
 }
