@@ -71,7 +71,7 @@ function cloakWire(root) {
 }
 function cloakPic(cv, has) {   // Dante in it, or only its outline
   const s = dtSprite("idle", 0, "", 0, 1), g = cv.getContext("2d"), k = s.cv.width / s.w; g.clearRect(0, 0, 96, 148); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-  g.globalAlpha = has ? DT.al : 1; g.drawImage(s.cv, 30 * k, 3 * k, 46 * k, 71 * k, 0, 0, 96, 148); g.globalAlpha = 1; if (has) return; g.globalCompositeOperation = "source-atop"; g.fillStyle = "#2a1a1e"; g.fillRect(0, 0, 96, 148); g.globalCompositeOperation = "source-over";
+  g.globalAlpha = has ? DT.al : 1; g.drawImage(s.cv, (DTAX - 22 - s.bx) * k, (DTAY - 66 - s.by) * k, 46 * k, 71 * k, 0, 0, 96, 148); g.globalAlpha = 1; if (has) return; g.globalCompositeOperation = "source-atop"; g.fillStyle = "#2a1a1e"; g.fillRect(0, 0, 96, 148); g.globalCompositeOperation = "source-over";
 }
 CLOAKS.push(...SKINS2);
 cloakWear(META.cloak);

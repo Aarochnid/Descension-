@@ -94,16 +94,16 @@ function sceneWords(q, t) {
 }
 
 // ---------- people in a scene ----------
-// Dante as he is in the game, at any size, with a scarf that needs no simulation.
+// Dante as he is in the game, at any size, with a ribbon that needs no simulation.
 function scDante(x, y, f, pose, fr, k = 1, o = {}) {
   const s = dtSprite(pose, fr, o.v || "", 0), w = o.wind == null ? 0.5 : o.wind;
   X.save(); X.translate(x, y); if (o.r) X.rotate(o.r); X.scale(k, k);
-  const nx = f * (s.neck[0] - 0.5) * DT_SC, ny = (s.neck[1] - 1.5) * DT_SC;
-  X.lineCap = "round"; for (const [n, wd, dy, col] of [[8, 4.2, 0.8, "#16040a"], [8, 2.9, 0.8, DT.scarf[1]], [11, 5, 0, "#16040a"], [11, 3.6, 0, DT.scarf[1]], [11, 1, -1, DT.scarf[2]]]) {
+  const nx = f * s.tie[0] * DT_SC, ny = s.tie[1] * DT_SC;
+  X.lineCap = "round"; for (const [n, wd, dy, col] of [[8, 3, 0.8, "#16040a"], [8, 1.8, 0.8, DT.scarf[1]], [11, 3.6, 0, "#16040a"], [11, 2.3, 0, DT.scarf[1]], [11, 0.7, -0.6, DT.scarf[2]]]) {
     X.strokeStyle = col; X.lineWidth = wd; X.beginPath(); X.moveTo(nx, ny + dy);
     for (let i = 1; i < n; i++) X.lineTo(nx - f * i * (1 + 2 * w), ny + dy + i * 2.3 * (1 - w) + Math.sin(tm / 7 - i * 0.75 + dy) * i * (0.2 + 0.24 * w)); X.stroke();
   }
-  X.lineCap = "butt"; dtBlit(X, s, 0, 0, f, 1, 1, 0, o.rim || "#cfd8e8"); X.restore();
+  X.lineCap = "butt"; dtBlit(X, s, 0, 0, f, 0, o.rim || "#cfd8e8"); X.restore();
 }
 const walkFr = d => Math.round((((d / 62) % 1) + 1) % 1 * 24) % 24 / 3;   // the drawing of his walk after d units
 const idleFr = () => (tm / 3.5 | 0) % 16 / 4;

@@ -750,35 +750,25 @@ function dtNow() {
   return ["idle", (tm / 3.5 | 0) % 16 / 4, ""];
 }
 
-const DW = { st: "", f: 1, lean: 0, top: -50, a: 0, h: 1, w: -1.95 };   // what was drawn last, so that the lean, the height and the sword of one pose flow into the next
+const DW = { w: DT_LOW };   // the angle of his sword as it was drawn last
 const DT_TURNS = { idle: 1, walk: 1, run: 1, land: 1, skid: 1, jump: 1, charge: 1 };
 function dPa() {
   if (seOn()) { seDrawAngel(); return; }
-  const w = p.w, f = p.f, two = DT_TWO[w.k] ? 1 : 0, [st, fr, v] = dtNow(), t = (fr + 0.5) / 8, ticks = Math.min(4, drawTicks);
-  let sp = dtSprite(st, fr, v, two), sx = 1, sy = 1, dy = 0, side = f, tx = 1, sg = f;   // side: where the body faces; tx: how wide it is in a turn; sg: the sword hand, which sweeps across
-  if (p.trn > 0 && DT_TURNS[st]) {
-    const c = Math.cos((TURN_T - p.trn) / TURN_T * Math.PI);
-    sg = -f * c; side = c > 0 ? -f : f; tx = Math.abs(c);
-    if (tx < 0.55) { sp = dtSprite("front", st === "jump" ? 2 : Math.abs(p.vx) > 2.5 ? 1 : 0, "", 0); tx = 1 - tx * 0.3; }
-  }
-  if (st === "dash") { sx = 1.04; sy = 0.96; }
-  else if (st === "atk") { const pulse = Math.sin(t * Math.PI); sx = 1 + 0.03 * pulse; sy = 1 - 0.02 * pulse; }
-  else if (p.ld > 0) { const impact = p.ld / 6; sx = 1 + 0.08 * impact; sy = 1 - 0.12 * impact; dy = 1.2 * impact; }
-  if (DW.f !== side) { DW.a = 0; DW.h = 1; }
-  else if (DW.st !== st) { DW.a = dtClamp(DW.a + DW.lean - sp.lean, -0.5, 0.5); DW.h = dtClamp(DW.h * DW.top / sp.top, 0.84, 1.18); }
-  DW.st = st; DW.f = side; DW.lean = sp.lean; DW.top = sp.top;
-  const ease = Math.pow(0.68, ticks); DW.a *= ease; DW.h = 1 + (DW.h - 1) * ease; sy *= DW.h;
-  const rot = Math.abs(DW.a) > 0.01 ? side * DW.a : 0, cs = Math.cos(rot), sn = Math.sin(rot);
-
-  const nx = side * DT_SC * sx * tx * (sp.neck[0] - 0.5), ny = dy + DT_SC * sy * (sp.neck[1] - 1.5);
-  drawScarf(p.x + nx * cs - ny * sn, p.y + nx * sn + ny * cs, DT.scarf);
+  const w = p.w, f = p.f, two = DT_TWO[w.k] ? 1 : 0, air = p.y < pFloor(), [st, fr0, v] = dtNow(), fr = st === "idle" ? (tm / 1.75 | 0) % 32 / 8 : st === "walk" || st === "run" ? (n => Math.round((p.ph || 0) * n) % n * 8 / n)(st === "run" ? 78 : 62) : fr0;   // on foot one drawing for each pixel of the round, so that a planted foot keeps still
+  let side = f, sg = f, turn = 0;   // side: where the body faces; sg: the sword hand, which sweeps across in a turn
+  if (p.trn > 0 && DT_TURNS[st]) { const c = Math.cos((TURN_T - p.trn) / TURN_T * Math.PI); sg = -f * c; side = c > 0 ? -f : f; turn = Math.abs(c) < 0.62 ? c : 0; }
+  const q = dtLive(st, fr, v, two, side, air);
+  const sp = !turn ? dtShown(q) : dtShown({ ...q, lean: 0, hx: 0, ax: 4, rx: -4, fh: [q.fh[0] * Math.abs(turn), q.fh[1]], bh: [q.bh[0] * Math.abs(turn), q.bh[1]], flow: Math.abs(q.flow) * 0.6 }, 1);   // half-way round he faces us, and the hands cross over
+  drawScarf(p.x + side * DT_SC * sp.tie[0], p.y + DT_SC * sp.tie[1], DT.scarf);
   if (p.atk > 0 || p.plunge) slash(p.atk > 0 && p.extM > 1 ? Object.assign({}, w, { r: w.r * p.extM }) : w);
   X.save();
   const blink = p.inv > 0 && !p.fin && p.inv % 8 < 3 ? 0.72 : 1;
-  if (rot) { X.translate(p.x, p.y); X.rotate(rot); X.translate(-p.x, -p.y); }
-  if (p.roll > 0 || p.dcut > 0) for (const [d, a] of p.dcut > 0 ? [[30, 0.12], [20, 0.2], [10, 0.3]] : [[14, 0.16], [7, 0.09]]) { X.globalAlpha = blink * a; dtBlit(X, sp, p.x - f * d, p.y, f, sx, sy); }
+  if (p.roll > 0 || p.dcut > 0) for (const [d, a] of p.dcut > 0 ? [[30, 0.12], [20, 0.2], [10, 0.3]] : [[14, 0.16], [7, 0.09]]) { X.globalAlpha = blink * a; dtBlit(X, sp, p.x - f * d, p.y, side); }
   X.globalAlpha = blink;
-  dtBlit(X, sp, p.x, p.y + dy, side, sx * tx, sy, 0, WC[ci].rim);
+  dtBlit(X, sp, p.x, p.y, side, 0, WC[ci].rim);
+  if (!turn && !DT.bare && tm % 230 < 16) {   // now and then his eye catches the light
+    const g = Math.sin(tm % 230 / 16 * Math.PI), x = wSnap(p.x + side * DT_SC * sp.eye[0]), y = wSnap(p.y + DT_SC * sp.eye[1]); X.fillStyle = DT.eye; X.globalAlpha = blink * g * 0.9; X.fillRect(x - 2.6 * g, y - 0.25, 5.2 * g, 0.5); X.fillRect(x - 0.25, y - 1.8 * g, 0.5, 3.6 * g); X.globalAlpha = blink;
+  }
 
   // Golden curse shackles & guard/parry arc
   if (p.gold > 0) {
@@ -796,14 +786,14 @@ function dPa() {
   }
 
   if (w !== FIST) {
-    const now = st === "atk" ? dtWAng(w, v, t) : st === "plunge" ? dtWAng(w, v, 0.45) : (dtRestAng[st] != null ? dtRestAng[st] : 0.42) + (st === "idle" ? Math.sin(tm / 16 + p.x) * 0.035 : 0);
-    DW.w = st === "atk" || st === "plunge" ? now : DW.w + (now - DW.w) * (1 - Math.pow(st === "parry" || st === "guard" ? 0.3 : 0.62, ticks));   // the blade settles, it does not jump
+    const hy = sp.hand[1] * DT_SC, hx = turn ? side * sp.hand[0] * DT_SC : sg * sp.hand[0] * DT_SC, len = dtReach(w);
+    DW.w = q.wa + (st === "idle" || st === "walk" || st === "land" ? dtCarry(w, -hy) - DT_LOW : 0) * (DL.from ? dtEase(Math.min(1, (tm - DL.t0 + 1) / DL.n)) : 1);   // a longer weapon is carried flatter
+    const down = -Math.cos(DW.w) * len, near = !air && st !== "plunge" && v !== "d" && v !== "pd" && down > -hy - 1 ? dtClamp((-hy - 1) / down, 0.3, 1) : 1;   // swung round past his feet it points at us for a moment, and does not go through the ground
     X.save();
-    const back = st === "idle" || st === "walk" || st === "land" ? 3 : 0;   // the held sword sits a little further behind Dante
-    X.translate(p.x + sg * (sp.hand[0] * DT_SC * sx - back), p.y + dy + sp.hand[1] * DT_SC * sy);
-    X.scale(sg * DANTE_SCALE * sx, DANTE_SCALE * sy);
+    X.translate(p.x + hx, p.y + hy);
+    X.scale((Math.abs(sg) < 0.25 ? 0.25 * (sg < 0 ? -1 : 1) : sg) * DANTE_SCALE, DANTE_SCALE);
     X.rotate(DW.w);
-    X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w));
+    X.scale(0.62 * weaponScale(w), 0.62 * weaponScale(w) * near);
     blit(X, ws(w), -32, -56);
     if (w.k === "sword" && SWS.rel) { try { swAura(X, SWS.rel, tm); if (SWS.rel2) { X.globalAlpha = 0.7; swAura(X, SWS.rel2, tm + 37); } } catch (e) {} }
     X.restore();
@@ -1341,15 +1331,15 @@ function dm() {
   const pt = (T % 44) / 44, dv = w.k === "spear" ? "p" : "h", psc = 3;
   const dsp = tb === 1 ? dtSprite("run", (T / 7 | 0) & 7, "", 0, 1) : tb === 2 ? dtSprite("atk", Math.min(7, pt * 8 | 0), dv, DT_TWO[w.k] ? 1 : 0, 1) : tb === 3 ? dtSprite("dash", 2, "", 0, 1) : dtSprite("idle", (T / 14 | 0) & 3, "", 0, 1);
   g.globalAlpha = 1;
-  dtBlit(g, dsp, 112, 212, 1, 1, 1, psc);
-  const hx = 112 + dsp.hand[0] * psc, hy = 212 + dsp.hand[1] * psc, t = pt, e = t * t * (3 - 2 * t);
+  dtBlit(g, dsp, 128, 212, 1, psc);
+  const hx = 128 + dsp.hand[0] * psc, hy = 212 + dsp.hand[1] * psc, t = pt, e = t * t * (3 - 2 * t);
   if (tb === 2) {
     g.save(); g.strokeStyle = w.c; g.lineWidth = 4; g.globalAlpha = Math.max(0, 1 - t * 1.1) * 0.65;
     g.beginPath(); g.arc(hx - 8, hy, (w.r || 20) * 2.5, -1.9, -1.9 + 3.8 * t); g.stroke(); g.restore();
   }
   g.save(); g.translate(hx, hy);
   if (w !== FIST) {
-    g.rotate(tb === 1 ? -0.6 + Math.sin(T / 18) * 0.15 : tb === 2 ? -1.7 + 4.4 * e : -2.2);
+    g.rotate(tb === 1 ? -1.8 + Math.sin(T / 18) * 0.05 : tb === 2 ? dtWAng(w, dv, pt, 1) : tb === 3 ? -1.7 : DT_LOW);
     g.scale(2.25 * weaponScale(w), 2.25 * weaponScale(w));
     blit(g, ws(w), -32, -56);
   }
@@ -1447,7 +1437,7 @@ function dFallen() {
     p.hs = 3; p.inv = p.atk = p.roll = p.parry = p.guard = 0; if (sword) p.w = FIST;
     const edge = i => p.y - 58 + 64 * u0 + ((i * 7 + (t >> 2) * 3) % 5) * 1.3;   // from the hat down he burns away
     if (u0) { X.save(); X.beginPath(); for (let i = -16; i < 16; i++) X.rect(p.x + i * 2.5, edge(i + 16), 2.5, 90); X.clip(); }
-    dP();
+    clothTilt = p.f * turn; try { dP(); } finally { clothTilt = 0; }
     if (u0) { X.globalCompositeOperation = "lighter"; X.fillStyle = "#ff7a2c"; for (let i = -6; i < 6; i++) { X.globalAlpha = 0.35 + 0.35 * Math.sin(t * 0.5 + i * 2); X.fillRect(p.x + i * 2.5 + 1, edge(i + 16), 1.6, 1.4); } X.restore(); }
     [p.hs, p.inv, p.atk, p.roll, p.parry, p.guard, p.w] = keep; X.restore();
   }

@@ -1,5 +1,5 @@
 // ===== Dante: procedural sprite and animation =====
-// A tall pointed hood, a dark layered mantle and robe with crimson trim, a red sash and a long red scarf.
+// A tall pointed hood with one eye in the dark of it, a layered torn mantle, a long tattered coat with crimson trim, a sash and its long ribbon.
 // Drawn in code (same canvas style as the rest of the cast, built on the lc* helpers), one cached sprite per
 // pose. Units are game pixels, origin = centre of the feet, figure faces +x (mirrored when drawn).
 // Every pose also reports where the front hand is, so the weapon is held in it and swings with the pose.
@@ -32,255 +32,303 @@ const DT_ANG = {
   spear: { p: [1.35, 1.45], pu: [0.75, 0.8], pd: [2.5, 2.9] },
 };
 const dtClass = k => k === "claw" ? "claw" : k === "whip" ? "whip" : k === "spear" ? "spear" : "blade";
-function dtPhase(t, a, b, rest) {   // windup (0-.2) -> strike (.2-.62) -> recover (.62-1)
+const DT_LOW = -2.06;   // the sword as he carries it: back and down, its tip just above the ground
+function dtPhase(t, a, b, rest, back) {   // windup (0-.2) -> strike (.2-.62) -> follow-through; back: and home again (the pictures of the menu, which have nothing to flow into)
   if (t < 0.2) return dtLerp(rest, a, dtEase(t / 0.2));
   if (t < 0.62) return dtLerp(a, b, dtEase((t - 0.2) / 0.42));
-  return dtLerp(b, rest, dtEase((t - 0.62) / 0.38));
+  const u = (t - 0.62) / 0.38;
+  return back ? dtLerp(b, rest, dtEase(u)) : b + (b - a) * 0.07 * Math.sin(Math.min(1, u) * Math.PI * 0.5);   // the blow is carried a little further; the way back is the flow into the next pose
 }
-// weapon angle (radians, 0 = up, + = toward the front) for the current attack time t, or a resting angle for a pose
-function dtWAng(w, v, t) {
-  const A = DT_ANG[dtClass(w.k)][v] || DT_ANG.blade[v === "pd" ? "d" : "h"];
-  return dtPhase(t, A[0], A[1], -2.2);
+// weapon angle (radians, 0 = up, + = toward the front) for the current attack time t
+function dtWAng(w, v, t, back) {
+  const A = DT_ANG[dtClass(w.k)][v] || DT_ANG.blade[v === "pd" ? "d" : "h"], rest = A[0] - DT_LOW > Math.PI ? DT_LOW + Math.PI * 2 : DT_LOW;
+  return dtPhase(t, A[0], A[1], rest, back);
 }
-const dtRestAng = { idle: -1.95, walk: -1.85, run: -1.7, jump: -1.2, dash: -2.4, guard: 0.12, parry: 0.1, land: -1.85, hurt: -2.55, skid: -1.45, front: -1.95, charge: -2.35 };
 
-// ----- pose: returns skeleton points for one state/frame -----
-// `fr` may be any number, not only a whole one: every pose is a smooth function of it, so Dante moves on dozens of small in-between
-// drawings. Whole numbers give the key drawings that the menus ask for.
-const DT_BASE = () => ({ lean: 0, flow: 0.1, ph: 0, hipDrop: 0, air: 0, hoodBack: 0, fl: [0.12, -0.05], bl: [-0.14, 0.05], fh: [9, 10], bh: [-5, 11], stride: 0, sc: 1, bob: 0, lunge: 0 });
-function dtMix(a, b, k) {   // the drawing between two poses
+// ----- pose: where everything is, for one state and frame -----
+// `fr` may be any number, not only a whole one: every pose is a smooth function of it. Whole numbers give the key drawings the menus ask for.
+// A pose says where the feet stand and the legs follow, so a foot that is down can stay where it is.
+// hx, hy: the hips · lean · ax, ay / rx, ry: the near foot and the far one (from the point between his feet, up is minus) · at, rt: how far a foot is tipped
+// fh: the sword hand, bh: the other (from the shoulder) · wa: the angle of the sword · flow: how far the cloth streams back · lift: how far it is blown up
+// hood: the tip of the hood swung forward · ph: the ripple of the cloth
+const DT_HOME = [-10.5, 12.4];
+let DT_GRIP = 0.84;   // ground he really covers for each pixel his legs are turned for (dtLive reads it from his steps)
+const DT_BASE = () => ({ hx: 0, hy: -16.6, lean: 0.04, ax: 4.6, ay: 0, rx: -5, ry: 0, at: 0, rt: 0, fh: DT_HOME.slice(), bh: [7, 9.5], wa: DT_LOW, flow: 0.12, lift: 0, hood: 0, ph: 0 });
+function dtMix(a, b, k) {   // the drawing between two poses; the sword takes the short way round
   const q = {};
-  for (const n in a) q[n] = Array.isArray(a[n]) ? a[n].map((v, i) => dtLerp(v, b[n][i], k)) : dtLerp(a[n], b[n], k);
+  for (const n in a) if (n === "wa") { let d = (b.wa - a.wa) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; q.wa = a.wa + d * k; }
+    else q[n] = Array.isArray(a[n]) ? a[n].map((v, i) => dtLerp(v, b[n][i], k)) : dtLerp(a[n], b[n], k);
   return q;
 }
 const dtKey = (L, fr) => { const i = dtClamp(Math.floor(fr), 0, L.length - 2), k = dtClamp(fr - i, 0, 1); return [L[i], L[i + 1], k]; };
-const DT_JUMP = [
-  { fl: [0.75, -1.25], bl: [-0.3, -0.95], fh: [9, -3], bh: [-6, 1], lean: 0.12, flow: -0.5 },
-  { fl: [0.55, -0.95], bl: [-0.2, -0.65], fh: [9, 2], bh: [-7, 3], lean: 0.08, flow: -0.2 },
-  { fl: [0.35, -0.5], bl: [-0.35, -0.4], fh: [10, 3], bh: [-8, 4], lean: 0.03, flow: 0.15 },
-  { fl: [0.28, -0.2], bl: [-0.28, -0.1], fh: [11, -2], bh: [-9, -1], lean: -0.02, flow: -1.0 },
-];
-const DT_DASH = [0.55, 1.0, 1.05, 1.0, 0.6];
-function dtParams(state, fr, v, two) {
+const dtPut = o => Object.assign(DT_BASE(), o);
+// One step: the foot is down for `st` of the round and goes back exactly as fast as the ground does, then swings forward. per: ground of one whole round, in units of the drawing
+function dtStep(u, st, per, h) {
+  u = (u % 1 + 1) % 1; const L = st * per;
+  if (u < st) return [L / 2 - per * u, 0, 0];
+  const v = (u - st) / (1 - st);
+  return [-L / 2 + L * dtEase(v), -h * Math.pow(Math.sin(v * Math.PI), 0.8) * (1.15 - 0.3 * v), 0.95 * (1 - v) * Math.sin(Math.min(1, v * 2.2) * Math.PI * 0.5) - 0.3 * v * v];
+}
+const DT_JUMP = [   // off the ground, rising, the top, falling
+  { hy: -17.2, lean: 0.16, ax: 6, ay: -7.5, rx: -6.5, ry: -0.5, rt: 0.9, fh: [-11, 9], bh: [8, 3], wa: -2.3, flow: 0.35, lift: -0.5, hood: -0.15 },
+  { hy: -17, lean: 0.1, ax: 5.8, ay: -8.5, rx: -4.5, ry: -5, rt: 0.7, at: 0.1, fh: [-11, 7], bh: [8, 2], wa: -2.1, flow: 0.3, lift: -0.2, hood: -0.1 },
+  { hy: -16.8, lean: 0.04, ax: 5, ay: -7, rx: -4, ry: -5.5, rt: 0.5, at: 0.15, fh: [-11.5, 5], bh: [8.5, 0], wa: -1.85, flow: 0.2, lift: 0.35 },
+  { hy: -16.6, lean: -0.03, ax: 4, ay: -2.4, rx: -5, ry: -4, rt: 0.35, at: 0.2, fh: [-12, 1], bh: [9, -3], wa: -1.6, flow: 0.15, lift: 1, hood: 0.15 },
+].map(dtPut);
+const DT_DASH = [   // gathered, thrown forward, low over the ground, a foot down again
+  { hx: -1, hy: -11.5, lean: 0.5, ax: 7, ay: -0.8, rx: -9, ry: -0.5, rt: 0.5, fh: [-11, 9], bh: [6, 10], wa: -1.85, flow: 0.8, hood: -0.2 },
+  { hx: 1, hy: -11, lean: 0.8, ax: 13, ay: -2.5, rx: -13, ry: -4, rt: 1.1, at: -0.25, fh: [-13, 5], bh: [5, 11], wa: -1.72, flow: 1.6, lift: 0.1, hood: -0.35 },
+  { hx: 1.5, hy: -11, lean: 0.84, ax: 13.5, ay: -2, rx: -13.5, ry: -4.5, rt: 1.15, at: -0.25, fh: [-13.5, 4], bh: [5, 11], wa: -1.68, flow: 1.7, lift: 0.12, hood: -0.35 },
+  { hx: 1, hy: -11.2, lean: 0.76, ax: 12.5, ay: -0.5, rx: -12.5, ry: -3, rt: 1, fh: [-13, 5], bh: [6, 10], wa: -1.72, flow: 1.5, lift: 0.08, hood: -0.3 },
+  { hx: 0, hy: -12.5, lean: 0.55, ax: 9, ay: -0.8, rx: -9, ry: -1, rt: 0.6, fh: [-12, 8], bh: [8, 9], wa: -1.85, flow: 0.9, hood: -0.1 },
+].map(dtPut);
+function dtParams(state, fr, v, two, back) {
   const q = DT_BASE(), T = Math.PI * 2;
-  if (state === "idle") {
-    const b = Math.sin(fr / 4 * T);
-    q.lean = 0.05; q.fh = [8, 10 + b * 0.7]; q.bh = [-5, 11 - b * 0.5]; q.ph = fr / 4; q.flow = 0.12 + b * 0.05; q.bob = b * 0.4;
+  if (state === "idle") {   // slow breath; coat and ribbon sway after it, the tip of the blade last
+    const a = fr / 4 * T, b = Math.sin(a), c = Math.sin(a - 0.9), d = Math.sin(a - 1.5);
+    q.hy += b * 0.35; q.lean = 0.04 + b * 0.012; q.fh[1] += b * 0.5; q.fh[0] += c * 0.35; q.bh[1] -= b * 0.4; q.ph = fr / 4; q.flow = 0.12 + c * 0.1; q.wa += d * 0.045; q.hood = d * 0.05;
   } else if (state === "walk" || state === "run") {
-    const run = state === "run", ph = fr / 8, A = run ? 0.95 : 0.6, bd = run ? 1.35 : 0.8;
-    const lg = [0, 1].map(i => { const s = ph * T + i * Math.PI; return [A * Math.sin(s), -0.12 - bd * Math.max(0, Math.cos(s))]; });
-    q.fl = lg[0]; q.bl = lg[1]; q.ph = ph;
-    q.lean = run ? 0.4 : 0.12; q.flow = run ? 1.2 : 0.45;
-    const sw = Math.sin(ph * T);
-    q.fh = run ? [8 - sw * 7, 8 + Math.abs(sw) * -2] : [6 - sw * 6, 10]; q.bh = run ? [-6 + sw * 7, 8] : [-4 + sw * 6, 11];
-    q.bob = run ? -Math.abs(Math.cos(ph * T)) * 1.6 : -Math.abs(Math.cos(ph * T)) * 0.7; q.hoodBack = run ? 0.25 : 0.05;
+    const run = state === "run", ph = fr / 8, per = (run ? 78 : 62) * DT_GRIP / DT_SC, st = run ? 0.2 : 0.24, A = dtStep(ph, st, per, run ? 9 : 5.5), B = dtStep(ph + 0.5, st, per, run ? 9 : 5.5);
+    const sw = Math.sin((ph - st / 2) * T), bob = Math.cos((ph - st / 2) * T * 2), off = run ? 1.5 : 0.6;   // bob: 1 while a foot carries him, -1 between two steps
+    q.ax = A[0] + off; q.ay = A[1]; q.at = A[2]; q.rx = B[0] + off; q.ry = B[1]; q.rt = B[2]; q.ph = ph;
+    q.hy = run ? -14.9 + bob * 1.1 : -15.2 + bob * 0.6; q.lean = run ? 0.42 + bob * 0.03 : 0.14; q.flow = run ? 1.15 : 0.5; q.lift = run ? 0.1 : 0;
+    q.fh = run ? [-12 + sw * 1.8, 8.5 + bob * 0.8] : [-10.5 + sw * 1.4, 12]; q.bh = run ? [5 + sw * 5, 7.5 - Math.abs(sw) * 1.5] : [6 + sw * 3.5, 9.5];
+    q.wa = (run ? -1.8 : -1.98) + sw * 0.05 + bob * 0.03; q.hood = run ? -0.16 - bob * 0.05 : -0.04;
   } else if (state === "jump") {
-    const [a, b, k] = dtKey(DT_JUMP, fr);
-    Object.assign(q, dtMix(a, b, k)); q.air = 1; q.ph = fr / 4;
+    const [a, b, k] = dtKey(DT_JUMP, fr); Object.assign(q, dtMix(a, b, k)); q.ph = fr / 4;
   } else if (state === "land") {   // 0 = the knees take the weight, 1 = standing again
-    q.lean = 0.32; q.hipDrop = 5; q.fl = [0.95, -1.55]; q.bl = [-0.65, -1.25]; q.fh = [7, 13]; q.bh = [-3, 14]; q.flow = 0.6;
+    Object.assign(q, { hx: 0.5, hy: -9.8, lean: 0.46, ax: 7.5, rx: -7.5, rt: 0.5, fh: [-11, 6], bh: [7, 13], wa: -1.72, flow: 0.2, lift: 0.55, hood: 0.3 });
     if (fr > 0) return dtMix(q, dtParams("idle", 0, "", two), dtEase(dtClamp(fr, 0, 1)));
   } else if (state === "skid") {   // 0 = leaning back on a braced leg, 1 = standing again
-    q.lean = -0.3; q.hipDrop = 4; q.fl = [0.92, -0.22]; q.bl = [0.1, -1.12]; q.fh = [12, 3]; q.bh = [-9, 1]; q.flow = -0.3; q.hoodBack = -0.35; q.ph = 0.3;
+    Object.assign(q, { hx: -2, hy: -13, lean: -0.34, ax: 11, at: -0.35, rx: -5, fh: [-11, 7], bh: [10, 3], wa: -1.8, flow: -0.5, lift: 0.15, hood: 0.3, ph: 0.3 });
     if (fr > 0) return dtMix(q, dtParams("idle", 0, "", two), dtEase(dtClamp(fr, 0, 1)));
   } else if (state === "front") {  // facing the player, half-way round a turn: 0 standing, 1 low and fast, 2 in the air
-    q.fh = [8.5, 11]; q.bh = [-8.5, 11];
-    if (fr >= 2) { q.air = 1; q.fl = [0.3, -0.9]; q.bl = [-0.3, -0.6]; q.fh = [10, 2]; q.bh = [-10, 2]; q.flow = -0.6; }
-    else if (fr >= 1) { q.hipDrop = 3; q.fl = [0.3, -0.75]; q.bl = [-0.3, -0.35]; q.fh = [10, 7]; q.bh = [-10, 7]; q.flow = 0.5; }
+    Object.assign(q, { ax: 4, rx: -4, fh: [-9, 12], bh: [8, 11] });
+    if (fr >= 2) { q.ay = -6; q.ry = -4; q.lift = 0.4; } else if (fr >= 1) { q.hy = -14.5; q.ay = -3; q.flow = 0.5; }
   } else if (state === "dash") {
-    const [a, b, k] = dtKey(DT_DASH, fr), L = dtLerp(a, b, k);
-    q.lean = L; q.hipDrop = 3 + L * 2; q.fl = [1.0, -0.85]; q.bl = [-1.15, -0.45]; q.fh = [13, 7]; q.bh = [-9, 8]; q.flow = 1.6; q.ph = fr / 5; q.hoodBack = 0.3; q.stride = 1;
+    const [a, b, k] = dtKey(DT_DASH, fr); Object.assign(q, dtMix(a, b, k)); q.ph = fr / 5;
   } else if (state === "guard") {
-    const b = Math.sin(fr * 3.14);
-    q.lean = -0.1; q.hipDrop = 2; q.fl = [0.5, -0.55]; q.bl = [-0.5, -0.2]; q.fh = [11, -4 + b * 0.5]; q.bh = [7, 1]; q.flow = 0.05; q.ph = fr / 2;
-  } else if (state === "parry") {
-    const k = dtClamp(fr, 0, 1);
-    q.lean = dtLerp(0.28, 0.12, k); q.hipDrop = 1; q.fl = [0.55, -0.45]; q.bl = [-0.6, -0.15]; q.fh = [dtLerp(17, 14, k), -3]; q.bh = [dtLerp(9, 8, k), 2]; q.flow = 0.7;
+    const b = Math.sin(fr * 3.14); Object.assign(q, { hx: -1, hy: -14.2 + b * 0.3, lean: -0.08, ax: 7, rx: -7.5, fh: [11, -3 + b * 0.5], bh: [8, 2 + b * 0.4], wa: 0.12 + b * 0.02, flow: 0.05 + b * 0.05, ph: fr / 2 });
+  } else if (state === "parry") {   // thrown into the blow, then held
+    const k = dtEase(dtClamp(fr, 0, 1)); Object.assign(q, { hx: dtLerp(2, 0.5, k), hy: -13.8, lean: dtLerp(0.32, 0.12, k), ax: 9, rx: -8.5, rt: 0.35, fh: [dtLerp(17, 13.5, k), dtLerp(-5, -3, k)], bh: [dtLerp(10, 9, k), dtLerp(0, 2, k)], wa: dtLerp(0.3, 0.1, k), flow: dtLerp(0.9, 0.5, k), hood: dtLerp(-0.2, 0.05, k) });
   } else if (state === "hurt") {
-    const air = fr >= 2, k = dtClamp(fr - (air ? 2 : 0), 0, 1);   // k: from the blow (0) to finding his feet (1)
-    q.air = air ? 1 : 0; q.lean = dtLerp(-0.34, -0.17, k); q.hipDrop = dtLerp(3, 1.5, k);
-    q.fl = air ? [0.58, -0.65] : [-0.62, -1.02]; q.bl = air ? [-0.3, -0.45] : [0.28, -0.72];
-    q.fh = [dtLerp(-2, 1, k), dtLerp(-10, -5, k)]; q.bh = [dtLerp(-8, -6, k), dtLerp(-5, -1, k)];
-    q.flow = dtLerp(-0.9, -0.35, k); q.hoodBack = -0.2; q.ph = dtLerp(0.32, 0.18, k);
+    const air = fr >= 2, k = dtEase(dtClamp(fr - (air ? 2 : 0), 0, 1));   // k: from the blow (0) to finding his feet (1)
+    Object.assign(q, { hx: dtLerp(-2.5, -1, k), hy: dtLerp(-14, -15, k), lean: dtLerp(-0.42, -0.16, k), ax: 6.5, at: dtLerp(-0.4, 0, k), rx: -6.5, fh: [dtLerp(-9, -10, k), dtLerp(4, 9, k)], bh: [dtLerp(11, 9, k), dtLerp(-4, 4, k)], wa: dtLerp(-1.55, -1.85, k), flow: dtLerp(-0.9, -0.3, k), hood: dtLerp(0.5, 0.15, k), ph: dtLerp(0.32, 0.18, k) });
+    if (air) { q.ay = -5; q.ry = -2.5; q.ax = 7; q.lift = 0.3; }
   } else if (state === "atk") {
-    const t = (fr + 0.5) / 8, v2 = v || "h", H = DT_HAND[v2] || DT_HAND.h, rest = [9, 10];
-    q.fh = [dtPhase(t, H[0][0], H[1][0], rest[0]), dtPhase(t, H[0][1], H[1][1], rest[1])];
-    const k = t < 0.2 ? 0 : t < 0.62 ? dtEase((t - 0.2) / 0.42) : 1 - dtEase((t - 0.62) / 0.38);   // how far into the strike
-    const wind = t < 0.2 ? dtEase(t / 0.2) : t < 0.62 ? 1 - k : 0;
-    const pierce = v2[0] === "p";
-    q.lean = dtLerp(0.05, pierce ? 0.38 : v2 === "u" ? 0.0 : 0.3, k) - wind * (pierce ? 0.08 : 0.18);
-    q.lunge = k * (pierce ? 4 : 2.6) - wind * 1.5;
-    q.fl = [0.12 + 0.45 * k, -0.05 - 0.45 * k]; q.bl = [-0.14 - 0.45 * k, -0.05 + 0.15 * k];
-    if (v2 === "u") { q.fl = [0.12 + 0.2 * k, -0.4 * k]; q.hipDrop = (1 - k) * 2; }
-    q.bh = two ? [q.fh[0] - 4, q.fh[1] + 1.5] : [-5 + (q.fh[0] - 9) * 0.25, 9 + (q.fh[1] - 10) * 0.2];
-    q.flow = 0.2 + k * 0.7; q.ph = t; q.hoodBack = -k * 0.08;
+    const t = (fr + 0.5) / 8, v2 = v || "h", H = DT_HAND[v2] || DT_HAND.h;
+    q.fh = [0, 1].map(i => dtPhase(t, H[0][i], H[1][i], DT_HOME[i], back));
+    const k = t < 0.2 ? 0 : t < 0.62 ? dtEase((t - 0.2) / 0.42) : back ? 1 - dtEase((t - 0.62) / 0.38) : 1;   // how far into the strike
+    const wind = t < 0.2 ? dtEase(t / 0.2) : t < 0.62 ? 1 - k : 0, pierce = v2[0] === "p", up = v2 === "u" || v2 === "pu";
+    q.lean = dtLerp(0.05, pierce ? 0.42 : up ? -0.08 : 0.34, k) - wind * (pierce ? 0.12 : up ? -0.3 : 0.22);
+    q.hx = k * (pierce ? 4.5 : 3) - wind * 2; q.hy = -16 + wind * (up ? 3.5 : 1.6) + k * (up ? -0.4 : 2);
+    q.ax = 4.6 + 5.5 * k; q.ay = t < 0.62 ? -2.2 * Math.sin(k * Math.PI) : 0; q.rx = -5 - 2.5 * k; q.rt = 0.6 * k;
+    q.bh = two ? [q.fh[0] - 3.5, q.fh[1] + 2] : [7 - 14 * k + wind * 2, 9.5 - wind * 5];   // the free hand points the way, then is thrown back
+    q.flow = 0.15 - wind * 0.35 + k * 0.75; q.lift = k * (up ? -0.3 : 0.12); q.ph = t; q.hood = wind * 0.1 - k * 0.14;
+    q.wa = dtWAng({ k: v2[0] === "p" ? "spear" : "sword" }, v2, t, back);
   } else if (state === "charge") {   // the sword drawn far back, both hands on it, gathering strength: 0 = begun, 1 = ready
-    const k = dtClamp(fr, 0, 1);
-    q.lean = dtLerp(0.02, -0.24, k); q.hipDrop = dtLerp(1.5, 4.5, k); q.fl = [dtLerp(0.3, 0.72, k), dtLerp(-0.3, -0.75, k)]; q.bl = [dtLerp(-0.3, -0.62, k), dtLerp(-0.2, -0.5, k)];
-    q.fh = [dtLerp(4, -9, k), dtLerp(6, -5, k)]; q.bh = [dtLerp(0, -11, k), dtLerp(8, -1, k)]; q.flow = dtLerp(0.1, 0.75, k); q.ph = 0.2 + k * 0.4; q.lunge = -1.5 * k;
+    const k = dtEase(dtClamp(fr, 0, 1)); Object.assign(q, { hx: -2.2 * k, hy: dtLerp(-16, -12.6, k), lean: dtLerp(0.02, -0.2, k), ax: dtLerp(4.6, 8.5, k), rx: dtLerp(-5, -8.5, k), fh: [dtLerp(-10.5, -12, k), dtLerp(11, 1, k)], bh: [dtLerp(5, -4, k), dtLerp(9, 4, k)], wa: dtLerp(-2.06, -2.3, k), flow: dtLerp(0.1, 0.6, k), lift: 0.35 * k, ph: 0.2 + k * 0.4, hood: 0.1 * k });
   } else if (state === "plunge") {
-    q.lean = 0.2; q.air = 1; q.fl = [0.5, -0.9]; q.bl = [-0.1, -0.7]; q.fh = [5, -13 + fr * 3]; q.bh = two ? [3, -11 + fr * 3] : [-6, 0]; q.flow = -1.4; q.ph = fr / 2;
+    Object.assign(q, { hy: -17.5, lean: 0.24, ax: 5.5, ay: -8, rx: -3.5, ry: -6.5, rt: 0.9, at: 0.2, fh: [6, -11 + fr * 3], bh: two ? [4, -9 + fr * 3] : [3, -8 + fr * 3], wa: 3, flow: 0.1, lift: 1.15, ph: fr / 2, hood: 0.2 });
   }
   return q;
 }
-function dtPose(state, fr, v, two) {
-  const q = dtParams(state, fr, v, two);
-  // skeleton
-  const lg = [q.fl, q.bl], reach = a => 8.5 * Math.cos(a[0]) + 8.5 * Math.cos(a[0] + a[1]);
-  let hipY = q.air ? -14.5 : -Math.max(reach(lg[0]), reach(lg[1])) + q.hipDrop * 0.4;
-  hipY += q.bob || 0;
-  const hx0 = (q.lunge || 0) - Math.sin(q.lean) * 1.5, hy = hipY;
-  const len = 14.5 - q.hipDrop * 0.2;
-  const S = [hx0 + Math.sin(q.lean) * len, hy - Math.cos(q.lean) * len];
-  const head = [S[0] + Math.sin(q.lean * 0.8) * 4 + 0.6, S[1] - 7.5];
-  q.H = [hx0, hy]; q.S = S; q.head = head;
-  q.armF = [S[0] + 1.5 + q.fh[0], S[1] + 1 + q.fh[1]];
-  q.armB = [S[0] - 1.5 + q.bh[0], S[1] + 1 + q.bh[1]];
-  q.hand = q.armF;
+function dtBones(q) {   // what follows from a pose: shoulders, head, hands
+  const S = [q.hx + Math.sin(q.lean) * 14.5, q.hy - Math.cos(q.lean) * 14.5];
+  q.H = [q.hx, q.hy]; q.S = S; q.head = [S[0] + Math.sin(q.lean * 0.8) * 4 + 0.6, S[1] - 7.5];
+  const arm = (x, y) => { const d = Math.hypot(x, y), m = 18.6; return d > m ? [x * m / d, y * m / d] : [x, y]; }, A = arm(...q.fh), B = arm(...q.bh);
+  q.armF = [S[0] - 0.5 + A[0], S[1] + 1.6 + A[1]]; q.armB = [S[0] + 0.5 + B[0], S[1] + 1.6 + B[1]]; q.hand = q.armF;
   return q;
 }
+const dtPose = (state, fr, v, two, back) => dtBones(dtParams(state, fr, v, two, back));
 
 // ----- drawing -----
-function dtArm(c, sx, sy, tx, ty, back, hand) {
-  const L = 9.5, dx = tx - sx, dy = ty - sy, d0 = Math.hypot(dx, dy) || 1, d = Math.min(d0, 2 * L - 0.2), a = Math.atan2(dy, dx);
-  const ex0 = sx + Math.cos(a) * d, ey0 = sy + Math.sin(a) * d;
-  const h = Math.sqrt(Math.max(0.5, L * L - (d / 2) * (d / 2)));
-  const mx = sx + Math.cos(a) * d / 2, my = sy + Math.sin(a) * d / 2, ex = mx - Math.sin(a) * h, ey = my + Math.cos(a) * h;
-  const cl = back ? DT.robe : DT.cloak;
-  lcBone(c, sx, sy, ex, ey, 3.2, 2.7, cl);
-  lcBone(c, ex, ey, ex0, ey0, 2.7, 2.1, cl);
-  lcDot(c, ex, ey, 2.3, cl[1]);
-  lcLine(c, [ex0 - (ex0 - ex) * 0.22, ey0 - (ey0 - ey) * 0.22, ex0, ey0], DT.red[1], 2.8);   // red cuff
-  lcDot(c, ex0 + Math.cos(a) * 1, ey0 + Math.sin(a) * 1, 1.9, DT.skin[1]);
-  if (hand) lcDot(c, ex0 + Math.cos(a) * 1.1 - 0.4, ey0 + Math.sin(a) * 1.1 - 0.5, 0.8, DT.skin[2]);
+function dtArm(c, sx, sy, tx, ty, back) {
+  const L = 9.6, dx = tx - sx, dy = ty - sy, d = Math.min(Math.hypot(dx, dy) || 1, 2 * L - 0.2), a = Math.atan2(dy, dx), h = Math.sqrt(Math.max(0.5, L * L - d * d / 4)) * (dx < 0 ? 1 : 1);
+  const x1 = sx + Math.cos(a) * d, y1 = sy + Math.sin(a) * d, side = Math.cos(a) < -0.25 && dy > -4 ? -0.55 : 1;   // an arm held behind him bends the other way: the elbow points back
+  const ex = sx + Math.cos(a) * d / 2 - Math.sin(a) * h * side, ey = sy + Math.sin(a) * d / 2 + Math.cos(a) * h * side, cl = back ? DT.robe : DT.cloak;
+  lcBone(c, sx, sy, ex, ey, 3.3, 2.5, cl); lcBone(c, ex, ey, x1, y1, 2.7, 1.8, cl); lcDot(c, ex, ey, 2.3, cl[1]);
+  const ux = (x1 - ex) / L, uy = (y1 - ey) / L;
+  if (!back) { lcLine(c, [ex - uy * 2.2 + ux * 2, ey + ux * 2.2 + uy * 2, ex + uy * 2.2 + ux * 2, ey - ux * 2.2 + uy * 2], DT.cloak[2], 0.7); lcLine(c, [sx - 2.6, sy + 3.4, sx + 2.8, sy + 4.2], DT.red[1], 1.1); }   // bracer and the band round his arm
+  lcLine(c, [x1 - ux * 3.2 - uy * 1.9, y1 - uy * 3.2 + ux * 1.9, x1 - ux * 3.2 + uy * 1.9, y1 - uy * 3.2 - ux * 1.9], DT.red[1], 1.2);   // the cuff
+  lcDot(c, x1, y1, 1.9, DT.bare ? DT.skin[1] : DT.boot[2]); if (!back) lcDot(c, x1 - 0.4, y1 - 0.5, 0.8, DT.bare ? DT.skin[2] : DT.cloak[2]);
 }
-
+function dtLeg(c, hx, hy, fx, fy, tip, front) {   // hip and foot are given, the knee bends forward
+  const L = 9, ax = fx - Math.sin(tip) * 1.6, ay = fy - 1.7 - Math.sin(Math.max(0, tip)) * 2.4, dx = ax - hx, dy = ay - hy, d = Math.min(Math.hypot(dx, dy) || 1, 2 * L - 0.1), a = Math.atan2(dy, dx), h = Math.sqrt(L * L - d * d / 4);
+  const ex = hx + Math.cos(a) * d, ey = hy + Math.sin(a) * d, kx = hx + Math.cos(a) * d / 2 + Math.sin(a) * h, ky = hy + Math.sin(a) * d / 2 - Math.cos(a) * h, col = front ? DT.robe : [DT.robe[0], DT.robe[0], DT.robe[1]];
+  lcBone(c, hx, hy, kx, ky, 3.1, 2.5, col); lcBone(c, kx, ky, ex, ey, 2.5, 2, [DT.boot[0], DT.boot[1], DT.boot[2]]); lcDot(c, kx, ky, 2.5, col[1]);
+  if (front) lcLine(c, [kx - 2, ky + 2.2, kx + 2.4, ky + 1.6], DT.boot[2], 0.8);
+  c.save(); c.translate(ex, ey); c.rotate(tip * 0.9);   // the boot
+  lcPoly(c, [-2.3, -2.4, 2.1, -2.4, 3, -0.6, 6, 0.5, 5.9, 1.7, -2.6, 1.7], DT.boot[1]); lcLine(c, [2, -1.8, 3, -0.5, 5.8, 0.6], DT.boot[2], 0.7); lcLine(c, [-2.5, 1.4, 5.6, 1.4], DT.red[0], 0.6);
+  c.restore();
+}
+// The ribbon of the sash where nothing moves it (menus and portraits). In the game it is live cloth: drawScarf in motion.js
+function dtRibbon(c, q) {
+  const f = q.flow, calm = f < 0.4 && f > -0.4, side = calm ? 1 : -1, [x0, y0] = q.tie, top = [], bot = [];
+  for (let i = 0; i <= 9; i++) { const u = i / 9, x = x0 + side * u * (calm ? 21 : 15 + 12 * Math.abs(f)), y = Math.min(-0.5, y0 + (calm ? u * 15 : u * (10 - 7 * f)) + Math.sin(u * 7.5 + q.ph * 6.283) * (0.5 + u * 1.9)), w = 1.5 * (1 - u * 0.6); top.push(x, y - w); bot.unshift(x, y + w); }
+  lcPoly(c, top.concat(bot), DT.scarf[1]); lcLine(c, top, DT.scarf[2], 0.7); lcLine(c, bot, DT.scarf[0], 0.8);
+}
+// A tail of the coat: from the belt to a torn end, bending as the air takes it. Returns its end.
+function dtTail(c, x0, y0, w0, x1, y1, w1, bend, cols, trim) {
+  const mx = (x0 + x1) / 2 + bend, my = (y0 + y1) / 2, a = Math.atan2(y1 - my, x1 - mx), nx = -Math.sin(a), ny = Math.cos(a), P = (u, v) => [x1 + Math.cos(a) * u + nx * v, y1 + Math.sin(a) * u + ny * v];
+  const E = [P(-3, w1), P(0.6, w1 * 0.72), P(-2.4, w1 * 0.3), P(2.2, -w1 * 0.1), P(-1.8, -w1 * 0.5), P(-0.2, -w1 * 0.95), P(-4, -w1)];
+  lcPoly(c, [x0 + w0, y0, x0 - w0, y0, mx - (w0 + w1) * 0.52, my, ...E[0], ...E[1], ...E[2], ...E[3], ...E[4], ...E[5], ...E[6], mx + (w0 + w1) * 0.52, my], cols[1]);
+  lcPoly(c, [x0 - w0 * 0.1, y0, x0 - w0, y0, mx - (w0 + w1) * 0.52, my, ...E[0], ...E[1], mx - w1 * 0.1, my], cols[0]);
+  lcLine(c, [x0 + w0 * 0.55, y0 + 2, mx + w1 * 0.45, my, ...P(-3, -w1 * 0.55)], cols[2], 0.7);
+  if (trim) { lcLine(c, [...E[0], ...E[1], ...E[2], ...E[3]], DT.red[1], trim); lcLine(c, [...E[3], ...E[4], ...E[5]], DT.red[0], trim); }
+}
+function dtCoat(c, q, wob, far) {   // far: the half of the coat behind his legs
+  const { H } = q, f = q.flow, up = q.lift, N = 6, hemY = Math.min(-2.2, H[1] + 14), back = Math.min(q.ax, q.rx) - H[0] + 5, fore = Math.max(q.ax, q.rx) - H[0] - 4.6, E = [];
+  for (let i = 0; i < N; i++) {
+    const u = i / (N - 1), b = 1 - u, root = -4.6 + u * 9.2, len = hemY - H[1] + (i % 2 ? 1 : -0.6) + b * 1.2;
+    let x = H[0] + root * 2.15 - f * (3.5 + b * 9) + wob(i * 1.3, 0.9 + Math.abs(f) * 0.9) + b * Math.min(0, back) * 0.55 + u * Math.max(0, fore) * 0.6 + Math.sign(root) * Math.max(0, up) * (2 + Math.abs(root) * 0.7);
+    let y = H[1] + len - Math.max(0, f) * (1.2 + b * 4.2) - Math.max(0, up) * (5 + b * 4.5) + Math.min(0, f) * u * 2 + wob(i + 2, 0.5) + Math.max(0, -up) * 1.5;
+    E.push([x, Math.min(-0.4, y)]);
+  }
+  q.hm = [E[0][0], E[5][0], Math.min(-1.5, (E[0][1] + E[2][1] + E[5][1]) / 3)];
+  if (far) { for (const i of [0, 2, 4]) dtTail(c, H[0] - 4 + i * 1.6, H[1] - 1, 2.8, E[i][0] - 1.5 - f, E[i][1] + 1, 3, -f * 1.4 + wob(i, 0.6), [DT.cloak[0], DT.cloak[0], DT.cloak[1]], 0); return; }
+  const K = (a, b, k) => [dtLerp(H[0] + a, E[b][0], k), dtLerp(H[1], E[b][1], k)];   // the whole skirt of it, as far down as the knees
+  lcPoly(c, [H[0] - 5.2, H[1] - 2, H[0] + 5.2, H[1] - 2, ...K(5.5, 5, 0.58), ...K(1, 3, 0.66), ...K(-1, 2, 0.6), ...K(-5.5, 0, 0.62)], DT.robe[0]);
+  for (const i of [0, 5, 1, 4, 2, 3]) dtTail(c, H[0] - 4.2 + i * 1.68, H[1] - 1, 2.3, E[i][0], E[i][1], 2.7, -f * 1.6 + wob(i + 1, 0.7) + (i - 2.5) * 0.5, i < 2 ? [DT.robe[0], DT.robe[0], DT.robe[1]] : DT.robe, i === 0 || i === 4 ? 1.1 : i === 2 ? 0.8 : 0);
+}
+function dtSash(c, q, wob) {
+  const { H } = q, f = q.flow, up = Math.max(0, q.lift);
+  lcPoly(c, [H[0] - 5.5, H[1] - 3.8, H[0] + 5.5, H[1] - 3.2, H[0] + 5.3, H[1] - 0.6, H[0] - 5.3, H[1] - 1.2], DT.red[1]); lcLine(c, [H[0] - 5.4, H[1] - 3.7, H[0] + 5.4, H[1] - 3.1], DT.red[2], 0.8); lcLine(c, [H[0] - 5.2, H[1] - 1, H[0] + 5.2, H[1] - 0.5], DT.red[0], 0.7);
+  for (const [x, l, w, i] of [[0.9, 12.5, 1.5, 0], [3.4, 9.5, 1.3, 1]]) {   // its two long ends, in front
+    const x0 = H[0] + x, y0 = H[1] - 1.4, x1 = x0 + 0.6 + i * 1.2 - f * (3 + i) + wob(i, 0.9), y1 = y0 + l - up * 6 - Math.max(0, f) * 1.4, mx = (x0 + x1) / 2 + wob(i + 1, 0.5), my = (y0 + y1) / 2;
+    lcPoly(c, [x0 - w * 0.7, y0, x0 + w * 0.8, y0, mx + w, my, x1 + w, y1 - 1.4, x1 + 0.2, y1 - 2.6, x1 - w, y1 + 0.6, mx - w, my], DT.red[1]); lcLine(c, [x0 + w * 0.3, y0 + 1, mx + w * 0.4, my, x1 + w * 0.4, y1 - 2.4], DT.red[2], 0.6); lcLine(c, [x0 - w * 0.6, y0 + 1, mx - w * 0.8, my, x1 - w * 0.8, y1 - 0.4], DT.red[0], 0.7);
+  }
+  lcPoly(c, [H[0] + 0.2, H[1] - 4.2, H[0] + 4, H[1] - 4, H[0] + 4.2, H[1] - 0.4, H[0] + 0.4, H[1] - 0.6], DT.red[1]); lcLine(c, [H[0] + 0.4, H[1] - 4, H[0] + 3.8, H[1] - 3.8], DT.red[2], 0.7); lcLine(c, [H[0] + 2.2, H[1] - 3.4, H[0] + 1.8, H[1] - 1], DT.red[0], 0.7);   // the knot
+}
 function dtDraw(c, q, still) {
-  const { H, S, head } = q, flow = q.flow, ph = q.ph;
-  const wob = (i, a) => Math.sin(ph * 6.283 + i * 0.9) * a;
-  // scarf: a long red tail from the neck streaming behind (in the game it is live cloth: drawScarf in motion.js)
-  if (still) {
-    const top = [], bot = [], n = 6;
-    for (let i = 0; i <= n; i++) {
-      const u = i / n, sp = (1.1 + flow * 1.7) * (i + 0.5);
-      const x = S[0] + 1 - sp * 1.3 - u * 2, y = S[1] - 1 + u * (9 - flow * 4.5) + (q.air && flow < 0 ? -u * 9 * -flow : 0) + wob(i, 1.4 * (0.4 + Math.abs(flow)));
-      const w = 2.3 * (1 - u * 0.7);
-      top.push(x, y - w); bot.unshift(x, y + w);
-    }
-    lcPoly(c, top.concat(bot), DT.red[1]);
-    lcLine(c, top, DT.red[2], 0.8);
-    lcLine(c, bot, DT.red[0], 0.9);
+  const { H, S, head } = q, f = q.flow, up = Math.max(0, q.lift), wob = (i, a) => Math.sin(q.ph * 6.283 + i * 0.9) * a;
+  if (still) dtRibbon(c, q);
+  {   // the torn back of the mantle, over his shoulder blades
+    const s = 2 + f * 6.5, y = S[1] + 12 - Math.max(0, f) * 3.5 - up * 6;
+    lcPoly(c, [S[0] + 1, S[1] - 1, S[0] - 7, S[1] + 0.5, S[0] - 9 - s * 0.7, y - 3 + wob(1, 0.8), S[0] - 10.5 - s, y + 1.5 + wob(1, 1), S[0] - 7.5 - s * 0.7, y - 1 + wob(2, 0.8), S[0] - 7 - s * 0.8, y + 4 + wob(2, 1), S[0] - 4.6 - s * 0.4, y + 0.5, S[0] - 3.4 - s * 0.4, y + 3 + wob(3, 0.8), H[0] + 1, H[1] - 5], DT.cloak[0]);
+    lcLine(c, [S[0] - 9 - s * 0.7, y - 3 + wob(1, 0.8), S[0] - 10.5 - s, y + 1.5 + wob(1, 1), S[0] - 7.5 - s * 0.7, y - 1 + wob(2, 0.8), S[0] - 7 - s * 0.8, y + 4 + wob(2, 1), S[0] - 4.6 - s * 0.4, y + 0.5], DT.red[1], 0.9);
   }
-  // back cloak: a ragged cape behind the shoulders
-  {
-    const f = flow, s = 5 + f * 9;
-    const hem = H[1] + 6;
-    lcPoly(c, [S[0] - 2, S[1] - 1, S[0] - 6.5, S[1] + 1.5, S[0] - 8 - s * 0.9, hem - 2 + wob(1, 1.2), S[0] - 5 - s * 0.7, hem + 2 + wob(2, 1.5), S[0] - 2 - s * 0.3, hem + 3 + wob(3, 1.2), H[0] + 1, hem + 1], DT.cloak[0]);
-    lcPoly(c, [S[0] - 2, S[1] - 1, S[0] - 5, S[1] + 2, S[0] - 6.5 - s * 0.7, hem - 4 + wob(1, 1), S[0] - 3 - s * 0.4, hem + wob(2, 1), H[0] + 1, hem - 1], DT.cloak[1]);
-    lcLine(c, [S[0] - 8 - s * 0.9, hem - 2 + wob(1, 1.2), S[0] - 5 - s * 0.7, hem + 2 + wob(2, 1.5), S[0] - 2 - s * 0.3, hem + 3 + wob(3, 1.2)], DT.red[1], 1);
-  }
-  dtArm(c, S[0] - 1.5, S[1] + 1.5, q.armB[0], q.armB[1], 1, 0);
-  // legs: back first, then the skirt, then the front leg
-  const leg = (a, hx, col) => {
-    const L = npLimb(c, hx, H[1], 8.5, 8.5, a[0], a[1], 3, 2.3, col), ex = L.e[0], ey = L.e[1];
-    lcPoly(c, [ex - 2.4, ey - 1.2, ex + 2.5, ey - 1, ex + 6, ey + 0.6, ex + 5.6, ey + 2, ex - 2.8, ey + 2], DT.boot[1]);
-    lcLine(c, [ex - 2.4, ey - 1.2, ex + 2.5, ey - 1, ex + 6, ey + 0.6], DT.boot[2], 0.7);
-    lcLine(c, [ex - 2.8, ey + 1.5, ex + 5.4, ey + 1.5], DT.red[0], 0.8);
-    return L;
-  };
-  const bL = leg(q.bl, H[0] - 1.5, DT.robe);
-  let hm;   // the hem: back, front, height (for the details of the cloaks)
-  // skirt / robe
-  {
-    const fo = q.fl[0], bo = q.bl[0], hy = H[1];
-    const hemY = Math.min(-1.5, hy + 15), hemF = H[0] + 7.5 + Math.max(0, fo) * 7 - flow * 1.5, hemB = H[0] - 8 + Math.min(0, bo) * 6 - flow * 4 - (q.stride ? 3 : 0); hm = [hemB, hemF, hemY];
-    lcPoly(c, [S[0] - 5.5, S[1] + 4, S[0] + 5.5, S[1] + 4, H[0] + 6.5, hy, hemF, hemY + wob(0, 0.8), H[0] + 1, hemY + 2 + wob(2, 0.8), hemB, hemY + wob(1, 0.8), H[0] - 6, hy], DT.robe[1]);
-    lcPoly(c, [S[0] - 5.5, S[1] + 4, S[0] - 1, S[1] + 4, H[0], hy, hemB, hemY + wob(1, 0.8), H[0] - 6, hy], DT.robe[0]);
-    lcLine(c, [hemB, hemY + wob(1, 0.8), H[0] + 1, hemY + 2 + wob(2, 0.8), hemF, hemY + wob(0, 0.8)], DT.red[1], 1.3);
-    lcLine(c, [H[0] + 1, hy + 2, H[0] + 1.5, hemY + 2], DT.red[0], 1);   // the split of the robe
-    lcLine(c, [S[0] + 5.5, S[1] + 4, H[0] + 6.5, hy, hemF, hemY + wob(0, 0.8)], DT.robe[2], 0.8);
-  }
-  const fL = leg(q.fl, H[0] + 1.5, DT.robe);
-  // torso, straps and sash
-  lcPoly(c, [S[0] - 5.5, S[1] + 1, S[0] + 5.5, S[1] + 1, H[0] + 5, H[1] - 1, H[0] - 5, H[1] - 1], DT.robe[1]);
-  lcLine(c, [S[0] - 4, S[1] + 2, H[0] + 4, H[1] - 3], DT.red[1], 1.5);
-  lcLine(c, [S[0] + 4, S[1] + 2, H[0] - 4, H[1] - 3], DT.red[0], 1.2);
-  lcPoly(c, [H[0] - 5.6, H[1] - 3.4, H[0] + 5.6, H[1] - 3.4, H[0] + 5.4, H[1] - 0.6, H[0] - 5.4, H[1] - 0.6], DT.red[1]);
-  lcLine(c, [H[0] - 5.6, H[1] - 3.4, H[0] + 5.6, H[1] - 3.4], DT.red[2], 0.8);
-  lcDot(c, H[0] + 4.4, H[1] - 2, 1.9, DT.red[0]);
-  lcPoly(c, [H[0] + 3.4, H[1] - 1, H[0] + 6.2, H[1] - 1, H[0] + 6.8 + wob(0, 1) + flow * -1.5, H[1] + 9, H[0] + 4 + wob(1, 1), H[1] + 10], DT.red[1]);   // hanging sash end
-  // mantle: two layered shoulder capes with red trim
-  lcPoly(c, [S[0] - 9, S[1] + 1, S[0] - 5, S[1] - 3.5, S[0] + 4, S[1] - 3.5, S[0] + 9.5, S[1] + 1.5, S[0] + 7, S[1] + 5.5, S[0] - 7, S[1] + 6], DT.cloak[1]);
-  lcPoly(c, [S[0] - 9, S[1] + 1, S[0] - 5, S[1] - 3.5, S[0] - 1, S[1] - 3.5, S[0] - 3, S[1] + 4, S[0] - 7, S[1] + 6], DT.cloak[0]);
-  lcLine(c, [S[0] - 5, S[1] - 3.5, S[0] + 4, S[1] - 3.5, S[0] + 9.5, S[1] + 1.5], DT.cloak[2], 0.9);
-  lcLine(c, [S[0] - 7, S[1] + 6, S[0] + 7, S[1] + 5.5, S[0] + 9.5, S[1] + 1.5], DT.red[1], 1.3);
-  lcLine(c, [S[0] - 8, S[1] + 2.6, S[0] + 7.6, S[1] + 2.6], DT.cloak[0], 0.8);
-  if (DT.on) DT.on(c, { S, H, head, hm, wob, flow }, 0);
-  // hood: tall, pointed, curving back at the tip; the face is only an ember in the dark (a cloak with a bare head, src/skins2.js, takes it off)
-  if (DT.bare) dtBare(c, { S, H, head, hm, wob, flow });
-  else {
-    const hb = q.hoodBack || 0, hx = head[0], hy = head[1], tip = [hx - 5 - hb * 10, hy - 20];
-    lcPoly(c, [hx - 5, hy + 5.5, hx - 6.6, hy - 1.5, hx - 4.4, hy - 8, tip[0], tip[1], hx + 1.2, hy - 9.5, hx + 4.8, hy - 4, hx + 5.6, hy + 2.5, hx + 3, hy + 6], DT.cloak[1]);
-    lcPoly(c, [hx - 5, hy + 5.5, hx - 6.6, hy - 1.5, hx - 4.4, hy - 8, tip[0], tip[1], hx - 2.6, hy - 6, hx - 3, hy + 3], DT.cloak[0]);
-    lcLine(c, [tip[0], tip[1], hx + 1.2, hy - 9.5, hx + 4.8, hy - 4], DT.cloak[2], 0.9);
-    lcPoly(c, [hx + 0.2, hy - 4.2, hx + 4, hy - 3, hx + 4.6, hy + 2.4, hx + 2.4, hy + 5, hx - 0.4, hy + 1.5], "#020103");
-    lcDot(c, hx + 3.1, hy - 0.4, 0.95, DT.eye); lcDot(c, hx + 3.1, hy - 0.4, 1.9, DT.eye + "38");
-    lcLine(c, [hx - 5, hy + 5.5, hx + 3, hy + 6], DT.red[1], 1.2);
-    lcLine(c, [hx - 4.6, hy + 3.2, hx - 3.2, hy + 3.2], DT.red[0], 0.8);
-    if (DT.on) DT.on(c, { S, H, head, hm, wob, flow }, 1);
-  }
-  dtArm(c, S[0] + 2, S[1] + 2, q.armF[0], q.armF[1], 0, 1);
+  dtCoat(c, q, wob, 1);
+  dtLeg(c, H[0] - 1.2, H[1], q.rx, q.ry, q.rt, 0); dtLeg(c, H[0] + 1.2, H[1], q.ax, q.ay, q.at, 1);
+  dtCoat(c, q, wob, 0);
+  // the body, with its straps
+  lcPoly(c, [S[0] - 5.6, S[1] + 1, S[0] + 5.2, S[1] + 1, H[0] + 5, H[1] - 2, H[0] - 5, H[1] - 2], DT.robe[1]); lcPoly(c, [S[0] - 5.6, S[1] + 1, S[0] - 1.4, S[1] + 1, H[0] - 1.6, H[1] - 2, H[0] - 5, H[1] - 2], DT.robe[0]);
+  lcLine(c, [S[0] + 4.8, S[1] + 3, H[0] + 4.7, H[1] - 4], DT.robe[2], 0.8);
+  lcLine(c, [S[0] - 3, S[1] + 4, H[0] + 3.6, H[1] - 4.4], DT.red[1], 1.3); lcLine(c, [S[0] + 4, S[1] + 4, H[0] - 3.4, H[1] - 4.4], DT.red[0], 1.1);
+  dtSash(c, q, wob);
+  dtArm(c, S[0] + 2.4, S[1] + 2.2, q.armB[0], q.armB[1], 1);   // the far arm, in front of his chest, under the mantle
+  // the mantle: a wide torn layer with a crimson edge, a shorter one on it, and the folds at the neck
+  lcPoly(c, [S[0] - 10.4, S[1] + 1.6, S[0] - 5.4, S[1] - 3.4, S[0] + 4, S[1] - 3.4, S[0] + 9.6, S[1] + 1.2, S[0] + 9.2, S[1] + 5, S[0] + 6.2, S[1] + 3.6, S[0] + 4.6, S[1] + 7, S[0] + 1.4, S[1] + 4.6, S[0] - 0.6, S[1] + 7.6, S[0] - 3, S[1] + 5, S[0] - 6, S[1] + 8.2, S[0] - 7.6, S[1] + 4.8, S[0] - 12, S[1] + 6.4], DT.cloak[1]);
+  lcPoly(c, [S[0] - 10.4, S[1] + 1.6, S[0] - 7, S[1] - 1.6, S[0] - 5, S[1] + 6, S[0] - 6, S[1] + 8.2, S[0] - 7.6, S[1] + 4.8, S[0] - 12, S[1] + 6.4], DT.cloak[0]);
+  lcLine(c, [S[0] + 9.2, S[1] + 5, S[0] + 6.2, S[1] + 3.6, S[0] + 4.6, S[1] + 7], DT.red[0], 1); lcLine(c, [S[0] - 3, S[1] + 5, S[0] - 6, S[1] + 8.2, S[0] - 7.6, S[1] + 4.8, S[0] - 12, S[1] + 6.4, S[0] - 10.4, S[1] + 2], DT.red[1], 1.2);
+  dtArm(c, S[0] - 3.4, S[1] + 3, q.armF[0], q.armF[1], 0);   // the sword arm, out from under the upper layer
+  lcPoly(c, [S[0] - 9, S[1] + 1.8, S[0] - 5, S[1] - 4, S[0] + 3.8, S[1] - 4, S[0] + 7.6, S[1] + 0.2, S[0] + 5, S[1] + 1.8, S[0] + 2.4, S[1] + 3.4, S[0] - 0.6, S[1] + 2.4, S[0] - 3.4, S[1] + 4.2, S[0] - 5.6, S[1] + 2.2], DT.cloak[1]);
+  lcLine(c, [S[0] - 8, S[1] + 1.4, S[0] - 5.6, S[1] + 2, S[0] - 3.4, S[1] + 4, S[0] - 0.6, S[1] + 2.2, S[0] + 2.4, S[1] + 3.2, S[0] + 7.2, S[1] + 0.3], DT.cloak[0], 0.9); lcLine(c, [S[0] - 8.4, S[1] + 1, S[0] - 4.8, S[1] - 3.2], DT.cloak[2], 1);
+  lcLine(c, [S[0] - 5.6, S[1] - 0.8, S[0] - 1, S[1] + 1.2, S[0] + 5.2, S[1] - 1.2], DT.cloak[2], 0.9); lcLine(c, [S[0] - 4.6, S[1] - 2.6, S[0], S[1] - 0.8, S[0] + 4.6, S[1] - 2.8], DT.cloak[2], 0.8);
+  const A = { S, H, head, hm: q.hm, wob, flow: f };
+  if (DT.on) DT.on(c, A, 0);
+  // the hood: tall and pointed; in the dark of it one eye (a cloak with a bare head, src/skins2.js, takes it off)
+  if (DT.bare) { dtBare(c, A); return; }
+  const [hx, hy] = head, hb = q.hood || 0, tx = hx - 3.4 + hb * 9 - Math.max(0, f) * 1.6, ty = hy - 22 + Math.abs(hb) * 1.5, mx = hx - 3 + hb * 3;
+  lcPoly(c, [hx - 5.2, hy + 6, hx - 5.5, hy - 0.5, hx - 4.4, hy - 7, mx - 0.9, hy - 14, tx - 0.6, ty, tx + 0.8, ty - 0.2, mx + 2.9, hy - 13.4, hx + 3, hy - 6, hx + 5.2, hy - 1.4, hx + 4.7, hy + 2, hx + 4.7, hy + 7.6, hx + 3.4, hy + 8.4, hx + 2, hy + 6.2], DT.cloak[1]);
+  lcPoly(c, [hx - 5.2, hy + 6, hx - 5.5, hy - 0.5, hx - 4.4, hy - 7, mx - 0.9, hy - 14, tx - 0.6, ty, mx + 0.5, hy - 12, hx - 2.2, hy - 5, hx - 2.8, hy + 4], DT.cloak[0]);
+  lcLine(c, [tx + 0.5, ty + 0.4, mx + 2.5, hy - 13.2, hx + 2.7, hy - 6, hx + 4.8, hy - 1.6], DT.cloak[2], 0.9); lcLine(c, [mx + 0.9, hy - 11.5, hx - 0.6, hy - 5.4, hx - 1.4, hy + 2], DT.cloak[2], 0.6);
+  lcPoly(c, [hx + 0.4, hy - 2.6, hx + 3.6, hy - 3.2, hx + 4.8, hy - 1, hx + 4.2, hy + 2.6, hx + 2.8, hy + 5.4, hx + 0.6, hy + 3], "#020103");
+  lcDot(c, hx + 3, hy - 0.6, 1.7, DT.eye + "38"); lcLine(c, [hx + 1.9, hy - 0.9, hx + 3.9, hy - 0.4], DT.eye, 1.25);
+  lcLine(c, [hx - 5, hy + 4.6, hx - 1.6, hy + 6.2, hx + 2, hy + 5.6], DT.cloak[2], 0.9);
+  if (DT.on) DT.on(c, A, 1);
 }
 
 // Dante seen from the front: only ever on screen for the middle of a turn
 function dtFront(c, q) {
-  const { H, S } = q, f = q.flow, hx = S[0], hy = S[1] - 8.5, hem = q.air ? H[1] + 13 : -2.2;
-  lcPoly(c, [-6, S[1] - 1, 6, S[1] - 1, 11 + f * 3, hem - 3, 6, hem + 1, 0, hem - 1, -6, hem + 1, -11 - f * 3, hem - 3], DT.cloak[0]);   // the cloak behind him
-  lcLine(c, [-11 - f * 3, hem - 3, -6, hem + 1], DT.red[1], 1); lcLine(c, [11 + f * 3, hem - 3, 6, hem + 1], DT.red[1], 1);
-  for (const s of [1, -1]) {   // the legs, one of them lifted when he turns at a run
-    const L = s > 0 ? q.fl : q.bl, up = Math.max(0, -L[1] - 0.1) * 4, x = s * 3.4, y = (q.air ? H[1] + 16 : 0) - up;
-    lcBone(c, s * 2.4, H[1], x, y - 3, 3, 2.4, DT.robe);
-    lcPoly(c, [x - 2.6, y - 3.2, x + 2.6, y - 3.2, x + 3.2, y + 1.6, x - 3.2, y + 1.6], DT.boot[1]); lcLine(c, [x - 2.6, y - 3.2, x + 2.6, y - 3.2], DT.boot[2], 0.7); lcLine(c, [x - 3, y + 1.3, x + 3, y + 1.3], DT.red[0], 0.8);
-  }
-  lcPoly(c, [-5.5, S[1] + 4, 5.5, S[1] + 4, 6, H[1], 8.6 + f, hem - 3, 1.4, hem - 5.5, -1.4, hem - 5.5, -8.6 - f, hem - 3, -6, H[1]], DT.robe[1]);   // the robe, split down the middle
-  lcPoly(c, [-5.5, S[1] + 4, -1, S[1] + 4, -1.4, hem - 5.5, -8.6 - f, hem - 3, -6, H[1]], DT.robe[0]);
-  lcLine(c, [-8.6 - f, hem - 3, -1.4, hem - 5.5], DT.red[1], 1.3); lcLine(c, [8.6 + f, hem - 3, 1.4, hem - 5.5], DT.red[1], 1.3); lcLine(c, [0, H[1], 0, hem - 5.5], DT.red[0], 1);
-  lcLine(c, [-4.6, S[1] + 2, 4.2, H[1] - 3], DT.red[1], 1.5); lcLine(c, [4.6, S[1] + 2, -4.2, H[1] - 3], DT.red[0], 1.3);
-  lcPoly(c, [-5.8, H[1] - 3.4, 5.8, H[1] - 3.4, 5.6, H[1] - 0.6, -5.6, H[1] - 0.6], DT.red[1]); lcLine(c, [-5.8, H[1] - 3.4, 5.8, H[1] - 3.4], DT.red[2], 0.8);
-  lcPoly(c, [1.4, H[1] - 1, 4.2, H[1] - 1, 4.6, H[1] + 9, 2, H[1] + 10], DT.red[1]); lcDot(c, 2.6, H[1] - 2, 2, DT.red[0]);
-  dtArm(c, -6, S[1] + 2, q.armB[0], q.armB[1], 1, 0);
-  dtArm(c, 6, S[1] + 2, q.armF[0], q.armF[1], 0, 1);
-  lcPoly(c, [-10, S[1] + 2, -5, S[1] - 3.5, 5, S[1] - 3.5, 10, S[1] + 2, 7, S[1] + 6, 0, S[1] + 7.5, -7, S[1] + 6], DT.cloak[1]);   // the mantle
-  lcPoly(c, [-10, S[1] + 2, -5, S[1] - 3.5, -2, S[1] - 3.5, -3, S[1] + 6.5, -7, S[1] + 6], DT.cloak[0]);
-  lcLine(c, [-10, S[1] + 2, -7, S[1] + 6, 0, S[1] + 7.5, 7, S[1] + 6, 10, S[1] + 2], DT.red[1], 1.3); lcLine(c, [2, S[1] - 3.5, 5, S[1] - 3.5, 10, S[1] + 2], DT.cloak[2], 0.9);
-  lcPoly(c, [-5, S[1] - 4.4, 5, S[1] - 4.4, 5.6, S[1] - 0.6, 0, S[1] + 1.6, -5.6, S[1] - 0.6], DT.scarf[1]); lcLine(c, [-5, S[1] - 4.4, 5, S[1] - 4.4], DT.scarf[2], 0.8);   // the scarf round his neck
-  if (DT.bare) dtBare(c, { S, H, head: [hx, hy], hm: [-8.6 - f, 8.6 + f, hem - 4], wob: () => 0, flow: 0, front: 1 });
-  else {
-  lcPoly(c, [hx - 6.4, hy + 5, hx - 6.6, hy - 3, hx - 4, hy - 9.5, hx - 0.8, hy - 20, hx + 3.8, hy - 9.5, hx + 6.6, hy - 3, hx + 6.4, hy + 5, hx, hy + 7.6], DT.cloak[1]);   // the hood
-  lcPoly(c, [hx - 6.4, hy + 5, hx - 6.6, hy - 3, hx - 4, hy - 9.5, hx - 0.8, hy - 20, hx - 1.6, hy - 8, hx - 4, hy + 2], DT.cloak[0]); lcLine(c, [hx - 0.8, hy - 20, hx + 3.8, hy - 9.5, hx + 6.6, hy - 3], DT.cloak[2], 0.9);
-  lcPoly(c, [hx, hy - 7, hx + 3.8, hy - 3, hx + 3.8, hy + 2.4, hx, hy + 6, hx - 3.8, hy + 2.4, hx - 3.8, hy - 3], "#020103");
-  for (const s of [-1.7, 1.7]) { lcDot(c, hx + s, hy - 0.2, 0.9, DT.eye); lcDot(c, hx + s, hy - 0.2, 1.7, DT.eye + "33"); }
-  }
-  if (DT.on) { const A = { S, H, head: [hx, hy], hm: [-8.6 - f, 8.6 + f, hem - 4], wob: () => 0, flow: 0, front: 1 }; DT.on(c, A, 0); if (!DT.bare) DT.on(c, A, 1); }
+  const { H, S } = q, f = Math.abs(q.flow), up = Math.max(0, q.lift), hx = S[0], hy = S[1] - 7.5, hem = Math.min(-1.2, H[1] + 15.2) - up * 5, wob = (i, a) => Math.sin(q.ph * 6.283 + i * 0.9) * a;
+  for (const s of [-1, 1]) for (const [x, w] of [[11 + f * 3, 3], [7, 3]]) dtTail(c, H[0] + s * 4, H[1] - 1, 2.6, H[0] + s * (x + up * 4), hem - 1 - f, w, s, [DT.cloak[0], DT.cloak[0], DT.cloak[1]], 1);
+  dtLeg(c, H[0] - 2, H[1], q.rx, q.ry, 0, 0); dtLeg(c, H[0] + 2, H[1], q.ax, q.ay, 0, 1);
+  for (const [i, x] of [[0, -7.4 - f], [3, 7.4 + f], [1, -3], [2, 3]]) dtTail(c, H[0] + x * 0.6, H[1] - 1, 2.5, H[0] + x * (1.1 + up * 0.3), hem + (i % 2 ? 0.8 : -0.6), 2.6, x * 0.1, DT.robe, i % 3 ? 0 : 1);
+  lcPoly(c, [S[0] - 5.6, S[1] + 1, S[0] + 5.6, S[1] + 1, H[0] + 5, H[1] - 2, H[0] - 5, H[1] - 2], DT.robe[1]);
+  lcLine(c, [S[0] - 4, S[1] + 4, H[0] + 4, H[1] - 4.4], DT.red[1], 1.3); lcLine(c, [S[0] + 4, S[1] + 4, H[0] - 4, H[1] - 4.4], DT.red[0], 1.1);
+  q.hx -= 2; q.H = [H[0] - 2, H[1]]; dtSash(c, q, wob); q.hx += 2; q.H = H;
+  lcPoly(c, [S[0] - 10, S[1] + 2, S[0] - 5, S[1] - 3.6, S[0] + 5, S[1] - 3.6, S[0] + 10, S[1] + 2, S[0] + 9, S[1] + 5.6, S[0] + 6, S[1] + 4.4, S[0] + 4, S[1] + 7, S[0], S[1] + 5, S[0] - 4, S[1] + 7, S[0] - 6, S[1] + 4.4, S[0] - 9, S[1] + 5.6], DT.cloak[1]);
+  lcLine(c, [S[0] - 9.8, S[1] + 2.4, S[0] - 9, S[1] + 5.6, S[0] - 6, S[1] + 4.4, S[0] - 4, S[1] + 7, S[0], S[1] + 5, S[0] + 4, S[1] + 7, S[0] + 6, S[1] + 4.4, S[0] + 9, S[1] + 5.6, S[0] + 9.8, S[1] + 2.4], DT.red[1], 1.2);
+  const L = q.armF[0] < S[0] ? [q.armF, q.armB] : [q.armB, q.armF]; dtArm(c, S[0] - 5.4, S[1] + 2.6, L[0][0], L[0][1], q.armF !== L[0]); dtArm(c, S[0] + 5.4, S[1] + 2.6, L[1][0], L[1][1], q.armF !== L[1]);
+  lcPoly(c, [S[0] - 8, S[1] + 1.4, S[0] - 4.6, S[1] - 4, S[0] + 4.6, S[1] - 4, S[0] + 8, S[1] + 1.4, S[0] + 3, S[1] + 2.6, S[0], S[1] + 4.2, S[0] - 3, S[1] + 2.6], DT.cloak[1]); lcLine(c, [S[0] - 5, S[1] - 1.4, S[0], S[1] + 1.4, S[0] + 5, S[1] - 1.4], DT.cloak[2], 0.9); lcLine(c, [S[0] - 7.6, S[1] + 1.4, S[0] - 3, S[1] + 2.6, S[0], S[1] + 4, S[0] + 3, S[1] + 2.6, S[0] + 7.6, S[1] + 1.4], DT.cloak[0], 0.9);
+  const A = { S, H, head: [hx, hy], hm: [H[0] - 8.6 - f, H[0] + 8.6 + f, hem], wob: () => 0, flow: 0, front: 1 };
+  if (DT.on) DT.on(c, A, 0);
+  if (DT.bare) { dtBare(c, A); return; }
+  const t = hx - 0.6 + (q.hood || 0) * 4;
+  lcPoly(c, [hx - 5.6, hy + 6.4, hx - 6.4, hy - 1, hx - 4.8, hy - 7, hx - 2.2, hy - 14, t - 0.7, hy - 22, t + 0.9, hy - 22, hx + 2.2, hy - 14, hx + 4.8, hy - 7, hx + 6.4, hy - 1, hx + 5.6, hy + 6.4, hx, hy + 8], DT.cloak[1]);
+  lcPoly(c, [hx - 5.6, hy + 6.4, hx - 6.4, hy - 1, hx - 4.8, hy - 7, hx - 2.2, hy - 14, t - 0.7, hy - 22, hx - 1, hy - 10, hx - 3.6, hy - 1], DT.cloak[0]); lcLine(c, [t + 0.6, hy - 21, hx + 2, hy - 14, hx + 4.6, hy - 7, hx + 6, hy - 1], DT.cloak[2], 0.9);
+  lcPoly(c, [hx, hy - 5.4, hx + 3.6, hy - 2, hx + 3.6, hy + 2.4, hx, hy + 6, hx - 3.6, hy + 2.4, hx - 3.6, hy - 2], "#020103"); lcDot(c, hx + 1.4, hy - 0.4, 1.7, DT.eye + "38"); lcLine(c, [hx + 0.5, hy - 0.6, hx + 2.4, hy - 0.2], DT.eye, 1.25);   // the one eye
+  if (DT.on) DT.on(c, A, 1);
 }
 
-// state, frame and style -> cached sprite (hand position attached)
-const DTW = 104, DTH = 88, DTAX = 56, DTAY = 72;   // the box one drawing needs, and where his feet stand in it
-function dtSprite(state, fr, v, two, still) {
-  const k = "dt|" + state + "|" + Math.round(fr * 100) + "|" + (v || "") + "|" + (two ? 1 : 0) + (still ? "s" : "");
-  let s = SC[k];
-  if (s && s.hand) return s;
-  const q = dtPose(state, fr, v, two);
-  s = mkSprite(k, DTW, DTH, DTAX, DTAY, c => state === "front" ? dtFront(c, q) : dtDraw(c, q, still), LC_LOOK);
-  s.hand = q.hand; s.neck = q.S; s.lean = q.lean; s.top = q.head[1] - 20;
+// A pose -> its picture, kept while it is in use (hand, shoulders and the knot of the ribbon attached). What is asked for is rounded a little, so that one moment is painted once.
+const DTW = 128, DTH = 128, DTAX = 64, DTAY = 104, DT_LRU = [], DT_KEYS = Object.entries({ hx: 2, hy: 3, lean: 30, ax: 2, ay: 2, rx: 2, ry: 2, at: 5, rt: 5, flow: 8, lift: 6, hood: 12, ph: 16 });
+function dtPic(par, front, still) {
+  const q = {}; let key = "dt|" + (front ? "f" : "") + (still ? "s" : "");
+  for (const [k, m] of DT_KEYS) { const v = Math.round((k === "ph" ? (par.ph % 1 + 1) % 1 : par[k]) * m) % (k === "ph" ? m : 1e9); q[k] = v / m; key += "," + v; }
+  for (const k of ["fh", "bh"]) q[k] = par[k].map(v => { const r = Math.round(v * 2); key += "," + r; return r / 2; });
+  let s = SC[key]; if (s && s.hand) return s;
+  const t0 = performance.now();
+  DT_LRU.push(key); if (DT_LRU.length > 560) delete SC[DT_LRU.shift()];
+  dtBones(q); q.tie = [q.H[0] - 1, q.H[1] - 1.6];
+  s = mkSprite(key, DTW, DTH, DTAX, DTAY, c => front ? dtFront(c, q) : dtDraw(c, q, still), LC_LOOK);
+  s.hand = q.hand; s.neck = q.S; s.tie = q.tie; s.lean = q.lean; s.top = q.head[1] - 20; s.eye = [q.head[0] + 3, q.head[1] - 0.6]; DL.ms += (performance.now() - t0 - DL.ms) * 0.1; DL.at = tm;
   return s;
 }
-function dtBlit(g, s, x, y, f, sx, sy, sc, rim) {
+const dtSprite = (state, fr, v, two, still) => dtPic(dtParams(state, fr, v, two, still), state === "front", still);   // state, frame and style -> picture
+function dtBlit(g, s, x, y, f, sc, rim) {
   g.save();
   g.translate(g === X ? wSnap(x) : x | 0, g === X ? wSnap(y) : y | 0);
-  g.scale(f * (sc || DT_SC) * (sx || 1), (sc || DT_SC) * (sy || 1));
+  g.scale(f * (sc || DT_SC), sc || DT_SC);
   if (DT.al < 1) g.globalAlpha *= DT.al;
   if (rim) blitRim(g, s, -DTAX, -DTAY, rim, 0.8);
   blit(g, s, -DTAX, -DTAY);
   g.restore();
 }
+
+// ----- as he moves in the game -----
+// Nothing here changes the play: it reads what the engine is doing and paints that moment. One pose flows into the next from wherever he is, the cloth
+// follows late, and a foot that is down stays where it is. A blow, a parry or a roll shows from its first step; only the way there is drawn.
+const DL = { tm: -9, q: null, from: null, t0: 0, n: 1, st: "", v: "", side: 1, fl: 0.12, fv: 0, up: 0, uv: 0, ft: null, x: 0, y: 0, ms: 1, at: 0, pic: null, ps: "" };
+const DT_FLOW = { atk: 2, dash: 2, parry: 2, guard: 3, hurt: 2, jump: 3, plunge: 3, land: 2, charge: 5, skid: 4, walk: 6, run: 6, idle: 11 };   // over how many steps he flows into it
+const DT_COIL = { hy: -11.5, lean: 0.35, ax: 5.5, ay: 0, rx: -5.5, ry: 0 };   // the crouch a jump springs from: seen for two steps while he is already on his way
+const dtFlip = q => ({ ...q, hx: -q.hx, lean: -q.lean, ax: -q.rx, ay: q.ry, rx: -q.ax, ry: q.ay, at: 0, rt: 0, fh: [-q.fh[0], q.fh[1]], bh: [-q.bh[0], q.bh[1]], wa: -q.wa, flow: -q.flow, hood: -q.hood });
+function dtFeet(q, side, dx) {   // the feet of a man who stands: they hold the ground, and step when he has gone too far from them
+  const to = x => p.x + side * x * DT_SC, P = [["ax", "ay", "at"], ["rx", "ry", "rt"]];
+  if (!DL.ft || Math.abs(dx) > 9) { DL.ft = P.map(([x]) => ({ w: to(q[x]), t: -1 })); return; }
+  P.forEach(([x, y, tip], i) => {
+    const F = DL.ft[i], O = DL.ft[1 - i], want = to(q[x]), gap = Math.abs(want - F.w);
+    if (F.t < 0 && gap > 2 && (O.t < 0 || gap > 7)) { F.t = tm; F.a = F.w; }
+    if (F.t >= 0) { const u = Math.min(1, (tm - F.t + 1) / (gap > 7 ? 3 : 5)); F.w = F.a + (want - F.a) * dtEase(u); q[y] = Math.min(q[y], -2.4 * Math.sin(u * Math.PI)); if (u >= 1) F.t = -1; }
+    q[x] = dtClamp((F.w - p.x) * side / DT_SC, q.hx - 15, q.hx + 15);
+  });
+}
+function dtLive(st, fr, v, two, side, air) {
+  if (DL.tm === tm && DL.q && DL.st === st && DL.side === side) return DL.q;
+  const dt = Math.max(0, tm - DL.tm), dx = p.x - DL.x, dy = p.y - DL.y, far = dt > 12 || Math.abs(dx) > 60; DL.tm = tm; DL.x = p.x; DL.y = p.y;
+  if ((st === "walk" || st === "run") && dt && dt < 5 && Math.abs(p.vx) > 1) { const g = Math.abs(dx) / dt / Math.abs(p.vx); if (g > 0.5 && g < 1.3) DT_GRIP = Math.round((DT_GRIP + (g - DT_GRIP) * 0.25) * 200) / 200; }
+  let to = dtParams(st, fr, v, two);
+  if (st === "atk") to.wa = dtWAng(p.w, v, (fr + 0.5) / 8); else if (st === "plunge") to.wa = dtWAng(p.w, v, 0.45);
+  if (air && (st === "atk" || st === "parry" || st === "guard" || st === "charge")) { const J = DT_JUMP[p.vy < 0 ? 1 : 3]; for (const k of ["ax", "ay", "rx", "ry", "at", "rt"]) to[k] = J[k]; to.hy = J.hy; }   // a blow in the air does not stand on it
+  if (far || !DL.q) { DL.from = null; DL.ft = null; DL.fl = to.flow; DL.up = to.lift; DL.fv = DL.uv = 0; }
+  else if (DL.side !== side || DL.st !== st || DL.v !== v || (st === "atk" && fr < DL.fr)) { DL.from = DL.side !== side ? dtFlip(DL.q) : DL.q; DL.t0 = tm; DL.n = (DT_FLOW[st] || 5) + (DL.side !== side ? 2 : 0); if (DL.side !== side) { DL.fl *= -1; DL.fv *= -1; } }
+  const fresh = DL.st !== st; if (fresh) DL.sx = tm; DL.st = st; DL.v = v; DL.fr = fr; DL.side = side;
+  if (st === "jump" && p.vy < 0 && tm - DL.sx < 3) to = dtMix(to, { ...to, ...DT_COIL }, [0.85, 0.55, 0.2][Math.max(0, tm - DL.sx)]);
+  let q = to;
+  if (DL.from) { const u = (tm - DL.t0 + 1) / DL.n; if (u < 1) q = dtMix(DL.from, to, dtEase(u)); else DL.from = null; }
+  if (q === to) q = { ...to };
+  if (air || st === "walk" || st === "run" || st === "dash" || st === "hurt") DL.ft = null; else dtFeet(q, side, dx);
+  const gait = st === "walk" || st === "run" || st === "dash", wf = to.flow + (gait ? 0 : dtClamp(p.vx * side * 0.09, -0.6, 0.8)), wl = to.lift + (air ? dtClamp(p.vy * 0.03, -0.25, 0.3) : 0);
+  for (let i = 0; i < Math.min(4, dt); i++) { DL.fv = (DL.fv + (wf - DL.fl) * 0.13) * 0.8; DL.fl += DL.fv; DL.uv = (DL.uv + (wl - DL.up) * 0.13) * 0.78; DL.up += DL.uv; }   // the cloth follows late, and overshoots a little
+  q.flow = dtClamp(DL.fl, -1.2, 2); q.lift = dtClamp(DL.up, -0.6, 1.4);
+  return DL.q = q;
+}
+// The picture for this frame. Where painting is slow (an old phone) a new one is made every second step only, but at once when he begins something else.
+function dtShown(q, front) {
+  const k = DL.st + DL.v + DL.side + (front ? 1 : 0);
+  if (DL.ms > 6 && DL.pic && DL.ps === k && tm - DL.at < 2 && tm >= DL.at && DL.pic.dt === DT.id) return DL.pic;
+  const s = dtPic(q, front); s.dt = DT.id; DL.pic = s; DL.ps = k; return s;
+}
+const dtReach = w => { const s = ws(w); return Math.max(14, (56 - s.by) * 0.62 * weaponScale(w) * DANTE_SCALE); };   // from his hand to the tip, in the picture of the game
+function dtCarry(w, drop) { return -(Math.PI / 2 + Math.asin(dtClamp((drop - 2.2) / dtReach(w), 0.05, 0.9))); }   // the angle that keeps the tip of this weapon just above the ground

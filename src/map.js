@@ -181,5 +181,5 @@ function mapTick() {   // while the page is open
     g.textAlign = "right"; for (const [s, n, dy, col] of [[RM[c], 12, 1, "#e8c878"], [CI[c][0], 10.5, 11.5, CI[c][2]]]) { g.font = `600 ${n}px Cinzel,Georgia,serif`; g.lineWidth = 2.8; g.strokeStyle = "#0a0405d8"; g.strokeText(s, x - 16, y + dy); g.fillStyle = col; g.fillText(s, x - 16, y + dy); }
     if (done) { g.textAlign = "left"; g.font = "600 10.5px Cinzel,Georgia,serif"; const q = MAP_AT[c][9]; g.strokeText(`${done}/10`, q[0] + 18, q[1] + 4); g.fillStyle = done === 10 ? "#ffe07a" : "#c8b48c"; g.fillText(`${done}/10`, q[0] + 18, q[1] + 4); }
   } g.globalAlpha = 1;
-  if (here <= sv) { const [x, y] = mapPos(here), s = dtSprite("idle", (tm / 3.5 | 0) % 16 / 4, "", 0); g.save(); g.globalCompositeOperation = "lighter"; fSpot(g, x, y - 16, 25, "#ffb060", 0.5 + 0.12 * Math.sin(tm / 11)); g.restore(); g.save(); g.translate(x, y - 9); g.imageSmoothingEnabled = true; dtBlit(g, s, 0, 0, 1, 1, 1, 0.56, "#ffd9a0"); g.restore(); }
+  if (here <= sv) { const [x, y] = mapPos(here), s = dtSprite("idle", (tm / 3.5 | 0) % 16 / 4, "", 0); g.save(); g.globalCompositeOperation = "lighter"; fSpot(g, x, y - 16, 25, "#ffb060", 0.5 + 0.12 * Math.sin(tm / 11)); g.restore(); g.save(); g.translate(x, y - 9); g.imageSmoothingEnabled = true; dtBlit(g, s, 0, 0, 1, 0.56, "#ffd9a0"); g.restore(); }
 }

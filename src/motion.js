@@ -30,8 +30,10 @@ function camApply() {   // before the scene is drawn
 }
 
 // ---------- cloth ----------
-// Dante's scarf is a real strip of cloth: it is pinned at the neck, has weight, trails behind him and flies in the wind of the circle.
-const CLOTH = [{ n: 11, l: 2.7, w: 2.3, dy: 0 }, { n: 7, l: 2.5, w: 1.7, dy: 0.8 }];
+// The ribbon of Dante's sash is a real strip of cloth: it is pinned at the knot, has weight, trails behind him and flies in the wind of the circle.
+// While he stands it drifts out before him, away from the sword.
+const CLOTH = [{ n: 12, l: 2.3, w: 1.35, dy: 0 }, { n: 8, l: 2, w: 1.05, dy: 0.8 }];
+let clothTilt = 0;   // how far the picture he is drawn in is turned (he falls: dFallen), so that the ribbon still hangs toward the ground
 function clothRun(q, nx, ny, ticks) {
   const n = q.n;
   if (!q.a || Math.abs(q.a[0].x - nx) > 70 || Math.abs(q.a[0].y - ny) > 70) q.a = Array.from({ length: n }, (_, i) => { const x = nx - p.f * i * q.l * 0.7, y = ny + i * q.l * 0.6; return { x, y, ox: x, oy: y }; });
@@ -41,9 +43,10 @@ function clothRun(q, nx, ny, ticks) {
     const sp = Math.abs(a[0].x - x0) + Math.abs(a[0].y - y0);
     for (let i = 1; i < n; i++) {
       const v = a[i], dx = (v.x - v.ox) * 0.91, dy = (v.y - v.oy) * 0.91; v.ox = v.x; v.oy = v.y;
-      v.x += dx - p.f * 0.06 + gust * 0.42 + Math.sin(tm * 0.19 + i * 0.8 + q.dy) * (0.05 + sp * 0.02);
-      v.y += dy + 0.12 + Math.cos(tm * 0.16 + i + q.dy * 3) * (0.06 + sp * 0.04) - Math.abs(gust) * 0.09;
-      if (v.y > G - 0.6 && !pitAt(v.x)) v.y = G - 0.6;
+      v.x += dx - p.f * 0.06 + (Math.abs(p.vx) < 0.4 && p.y >= pFloor() && !(p.atk > 0) && !clothTilt ? p.f * (0.17 + 0.07 * Math.sin(tm * 0.045 + q.dy)) : 0) + gust * 0.42 + Math.sin(tm * 0.19 + i * 0.8 + q.dy) * (0.05 + sp * 0.02);
+      v.y += dy + 0.12 - (Math.abs(p.vx) < 0.4 && p.y >= pFloor() ? 0.03 + 0.07 * Math.sin(tm * 0.07 - i * 0.7 + q.dy * 2) : 0) + Math.cos(tm * 0.16 + i + q.dy * 3) * (0.06 + sp * 0.04) - Math.abs(gust) * 0.09 - Math.min(0.2, Math.abs(p.vx) * 0.045);
+      if (clothTilt) { v.x += Math.sin(clothTilt) * 0.2; v.y -= 0.12 * (1 - Math.cos(clothTilt)); const d = Math.sin(clothTilt) * (v.x - p.x) + Math.cos(clothTilt) * (v.y - p.y) - 2; if (d > 0) { v.x -= Math.sin(clothTilt) * d; v.y -= Math.cos(clothTilt) * d; } }
+      else if (v.y > G - 0.6 && !pitAt(v.x)) v.y = G - 0.6;
     }
     for (let k = 0; k < 5; k++) for (let i = 1; i < n; i++) {   // the cloth does not stretch
       const u = a[i - 1], v = a[i], dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1, m = (d - q.l) / d;
@@ -54,7 +57,7 @@ function clothRun(q, nx, ny, ticks) {
 function clothDraw(q, cols) {
   const a = q.a, n = q.n, top = [], bot = [];
   for (let i = 0; i < n; i++) {
-    const u = a[Math.max(0, i - 1)], v = a[Math.min(n - 1, i + 1)], dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1, k = i / (n - 1), w = q.w * (1 - k * 0.45) * (i ? 1 : 0.6);
+    const u = a[Math.max(0, i - 1)], v = a[Math.min(n - 1, i + 1)], dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1, k = i / (n - 1), w = q.w * (1 - k * 0.7) * (i ? 1 : 0.6);
     const s = dx < 0 ? -1 : 1; top.push([a[i].x + dy / d * w * s, a[i].y - dx / d * w * s]); bot.push([a[i].x - dy / d * w * s, a[i].y + dx / d * w * s]);
   }
   const path = pts => { X.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) X.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); X.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); };
